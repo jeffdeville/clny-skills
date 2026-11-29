@@ -16,6 +16,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.8.1 — 2026-11-29 (draft)
+
+Blocking: no. Projects already marked 0.8.0 must check the [component coverage procedure](component-coverage.md) during this upgrade. Compare the existing engineering map with material first-party responsibilities. Fill missing entries with adopted shared guidance, adequate local guidance, an intentional exception or an owned gap. Keep the resulting map reachable from the normal editor and reviewer instructions.
+
+Acceptance: each material responsibility has a recorded disposition. For scopes already using naming or behavior verification, compare the revised guide with the recorded pin and local exceptions. Record the decision to update or retain that pin. A project relying on local or non-software guides can satisfy the migration with its existing selections. Advance the charter marker after confirming coverage and the applicable review route.
+
 ## 0.8.0 — 2026-11-29 (draft)
 
 Blocking: no. CLNY ships the shared component catalog with configure. Requirements, planning and review accept tracker-native references and dated agreements, and scope decisions and ADRs through the project's engineering map. Review also checks changed advisory callers and the discoverable owner and closure condition for partial features, carrying forward the proposed 0.6.1 review changes. Existing repository-only plans and optional commit review receipts remain supported.

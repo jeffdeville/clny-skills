@@ -3,7 +3,7 @@ name: clny-review-changes
 description: >-
   Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 4: after a change exists.
 metadata:
-  version: "0.8.0"
+  version: "0.8.1"
   status: draft
 ---
 
@@ -29,7 +29,7 @@ Inspect tests and perform proportionate authorized targeted checks using discove
 
 For stateful changes, review migration/release ordering and recovery of already-affected data. Read applicable PR templates and deployment guidance. Do not assume a future run refreshes data without checking relevant caches and skip conditions. Report environmental or pre-existing failures accurately; neither silently excuse them nor attribute them to the change without evidence.
 
-Rediscover applicable shared components and local overrides from changed responsibilities and callers. During ordinary review, consult available [guidance-read evidence](../clny-configure/references/guidance-tracing.md) alongside the diff when judging how a rule was applied. Distinguish observed access from a supported decision. Surface a material uncovered area to configure with its representative paths and consequence.
+Rediscover applicable shared components and local overrides from the responsibilities and downstream users affected by the change. During ordinary review, consult available [guidance-read evidence](../clny-configure/references/guidance-tracing.md) alongside the diff when judging how a rule was applied. Distinguish observed access from a supported decision. Surface a material uncovered area to configure with its representative paths and consequence.
 
 Use the [project tracking and ADR mapping](../clny-configure/references/planning-records.md) at the configured handoff. Check slice outcomes individually, identify a premature parent closure and verify remaining work and next ownership. Where review is read-only, report a missing update and destination. Confirm that an accepted ADR still governs a changed boundary or that an approved successor is linked. Keep the reviewed code base and head exact.
 
@@ -39,7 +39,7 @@ Read [the decision-record contract](../clny-plan-implementation/references/decis
 
 Verify claimed reuse investigations against source. Distinguish owner requirements from implementer mechanisms, assess simpler alternatives, and name concrete maintenance obligations across the cumulative feature or stack. Investigate triggered choices without rationale; do not invent findings merely to fill a checklist. A documented rationale is evidence to challenge, not approval.
 
-Trace a changed caller against the adopted component and scoped local exceptions, including advisories from a passing check. Identify what a callback persists and returns, what may repeat, and whether the signature is clear. Compare changed measurements on equivalent inputs and check the underlying behavior before treating a delta as a defect. When a trial proves only part of a feature, inspect the production entry point for hard-coded limits and compare the README and editor guide with the actual behavior. Verify the broader unfinished outcome has a discoverable owner and completion evidence in the project’s chosen tracker.
+Investigate material advisories using the guidance adopted for the affected responsibility. Explain the consequence or why the existing choice is sound. Compare what a trial demonstrated with what readers are told they can rely on. If the accepted outcome extends beyond the evidence, check who owns the remaining work and how completion will be verified.
 
 Check whether applicable guidance is overdue or challenged and whether its reassessment used actual evidence. Use [the revalidation procedure](../clny-configure/references/project-decisions.md); in read-only review report required corrections without writing them. Guidance compliance is not sufficient when the rule itself appears inappropriate. Separate implementation defects, missing justification, and proposed guidance corrections. State limits when plan, history, or other repositories are inaccessible.
 
