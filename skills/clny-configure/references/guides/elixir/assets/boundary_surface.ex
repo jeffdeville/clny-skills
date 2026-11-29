@@ -29,7 +29,10 @@ defmodule Mix.Tasks.BoundarySurface do
 
   The ratchet baseline lives in `boundary_surface.json` at the repo root.
   Commit that file alongside any intentional surface-area expansion, with
-  a one-line justification comment in the PR body.
+  a one-line justification comment in the PR body. A committed baseline change
+  on the branch takes effect on the next check. Otherwise the comparison uses
+  origin/main, or HEAD when the remote baseline is unavailable. An initial
+  Git baseline also needs a commit; outside Git the task uses the local file.
   """
 
   # Replace MyApp with the project's root boundary.
@@ -274,14 +277,36 @@ defmodule Mix.Tasks.BoundarySurface do
     end
   end
 
-  defp read_main_baseline do
-    with {json, 0} <-
-           System.cmd("git", ["show", "origin/main:boundary_surface.json"], stderr_to_stdout: true),
-         {:ok, data} <- Jason.decode(json) do
-      data
-    else
+  defp committed_baseline(revision) do
+    case System.cmd("git", ["show", "#{revision}:./#{@ratchet_path}"], stderr_to_stdout: true) do
+      {json, 0} -> Jason.decode!(json)
       _ -> nil
     end
+  end
+
+  defp comparison_baseline do
+    case System.cmd("git", ["rev-parse", "--is-inside-work-tree"], stderr_to_stdout: true) do
+      {"true\n", 0} ->
+        main = committed_baseline("origin/main")
+        # Compare the committed candidate to its fork point, ignoring staged edits.
+        if is_nil(main) or branch_updated_baseline?() do
+          committed_baseline("HEAD") || main || %{"boundaries" => %{}}
+        else
+          main
+        end
+
+      _ ->
+        read_ratchet()
+    end
+  end
+
+  defp branch_updated_baseline? do
+    {_output, status} =
+      System.cmd("git", ["diff", "--quiet", "origin/main...HEAD", "--", @ratchet_path],
+        stderr_to_stdout: true
+      )
+
+    status == 1
   end
 
   defp write_ratchet(scores) do
@@ -304,9 +329,7 @@ defmodule Mix.Tasks.BoundarySurface do
   end
 
   defp check_ratchet(scores) do
-    # Compare against main's baseline to catch only new regressions.
-    # Falls back to local baseline if git command fails (e.g., shallow clone, no remote).
-    baseline = read_main_baseline() || read_ratchet()
+    baseline = comparison_baseline()
     prior_boundaries = Map.get(baseline, "boundaries", %{})
 
     regressions =

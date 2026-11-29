@@ -18,9 +18,9 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 ## 0.8.2 — 2026-11-29 (draft)
 
-Blocking: no. Configure routes direct and planned edits through a local author handoff; reviewers can look up the covered revisions from the PR comparison. The recorder uses the tool's working directory to select the project. Updated Elixir coverage checks propagate failures from both Mix commands.
+Blocking: no. Configure routes direct and planned edits through a local author handoff; reviewers can look up the covered revisions from the PR comparison. The recorder uses the tool's working directory to select the project. Author handoffs preserve exact Git filenames. Updated Elixir coverage checks propagate failures from both Mix commands, and the optional Boundary ratchet accepts a committed baseline update.
 
-Acceptance: check the [post-configure routes](guidance-tracing.md#after-configure) and document client profiles with missing native evidence. Projects pinning the recorder or coverage asset compare the revised content and record their choice. Preserve local data and host trust decisions on upgrade.
+Acceptance: check the [post-configure routes](guidance-tracing.md#after-configure) and document client profiles with missing native evidence. Projects pinning the recorder, coverage asset or Boundary ratchet compare the revised content and record their choice. Preserve local data and host trust decisions on upgrade.
 
 ## 0.8.1 — 2026-11-29 (draft)
 

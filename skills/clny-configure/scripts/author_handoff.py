@@ -11,7 +11,8 @@ from pathlib import Path
 
 
 def git(worktree, *args):
-    return subprocess.check_output(['git', '-C', str(worktree), *args], text=True).strip()
+    output = subprocess.check_output(['git', '-C', str(worktree), *args])
+    return os.fsdecode(output.removesuffix(b'\n'))
 
 
 def validate(evidence):
@@ -25,7 +26,10 @@ def validate(evidence):
     if not evidence['decisions']:
         raise ValueError('guide-informed decisions missing')
     for decision in evidence['decisions']:
-        if not all(isinstance(decision.get(k), str) and decision[k].strip() for k in ('guide', 'path', 'decision')):
+        path = decision.get('path')
+        if not isinstance(path, str) or not path:
+            raise ValueError('decision requires a changed path')
+        if not all(isinstance(decision.get(k), str) and decision[k].strip() for k in ('guide', 'decision')):
             raise ValueError('decision requires guide label, changed path and rationale')
 
 
@@ -61,7 +65,8 @@ def main():
                 raise ValueError('no local author ranges in this comparison')
             return
         location = git_dir / 'clny-author-handoffs' / head / (base + '.json')
-        changed = set(git(root, 'diff', '--name-only', base, head).splitlines())
+        paths = subprocess.check_output(['git', '-C', str(root), 'diff', '--name-only', '-z', base, head])
+        changed = {os.fsdecode(path) for path in paths.split(b'\0') if path}
         if args.action == 'record':
             if args.evidence:
                 evidence = json.loads(args.evidence.read_text())
@@ -112,11 +117,12 @@ def main():
         incomplete = False
         for decision in evidence['decisions']:
             guide, path = decision['guide'], decision['path']
+            display_path = path if path.isprintable() else ascii(path)
             if path not in changed or guide not in matched:
-                print(f"UNKNOWN {guide} | {path} | matching event or diff scope missing")
+                print(f"UNKNOWN {guide} | {display_path} | matching event or diff scope missing")
                 incomplete = True
             else:
-                print(f"Matched {guide} | {path} | {decision['decision']}")
+                print(f"Matched {guide} | {display_path} | {decision['decision']}")
         print("Check each decision against its increment and the current diff. Local matches support consultation only.")
         return int(incomplete)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as error:

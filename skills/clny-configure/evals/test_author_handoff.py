@@ -1,6 +1,7 @@
 """Synthetic fixtures verify binding mechanics, never native author consultation."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -67,3 +68,39 @@ class HandoffTest(unittest.TestCase):
                 broken = {**evidence, key: value}
                 source.write_text(json.dumps(broken))
                 run('record', 1)
+
+    def test_record_and_inspect_git_paths_verbatim(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def git(*args):
+                return subprocess.check_output(['git', '-C', tmp, *args], stderr=subprocess.DEVNULL)
+            git('init', '-q')
+            git('config', 'user.name', 'Fixture')
+            git('config', 'user.email', 'fixture@example.invalid')
+            git('commit', '--allow-empty', '-qm', 'base')
+            names = ['   ', ' leading space', 'café.md', 'line\nbreak', 'quote"tab\t', 'trailing space ']
+            for name in names:
+                (root / name).touch()
+            git('add', '.')
+            if os.name == 'posix':
+                # Git can store paths that the host filesystem cannot materialize.
+                blob = git('hash-object', '-w', ' leading space').strip()
+                raw_name = b'undecodable-\xff'
+                git('update-index', '--add', '--cacheinfo', b'100644', blob, raw_name)
+                names.append(os.fsdecode(raw_name))
+            git('commit', '-qm', 'paths')
+            digest = hashlib.sha256(b'filename fixture').hexdigest()
+            record = [sys.executable, str(SCRIPT), 'record', '--base', 'HEAD^', '--head', 'HEAD',
+                      '--author-session-sha256', digest, '--started', '1', '--ended', '3']
+            for name in names:
+                record.extend(['--decision', 'naming', name, 'Keep exact path'])
+            result = subprocess.run(record, cwd=root, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            traces = root / '.git/clny-guidance-traces'
+            traces.mkdir()
+            (traces / (digest + '.jsonl')).write_text('{"time":2,"guides":["naming"],"tool":"Read"}\n')
+            result = subprocess.run([sys.executable, str(SCRIPT), 'inspect', '--base', 'HEAD^',
+                                     '--head', 'HEAD', '--reviewer-session-sha256', 'b' * 64],
+                                    cwd=root, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertEqual(result.stdout.count(b'Matched naming |'), len(names))
