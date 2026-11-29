@@ -1,5 +1,7 @@
 # Fundraising materials
 
+Apply the [adoption rules](../adoption.md) and the local decisions for this scope.
+
 Start from the financing decision, audience, runway and actual round status. Reconcile deck, memo, forecast and investor updates against the same dated evidence. Distinguish realized revenue, committed funds, pipeline and modeled outcomes. Identify assumptions that materially change runway.
 
 Match the ask and evidence to the recipient and stage. Verify consistency of key numbers and the owner of the next action. Distribution of confidential financials, contact details and outreach follows the organization's permissions.

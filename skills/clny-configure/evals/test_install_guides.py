@@ -23,6 +23,7 @@ class GuideSnapshotTest(unittest.TestCase):
             manifest = json.loads((dest / "snapshot.json").read_bytes())
             self.assertEqual(manifest["selected"], ["elixir"])
             self.assertTrue((dest / "naming/guide.md").is_file())
+            self.assertTrue((dest / "adoption.md").is_file())
             self.assertFalse((dest / "rust/guide.md").exists())
             script = dest / "elixir/assets/coverage-ratchet.sh"
             self.assertTrue(script.stat().st_mode & 0o111)

@@ -1,5 +1,7 @@
 # Message delivery and integration
 
+Apply the [adoption rules](../adoption.md) and the local decisions for this scope.
+
 Use when independent parties communicate across a delivery boundary. Identify producer, consumers, ordering scope, duplicate behavior, replay window, latency and who can act on failure. An in-process synchronous call with one owner often needs no broker.
 
 For a durable handoff, trace commit before publish, publish before acknowledgement and failure between each step. Establish where an idempotency key lives and how long it remains authoritative. Examine redelivery after restart, poison messages, backlog and replay authorization. For cross-service recovery specify how participants converge or compensate when a later step fails. Test a duplicate and an incompatible payload against the consumer contract.

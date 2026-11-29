@@ -1,5 +1,7 @@
 # Python interfaces and runtime
 
+Apply the [adoption rules](../adoption.md) and the local decisions for this scope.
+
 Apply to maintained Python components. Find the supported interpreter range, project metadata, entry point, dependency lock and CI commands before editing. Use the local packaging convention. For import failures inspect the built distribution, environment and module resolution before adding a search-path workaround.
 
 Use a Protocol or explicit interface when a caller needs independently replaceable implementations. Keep simple private duck-typed collaborators small. Narrow incoming data at the boundary and preserve meaningful exceptions. For async tasks identify cancellation, resource cleanup and who observes background failures. Review what a retried importer persists and which effects repeat. Use a discriminated case or named record where it clarifies ambiguous data.

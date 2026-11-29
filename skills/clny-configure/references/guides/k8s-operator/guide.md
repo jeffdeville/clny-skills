@@ -1,5 +1,7 @@
 # Kubernetes controllers in Go
 
+Apply the [adoption rules](../adoption.md) and the local decisions for this scope.
+
 Start with the managed resource, desired state and ownership. Make reconcile converge on observed state after any interrupted step. Compare patch and status ownership, generation checks, finalizers, watch predicates and requeue behavior. External create and delete operations need an identity that survives retries. Record actionable Conditions without producing a write loop.
 
 Exercise create, stable second reconcile, deletion and a transient conflict through the project's controller tests. Verify permissions cover required operations at the intended scope. Use [Go](../go/guide.md) where adopted. Operator tooling and availability tiers remain project choices.

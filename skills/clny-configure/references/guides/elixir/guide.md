@@ -1,5 +1,7 @@
 # Elixir and OTP
 
+Apply the [adoption rules](../adoption.md) and the local decisions for this scope.
+
 Trace the public operation, its spec and a real caller. Use a named value when several fields form one domain identity or when a callback mixes state, caller reply and execution controls. Validate external data at its owning boundary. Review concrete success and error shapes, especially public bare maps and open-ended callbacks. An explicit protocol signature and a clear pure constructor may merit their full argument list. See [naming and caller complexity](../naming/guide.md).
 
 Introduce a process for a runtime responsibility such as serialization, resource ownership or fault isolation. Explain what survives its death. Check supervision, bounded calls and backpressure where the process crosses an application boundary. Exercise the caller-visible outcome after a crash or retry. For Mox, SQL Sandbox or other process-scoped resources, trace ownership before disabling concurrent tests. Document non-obvious expiry, replay, exceptions and side effects beside the public function.

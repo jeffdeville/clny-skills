@@ -1,5 +1,7 @@
 # Marketing and voice
 
+Apply the [adoption rules](../adoption.md) and the local decisions for this scope.
+
 Identify audience, channel, intended action and evidence for the promise. Derive voice from real examples using the optional [voice profile](assets/voice-profile.md). Preserve claims an audience can verify. Separate a testable headline or call to action from the message that must remain accurate in every variant.
 
 Inspect the delivered asset in its actual format. For discovery content verify search intent, title and destination. For a weak campaign, distinguish audience fit, reach, message and conversion before rewriting everything. Measurement, publication, endorsements and recipient access follow the project's decisions.

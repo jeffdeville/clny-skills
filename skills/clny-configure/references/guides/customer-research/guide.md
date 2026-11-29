@@ -1,5 +1,7 @@
 # Customer research and market evidence
 
+Apply the [adoption rules](../adoption.md) and the local decisions for this scope.
+
 State the decision, target population, reversibility and evidence needed to change course. Choose between existing-corpus analysis and collecting primary signal. Record coverage gaps, selection bias and a stopping condition. In interviews, ask about a concrete recent episode, its consequences and actual attempts at a solution. Keep observations distinct from the researcher's inference.
 
 Give each ranked finding attributable supporting observations, counterexamples and limitations. Synthetic personas can expand hypotheses and rehearse a screener. A ranked claim about real customers needs real evidence. For market sizing disclose denominator, date, source and assumptions. Protect participant privacy and observe the project's consent and retention practices. Deliver a decision brief that its owner can act on.

@@ -25,11 +25,7 @@ Choose components for a project responsibility. A project adopts a component by 
 | [sales-pipeline](sales-pipeline/guide.md) | Qualification, source quality, stage transitions and follow-up |
 | [fundraising](fundraising/guide.md) | Investment decisions, consistent numbers, materials and outreach |
 
-## Interpreting a selected guide
-
-The substantive practices in a guide are **defaults on adoption** for its stated scope. A **review question** asks the reviewer to inspect the actual situation and explain the consequence or why the existing choice is sound. It supplies no independent blocking threshold. A **project requirement** is binding where the local map, accepted decision or existing project contract identifies the obligation, scope and verification method. Treat a consequential violation of that requirement as a finding. Tool, provider, numeric limit, and additional-data-flow examples always need an explicit project choice. A missing default warrants investigation. Follow a recorded local exception within its scope and preserve the decision and rationale when evaluating the outcome.
-
-For example, an adopted messaging guide prompts an incompatible-payload check when the wire contract changes. A project might bind that requirement to its oldest supported schema reader and name the compatibility command. A pure implementation change that preserves the supported schema can retain its existing verification. At upgrade, distinguish a clarified question from a newly binding obligation.
+Use the [adoption rules](adoption.md) to distinguish a question, a default and a binding local requirement. These rules travel with offline project snapshots.
 
 These guides adapt the [Colony stances at 78b3c1a](https://github.com/jeffdeville/colony-plugins/tree/78b3c1a) to CLNY's project selection model. The [Observatory engineering guidance](https://github.com/jeffdeville/personal-observatory/tree/2106a901/docs/engineering) informs the naming, architecture, Swift and Elixir contracts. The Elixir arity advisory and caller review incorporate the substance of the open [Elixir proposal](https://github.com/jeffdeville/colony-plugins/pull/199). The project decides which additional tools, limits, vendors, deployments and operational obligations it adopts.
 
