@@ -11,11 +11,22 @@ flowchart TD
     C -->|Consequential owner choice| E[Ask a focused question and record the answer]
     E --> B
     C -->|Feasibility may overturn the promise| F[Scope a bounded investigation]
+    F --> J[Hand off the investigation with its limits]
     C -->|Essential evidence inaccessible| G[Identify the blocker and complete independent work]
     C -->|Product decisions settled| H[Check the contract from the next reader's perspective]
     H --> I[Hand off the criteria baseline, approval status and authorized next step]
 ```
 
 For a batch import, the owner may need to decide whether one invalid row rejects the batch. The contract records the promised outcome and an example the planner can verify. If recovery feasibility is still unknown, the next authorized step can be an investigation. Contract completion and permission to implement are separate decisions.
+
+The agreement records who approved which criteria. Saving or completing the draft leaves its approval status unchanged. A change to the criteria sends the affected terms back for reconciliation before anyone relies on the revised baseline.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Proposed
+    Proposed --> Proposed : Save or complete the draft
+    Proposed --> Approved : Owner approves this baseline
+    Approved --> Proposed : Changed terms need reconciliation
+```
 
 [Skill instructions](SKILL.md) · [Shared intent contract](../clny-find-requirements/references/intent-contract.md) · [Implementation planning](../clny-plan-implementation/README.md)
