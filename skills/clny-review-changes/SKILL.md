@@ -3,7 +3,7 @@ name: clny-review-changes
 description: >-
   Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 4: after a change exists.
 metadata:
-  version: "0.6.0"
+  version: "0.7.0"
   status: draft
 ---
 
@@ -28,6 +28,8 @@ Trace representative required behavior through the affected callers, callees, pe
 Inspect tests and perform proportionate authorized targeted checks using discovered project procedures. Separate checks read, checks run, author-reported results, and unverified runtime claims. For a defect, assess whether regression evidence exercises the original failure and preserves working controls. A green test suite does not establish all required behavior.
 
 For stateful changes, review migration/release ordering and recovery of already-affected data. Read applicable PR templates and deployment guidance. Do not assume a future run refreshes data without checking relevant caches and skip conditions. Report environmental or pre-existing failures accurately; neither silently excuse them nor attribute them to the change without evidence.
+
+Rediscover applicable shared components and local overrides from changed responsibilities and callers. During ordinary review, consult available [guidance-read evidence](../clny-configure/references/guidance-tracing.md) alongside the diff when judging how a rule was applied. Distinguish observed access from a supported decision. Surface a material uncovered area to configure with its representative paths and consequence.
 
 ## Challenge necessity and guidance
 

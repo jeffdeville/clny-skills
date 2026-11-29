@@ -23,3 +23,5 @@ Project-owned decision guidance and revalidation cases are in [project-decisions
 Repository charter cases are in [the guidance cases](../skills/clny-configure/evals/cases.json). A limited Claude Code rehearsal and independent review are recorded in [the 2026-11-19 results](repository-charter-2026-11-19.md).
 
 The [merger baseline](merger-baseline/README.md) compares one serial export implementation and one defective pre-PR candidate across two native clients and three guidance configurations.
+
+The [native read-hook smoke](merger-baseline/native-read-hooks.md) records one observed guidance-read event per client.

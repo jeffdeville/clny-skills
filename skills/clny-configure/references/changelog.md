@@ -16,6 +16,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.7.0 — 2026-11-29 (draft)
+
+Blocking: no. Configure maps first-party responsibilities to shared and local guidance, surfaces material uncovered areas, and configures local guidance-read hooks for supported clients. Review uses available trace evidence alongside actual decisions.
+
+Acceptance: the project can locate the applicable guide and local exception for its material components, find a concrete disposition for substantial gaps, and identify which configured client has demonstrated a registered read or remains unverified.
+
 ## 0.6.0 — 2026-11-27
 
 Blocking: no. Established intent can go directly to the appropriate stage. Small edits can use a project's lightweight route. A repository can opt into an exact-commit local review receipt.

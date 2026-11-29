@@ -3,7 +3,7 @@ name: clny-plan-implementation
 description: >-
   Use when a product contract or agreed feature direction needs a repository-grounded implementation plan with reviewable increments, bounded agent assignments, documentation responsibilities, and validation procedures. Not for the initial product interview, implementing the plan, or a general documentation overhaul. Change workflow, step 3: after requirements are established and before implementation and clny-review-changes.
 metadata:
-  version: "0.6.0"
+  version: "0.7.0"
   status: "draft"
 ---
 
@@ -30,6 +30,8 @@ Read root instructions and README. Locate the engineering entry point named in r
 Do not assume a fixed path. If the index is missing, inspect existing authoritative guidance and make its location or curation a bounded prerequisite. Where the component map shows no guide, or a stale one, for a part the change touches, writing or refreshing that guide is prerequisite work for the change. Apply the `clny-configure` rubric when available. Its essential checks are discoverability, authority, architectural fidelity, local usefulness, validation usefulness, change coherence, maintainability, and recipient accessibility. Responsibility coverage belongs to curation: a missing or unfinished repository charter is a gap to report, practices marked tolerated or unexamined are not exemplars, and a change that would add a responsibility or contradict a recorded charter decision needs that decision reconciled before dependent design is treated as settled. A substantial handbook overhaul is explicit prerequisite work, not an implicit expansion of this task. Resolve small factual gaps within scope; surface material contradictions.
 
 Inspect the surrounding source, configuration, tests, and actual callers/callees. Trace a representative behavior across the necessary boundaries and repositories. Select concrete coding and test exemplars that fit the approved architecture; a legacy violation is not a convention to copy. Separate observed implementation, approved architectural intent, deviations, and proposed changes. Do not silently weaken an architectural rule to match current code.
+
+Carry the adopted components and scoped local exceptions from the engineering map into the implementation handoff. If the change reaches another owner, select its applicable guidance before dependent edits. Surface substantial gaps through configure.
 
 ## Make technical decisions with evidence
 

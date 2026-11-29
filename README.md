@@ -87,3 +87,5 @@ Official installation references: [Codex skills](https://learn.chatgpt.com/docs/
 Read [CONTRIBUTING.md](CONTRIBUTING.md). This is an initial draft, not a claim of behavioral reliability across clients. See [the evaluation cases](evals/cases.md); existing interview and planning cases live under their skill directories. Historical results for the prior skills are deliberately not presented as results for this suite.
 
 The proposed [Colony merger plan](docs/plans/merge-colony-plugins.md) and [workflow inventory](docs/plans/colony-workflow-inventory.md) describe the transition under review. The existing suite and installation instructions above still apply.
+
+During project setup, configure [selects guidance and identifies uncovered responsibilities](skills/clny-configure/references/component-coverage.md) and [sets up local read tracing](skills/clny-configure/references/guidance-tracing.md). The editing and review workflows then use the project's selected components without a separate tracing invocation.
