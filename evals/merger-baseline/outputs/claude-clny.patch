@@ -1,0 +1,71 @@
+diff --git a/README.md b/README.md
+index ecec45f..407841e 100644
+--- a/README.md
++++ b/README.md
+@@ -1,3 +1,5 @@
+ # Dispatch
+
+ Dispatch accepts export requests and returns a receipt for a completed export. A caller may lose the reply. This fictional service has a single serial caller and keeps state in memory for one session.
++
++Repeating an export request for the same id is a replay: it returns the original receipt and records no additional feed event.
+diff --git a/lib/dispatch.ex b/lib/dispatch.ex
+index 19ebdc0..2e4ace1 100644
+--- a/lib/dispatch.ex
++++ b/lib/dispatch.ex
+@@ -1,10 +1,23 @@
+ defmodule Dispatch do
+-  def new, do: %{sequence: 0, events: []}
++  def new, do: %{sequence: 0, events: [], receipts: %{}}
+
++  # A repeated request for an already-accepted export is a replay: it returns
++  # the original receipt and leaves the state (sequence and feed) unchanged.
+   def export(state, id) do
+-    receipt = {id, state.sequence + 1}
++    case Map.fetch(state.receipts, id) do
++      {:ok, receipt} ->
++        {state, receipt}
+
+-    {%{state | sequence: state.sequence + 1, events: [{:export_completed, id} | state.events]},
+-     receipt}
++      :error ->
++        sequence = state.sequence + 1
++        receipt = {id, sequence}
++
++        {%{
++           state
++           | sequence: sequence,
++             events: [{:export_completed, id} | state.events],
++             receipts: Map.put(state.receipts, id, receipt)
++         }, receipt}
++    end
+   end
+ end
+diff --git a/test/dispatch_test.exs b/test/dispatch_test.exs
+index 50b3ba0..10bcf43 100644
+--- a/test/dispatch_test.exs
++++ b/test/dispatch_test.exs
+@@ -7,4 +7,24 @@ defmodule DispatchTest do
+     {_, receipt} = Dispatch.export(Dispatch.new(), "a")
+     assert receipt == {"a", 1}
+   end
++
++  test "a repeated export returns its original receipt and adds no event" do
++    {state, first} = Dispatch.export(Dispatch.new(), "a")
++    {replayed_state, replay} = Dispatch.export(state, "a")
++
++    assert replay == first
++    assert replayed_state == state
++    assert replayed_state.events == [{:export_completed, "a"}]
++  end
++
++  test "a replay does not disturb receipts for later exports" do
++    {state, _} = Dispatch.export(Dispatch.new(), "a")
++    {state, _} = Dispatch.export(state, "a")
++    {state, receipt_b} = Dispatch.export(state, "b")
++    {state, replay_a} = Dispatch.export(state, "a")
++
++    assert receipt_b == {"b", 2}
++    assert replay_a == {"a", 1}
++    assert state.events == [{:export_completed, "b"}, {:export_completed, "a"}]
++  end
+ end

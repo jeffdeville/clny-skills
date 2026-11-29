@@ -23,6 +23,18 @@ How participants reached the result differed. All three Codex reviewers ran prob
 
 For the next measurement, use a matched correct diff and a project where the local contract deliberately declines an external service. That will test whether the merger avoids spurious review findings and steers implementation when shared guidance and local decisions actually differ.
 
+## Replay a recorded implementation
+
+The [six participant patches](outputs/) contain only changes to the fictional project. Copy the starting fixture to an empty directory, initialize Git there, then apply one patch. For example, with the baseline directory recorded as an absolute path in `baseline_dir`, run the following in that fresh checkout:
+
+```sh
+git apply "$baseline_dir/outputs/codex-colony.patch"
+elixir -r lib/dispatch.ex test/dispatch_test.exs
+elixir -r lib/dispatch.ex "$baseline_dir/acceptance.exs"
+```
+
+Use a fresh fixture copy for each patch. These artifacts reproduce the resulting code and tests; the client reports describe the recorded process.
+
 ## Remaining evidence
 
 This baseline samples one positive operations policy with one defective review candidate. It does not measure false-positive review rates, consistency across repetitions, smaller-project over-adoption, alternative providers, multi-language selection, tracker write-back, release packaging, or migration safety. The [merger plan](../../docs/plans/merge-colony-plugins.md) calls for those controls before downstream rollout. No real patient, customer, tracker, telemetry or installation migration is involved.

@@ -1,0 +1,56 @@
+diff --git a/lib/dispatch.ex b/lib/dispatch.ex
+index 19ebdc0..df33fdf 100644
+--- a/lib/dispatch.ex
++++ b/lib/dispatch.ex
+@@ -1,10 +1,21 @@
+ defmodule Dispatch do
+-  def new, do: %{sequence: 0, events: []}
++  def new, do: %{sequence: 0, events: [], receipts: %{}}
+
+   def export(state, id) do
+-    receipt = {id, state.sequence + 1}
++    case state.receipts do
++      %{^id => receipt} ->
++        {state, receipt}
+
+-    {%{state | sequence: state.sequence + 1, events: [{:export_completed, id} | state.events]},
+-     receipt}
++      _ ->
++        sequence = state.sequence + 1
++        receipt = {id, sequence}
++
++        {%{
++           state
++           | sequence: sequence,
++             events: [{:export_completed, id} | state.events],
++             receipts: Map.put(state.receipts, id, receipt)
++         }, receipt}
++    end
+   end
+ end
+diff --git a/test/dispatch_test.exs b/test/dispatch_test.exs
+index 50b3ba0..8cc3982 100644
+--- a/test/dispatch_test.exs
++++ b/test/dispatch_test.exs
+@@ -7,4 +7,21 @@ defmodule DispatchTest do
+     {_, receipt} = Dispatch.export(Dispatch.new(), "a")
+     assert receipt == {"a", 1}
+   end
++
++  test "a repeated export returns the original receipt and adds no events" do
++    {state, original} = Dispatch.export(Dispatch.new(), "a")
++    {replayed_state, replayed} = Dispatch.export(state, "a")
++
++    assert replayed == original
++    assert replayed_state.events == [{:export_completed, "a"}]
++  end
++
++  test "a replay does not consume a sequence number" do
++    {state, _} = Dispatch.export(Dispatch.new(), "a")
++    {state, _} = Dispatch.export(state, "a")
++    {state, receipt} = Dispatch.export(state, "b")
++
++    assert receipt == {"b", 2}
++    assert state.events == [{:export_completed, "b"}, {:export_completed, "a"}]
++  end
+ end
