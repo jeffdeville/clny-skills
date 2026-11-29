@@ -16,6 +16,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.8.0 — 2026-11-29 (draft)
+
+Blocking: no. CLNY ships the shared component catalog with configure. Requirements, planning and review accept tracker-native references and dated agreements, and scope decisions and ADRs through the project's engineering map. Existing repository-only plans and optional commit review receipts remain supported.
+
+Acceptance: each adopted component has a resolvable source and local exceptions. Direct work and independent review can reach the same revision. The project names where tracked outcomes, evidence, next ownership and lasting decisions live. No inherited vendor or new external data flow becomes mandatory on upgrade.
+
 ## 0.7.0 — 2026-11-29 (draft)
 
 Blocking: no. Configure maps first-party responsibilities to shared and local guidance, surfaces material uncovered areas, and configures local guidance-read hooks for supported clients. Review uses available trace evidence alongside actual decisions.

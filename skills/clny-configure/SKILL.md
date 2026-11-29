@@ -3,7 +3,7 @@ name: clny-configure
 description: >-
   Use when establishing, auditing, or maintaining a repository's guidance hierarchy, including the charter of what the repository is responsible for, its entry point, architecture rules, component guides, and validation instructions, or reconciling that guidance with a proposed or completed change. Interviews the owner about the repository's standing responsibilities. Not for interviews about a specific change, implementation task decomposition, or changing application behavior. Repository workflow: run first on a repository, again whenever its responsibilities or guidance change, and when the repository's recorded suite version differs from the installed one; the change workflow reads what it maintains.
 metadata:
-  version: "0.7.0"
+  version: "0.8.0"
   status: "draft"
 ---
 
@@ -42,6 +42,8 @@ Follow enough source, configuration, tests, and existing decisions to understand
 ## Select components and surface uncovered work
 
 Apply the [component coverage procedure](references/component-coverage.md) during configuration and reassessment. Configure the language, architecture and other shared components appropriate to each responsibility. Present material uncovered areas with evidence and a concrete recommendation. Set up [automatic guidance-read tracing](references/guidance-tracing.md) as part of the project configuration. Verify the actual client route and report any trust or access gap.
+
+Use the [installed component catalog](references/guides/README.md) and [planning-record mapping](references/planning-records.md). For each adopted scope, record the component ID, source revision or pinned snapshot, local decision and check. Make the route explicit in the project’s normal editor entry point for direct implementation and direct review on both clients. An install exposes the catalog without enrolling a project in every guide. An upgrade that adds a service, data transfer or material tooling obligation needs a project decision. Preserve the accepted pin until then.
 
 ## Preserve authority while reconciling facts
 

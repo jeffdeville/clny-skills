@@ -1,0 +1,5 @@
+# Naming and caller complexity
+
+Use when reviewing a public contract, positional arguments, a callback, a returned capability or an operation with materially different callers. Ask **what relationship the caller has to remember**. Read one caller through the result. Name adjacent same-typed values by role when swapping them changes the operation. Derive a storage key from the same identity its contents describe when both must agree.
+
+For a retry, point to the effect that can repeat, the state actually committed, the reply, and the point of authorization. An operation name must describe an outcome true for both its read and write callers. Keep the explicit retry counter or row constructor whose inputs are straightforward to trace. Length or arity findings identify places to inspect. The review result should identify the relationship that became easier to see, or explain why the original call reads clearly.

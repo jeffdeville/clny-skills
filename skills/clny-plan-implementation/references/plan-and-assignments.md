@@ -10,7 +10,7 @@ Include an actual visual in every human brief. Choose the simplest form that ans
 
 Inspect the visual in its intended medium, exercise any interaction it relies on, and confirm it agrees with the agent plan about ordering, ownership, and uncertainty. When rendering is unavailable, provide a readable inline equivalent and state the verification limit. Put the brief and any richer media where the intended reviewer can open them, including when the authorized delivery is chat only.
 
-A useful layout is plans/<initiative>/README.md, implementation.md, and decisions.md. Adapt to existing conventions and combine for small work. Preserve one canonical source for each fact rather than duplicate accounts. Use [the decision-record contract](decision-records.md).
+Use the project’s selected tracker or repository home for the initiative and its increments. Link the accepted criteria, current evidence and decisions. Combine records for small work. Preserve one canonical source for each fact rather than duplicate accounts. Use [the decision-record contract](decision-records.md).
 
 Before marking a slice ready, explain its concrete behavior, path through existing interfaces, consequential state changes and failure/recovery behavior, proposed mechanisms versus simpler alternatives, and completion evidence. Missing knowledge calls for bounded investigation; too many coupled outcomes call for narrowing or sequencing. Do not prescribe every helper or invent certainty to make a plan appear complete.
 
@@ -19,7 +19,7 @@ Before marking a slice ready, explain its concrete behavior, path through existi
 
 | Part | Required account |
 | --- | --- |
-| Authority | Plan location and revision; intent record or product contract path and exact revision; approval provenance; permitted actions; readiness and gates. |
+| Authority | Stable plan and contract references with recoverable accepted baselines; approval provenance; permitted actions; readiness and gates. |
 | Outcome and boundaries | Behavior served and exclusions, linked to the intent record or product contract rather than redundantly rewriting it. Preserve conditional preferences and delegated choices. |
 | Project grounding | Engineering entry points; applicable architecture, coding, documentation, and validation guidance; representative source/test paths; missing or conflicting guidance. |
 | Design and evidence | Selected mechanisms, boundaries, interfaces and ownership, rationale, significant alternatives, observed facts, and unverified assumptions. Separate engineering decisions from product requirements. |
@@ -35,7 +35,7 @@ A plan may be ready for review while execution is unauthorized. A bounded invest
 
 An implementer receives:
 
-- Accessible intent record or product contract and implementation plan paths and exact revisions, instructions to read them, approval status, and permitted actions.
+- Accessible references to the product contract and implementation plan with the criteria revisions or dated owner agreements, instructions to read them, approval status, and permitted actions.
 - Descriptive outcome and required behavior served; relevant exclusions.
 - Local responsibility and interfaces with other owners, including shared files or resources requiring coordination.
 - Dependencies and conditions that must hold before starting or claiming completion.
