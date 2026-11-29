@@ -85,3 +85,5 @@ Official installation references: [Codex skills](https://learn.chatgpt.com/docs/
 ## Development and evaluation
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md). This is an initial draft, not a claim of behavioral reliability across clients. See [the evaluation cases](evals/cases.md); existing interview and planning cases live under their skill directories. Historical results for the prior skills are deliberately not presented as results for this suite.
+
+The proposed [Colony merger plan](docs/plans/merge-colony-plugins.md) and [workflow inventory](docs/plans/colony-workflow-inventory.md) describe the transition under review. The existing suite and installation instructions above still apply.

@@ -1,0 +1,22 @@
+--- a/lib/dispatch.ex
++++ b/lib/dispatch.ex
+@@ -1,10 +1,15 @@
+ defmodule Dispatch do
+-  def new, do: %{sequence: 0, events: []}
++  def new, do: %{sequence: 0, events: [], receipts: %{}}
+
+   def export(state, id) do
+-    receipt = {id, state.sequence + 1}
++    case Map.fetch(state.receipts, id) do
++      {:ok, receipt} ->
++        {state, receipt}
+
+-    {%{state | sequence: state.sequence + 1, events: [{:export_completed, id} | state.events]},
+-     receipt}
++      :error ->
++        receipt = {id, state.sequence + 1}
++        state = %{state | sequence: state.sequence + 1, receipts: Map.put(state.receipts, id, receipt)}
++        {state, receipt}
++    end
+   end
+ end
