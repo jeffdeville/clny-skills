@@ -27,3 +27,5 @@ Repository charter cases are in [the guidance cases](../skills/clny-configure/ev
 The [merger baseline](merger-baseline/README.md) compares one serial export implementation and one defective pre-PR candidate across two native clients and three guidance configurations.
 
 The [native read-hook smoke](merger-baseline/native-read-hooks.md) records one observed guidance-read event per client.
+
+The [configured-project walkthrough](merger-baseline/installed-walkthrough.md) records linked and copied installation checks, a mixed Swift/Python decision with a local exception, independent pre-PR review, and the limits of the tracker and hook evidence.
