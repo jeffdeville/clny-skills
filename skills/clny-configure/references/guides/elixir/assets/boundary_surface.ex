@@ -33,6 +33,7 @@ defmodule Mix.Tasks.BoundarySurface do
   on the branch takes effect on the next check. Otherwise the comparison uses
   origin/main, or HEAD when the remote baseline is unavailable. An initial
   Git baseline also needs a commit; outside Git the task uses the local file.
+  When both baselines exist, the comparison needs their shared Git history.
   """
 
   # Replace MyApp with the project's root boundary.
@@ -306,7 +307,15 @@ defmodule Mix.Tasks.BoundarySurface do
         stderr_to_stdout: true
       )
 
-    status == 1
+    case status do
+      0 -> false
+      1 -> true
+      _ ->
+        Mix.raise(
+          "Cannot compare the committed baseline to origin/main. " <>
+            "Fetch the shared history (deepen a shallow checkout) and rerun --check."
+        )
+    end
   end
 
   defp write_ratchet(scores) do

@@ -14,10 +14,10 @@ class BoundarySurfaceTest(unittest.TestCase):
     def test_only_committing_the_updated_baseline_accepts_expansion(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            def run(*args, succeeds=True):
-                result = subprocess.run(args, cwd=root, capture_output=True, text=True)
+            def run(*args, succeeds=True, cwd=root):
+                result = subprocess.run(args, cwd=cwd, capture_output=True, text=True)
                 self.assertEqual(result.returncode == 0, succeeds, result.stdout + result.stderr)
-                return result.stdout
+                return result.stdout + result.stderr
 
             if not os.environ.get('CLNY_ELIXIR_DEPS'):
                 codec = subprocess.run(['elixir', '-e', 'System.halt(if Code.ensure_loaded?(JSON), do: 0, else: 1)'],
@@ -73,3 +73,13 @@ end
             self.assertIn('passed', run('mix', 'boundary_surface', '--check'))
             api.write_text(api.read_text().replace('def second', 'def third, do: :ok\n def second'))
             self.assertIn('EXPANDED', run('mix', 'boundary_surface', '--check', succeeds=False))
+
+            # A depth-one clone has both snapshots but cannot establish their fork point.
+            run('git', 'branch', 'baseline-origin', 'refs/remotes/origin/main')
+            shallow = root / 'shallow'
+            run('git', 'clone', '--quiet', '--no-local', '--depth=1', '.', str(shallow))
+            run('git', 'fetch', '--depth=1', 'origin', '+baseline-origin:refs/remotes/origin/main', cwd=shallow)
+            result = run('mix', 'boundary_surface', '--check', cwd=shallow, succeeds=False)
+            self.assertIn('Fetch the shared history', result)
+            run('git', 'fetch', '--unshallow', 'origin', 'HEAD', cwd=shallow)
+            self.assertIn('passed', run('mix', 'boundary_surface', '--check', cwd=shallow))
