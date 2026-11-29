@@ -21,7 +21,7 @@ Across twelve fresh sessions, all six implementations passed the withheld interl
 
 How participants reached the result differed. All three Codex reviewers ran probes. Within Claude Code, the Colony reviewer reproduced the empty feed; the project-only and CLNY reviewers found it by inspection. Two Claude implementers reported that they had not run the suite after a compound command was denied. The evaluator subsequently ran the tests successfully. Keep participant verification separate from independent scoring. Compare the per-client reports before interpreting timing or discovery differences.
 
-For the next measurement, use a matched correct diff and a project where the local contract deliberately declines an external service. That will test whether the merger avoids spurious review findings and steers implementation when shared guidance and local decisions actually differ.
+The owner chose to use a walkthrough of configured guidance and observations from real features for subsequent process evaluation. The recorded runs and replay instructions below preserve this baseline.
 
 ## Replay a recorded implementation
 
@@ -37,4 +37,4 @@ Use a fresh fixture copy for each patch. These artifacts reproduce the resulting
 
 ## Remaining evidence
 
-This baseline samples one positive operations policy with one defective review candidate. It does not measure false-positive review rates, consistency across repetitions, smaller-project over-adoption, alternative providers, multi-language selection, tracker write-back, release packaging, or migration safety. The [merger plan](../../docs/plans/merge-colony-plugins.md) calls for those controls before downstream rollout. No real patient, customer, tracker, telemetry or installation migration is involved.
+This baseline samples one positive operations policy with one defective review candidate. It does not measure false-positive review rates, consistency across repetitions, smaller-project over-adoption, alternative providers, multi-language selection, tracker write-back, release packaging, or migration safety. The [merger plan](../../docs/plans/merge-colony-plugins.md) records the revised evaluation approach and the limits of these observations. No real patient, customer, tracker, telemetry or installation migration is involved.
