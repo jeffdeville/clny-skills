@@ -28,7 +28,7 @@ def collect(names):
         if relative in files:
             continue
         data = source.read_bytes()
-        files[relative] = data
+        files[relative] = (data, bool(source.stat().st_mode & 0o111))
         if source.suffix != ".md":
             continue
         for link in re.findall(r"\]\(([^ )]+)\)", data.decode()):
@@ -38,28 +38,51 @@ def collect(names):
     return files
 
 
+def matches(destination, files):
+    if not destination.is_dir() or destination.is_symlink():
+        return False
+    entries = list(destination.rglob("*"))
+    if any(entry.is_symlink() for entry in entries):
+        return False
+    actual = {p.relative_to(destination) for p in entries if not p.is_dir()}
+    if actual != files.keys():
+        return False
+    for path, (data, executable) in files.items():
+        target = destination / path
+        if not target.is_file() or bool(target.stat().st_mode & 0o111) != executable:
+            return False
+        if target.read_bytes() != data:
+            return False
+    return True
+
+
 def install(names, destination):
     files = collect(names)
-    hashes = {p.as_posix(): hashlib.sha256(data).hexdigest() for p, data in sorted(files.items())}
-    manifest = {"adopted_candidates": sorted(set(names)), "sha256": hashes}
-    files[Path("snapshot.json")] = (json.dumps(manifest, indent=2) + "\n").encode()
+    hashes = {
+        p.as_posix(): hashlib.sha256(data).hexdigest()
+        for p, (data, _) in sorted(files.items())
+    }
+    executables = sorted(p.as_posix() for p, (_, executable) in files.items() if executable)
+    manifest = {"selected": sorted(set(names)), "sha256": hashes, "executables": executables}
+    files[Path("snapshot.json")] = ((json.dumps(manifest, indent=2) + "\n").encode(), False)
     if destination.exists() or destination.is_symlink():
-        if destination.is_dir() and not destination.is_symlink():
-            actual = {p.relative_to(destination) for p in destination.rglob("*") if not p.is_dir()}
-            if actual == files.keys() and all(
-                not (destination / p).is_symlink() and (destination / p).read_bytes() == data
-                for p, data in files.items()
-            ):
-                return
+        if matches(destination, files):
+            return
         raise ValueError(f"{destination} already exists with different contents; choose a new pin")
     destination.parent.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(dir=destination.parent))
     try:
-        for path, data in files.items():
+        for path, (data, executable) in files.items():
             target = stage / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
-        stage.rename(destination)
+            if executable:
+                target.chmod(target.stat().st_mode | 0o111)
+        try:
+            stage.rename(destination)
+        except OSError:
+            if not matches(destination, files):
+                raise
     finally:
         if stage.exists():
             shutil.rmtree(stage)
