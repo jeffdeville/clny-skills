@@ -16,6 +16,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.6.1 — 2026-11-28
+
+Blocking: no. Review samples project-specific advisory findings and checks that material gaps between a trial and a feature have an owner and a durable completion condition.
+
+Acceptance: the project can point from a partial capability to its remaining work and identify the human and editor guidance affected by closing it. Existing issues and initiative records can satisfy this criterion.
+
 ## 0.6.0 — 2026-11-27
 
 Blocking: no. Established intent can go directly to the appropriate stage. Small edits can use a project's lightweight route. A repository can opt into an exact-commit local review receipt.

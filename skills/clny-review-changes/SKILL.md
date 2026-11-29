@@ -3,7 +3,7 @@ name: clny-review-changes
 description: >-
   Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 4: after a change exists.
 metadata:
-  version: "0.6.0"
+  version: "0.6.1"
   status: draft
 ---
 
@@ -35,11 +35,15 @@ Read [the decision-record contract](../clny-plan-implementation/references/decis
 
 Verify claimed reuse investigations against source. Distinguish owner requirements from implementer mechanisms, assess simpler alternatives, and name concrete maintenance obligations across the cumulative feature or stack. Investigate triggered choices without rationale; do not invent findings merely to fill a checklist. A documented rationale is evidence to challenge, not approval.
 
+Sample a changed caller against the project's applicable quality guidance, including advisory findings from passing checks. Explain the design consequence or why the call is clear as written. For an operation that accepts a callback, trace what the caller receives, what the operation persists and which effects can repeat. Use the project's thresholds and conventions.
+
 Check whether applicable guidance is overdue or challenged and whether its reassessment used actual evidence. Use [the revalidation procedure](../clny-configure/references/project-decisions.md); in read-only review report required corrections without writing them. Guidance compliance is not sufficient when the rule itself appears inappropriate. Separate implementation defects, missing justification, and proposed guidance corrections. State limits when plan, history, or other repositories are inaccessible.
 
 ## Reconcile documentation explicitly
 
 Review relevant inline comments/docstrings, component documentation, architectural explanations, and validation instructions against the actual diff and established intent. Name the locations reviewed. Require updates when changed behavior makes them wrong or materially incomplete. Historical ADRs alone are insufficient. Accept a concrete no-edit rationale when existing explanations remain sufficient; never require cosmetic churn.
+
+When a fixture demonstrates only part of a feature, inspect the product entry point for limits imposed by that scenario. Compare the README’s capability claim and the applicable editor guide (such as AGENTS.md) with the project's durable record of unfinished work. For a material gap, identify the owner, remaining outcome and evidence that closes it. Flag an untracked gap even when the bounded trial passes. Reuse the project’s issue, milestone or initiative record; a PR transcript alone is easy to lose after merge.
 
 Treat a consequential documentation discrepancy as a review finding. So is a change that gives the repository a responsibility its charter does not record, or that contradicts a recorded charter decision; report it for reconciliation through `clny-configure`. Do not declare a change ready with such discrepancies unresolved. During read-only review, describe the correction; do not edit documentation implicitly.
 
