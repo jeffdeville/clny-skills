@@ -20,7 +20,11 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 Blocking: no. CLNY ships the shared component catalog with configure. Requirements, planning and review accept tracker-native references and dated agreements, and scope decisions and ADRs through the project's engineering map. Review also checks changed advisory callers and the discoverable owner and closure condition for partial features, carrying forward the proposed 0.6.1 review changes. Existing repository-only plans and optional commit review receipts remain supported.
 
-Acceptance: each adopted component has a resolvable source and local exceptions. Direct work and independent review can reach the same revision. The project names where tracked outcomes, evidence, next ownership and lasting decisions live. No inherited vendor or new external data flow becomes mandatory on upgrade.
+**Project migration.** On first configuration or upgrade to 0.8.0, run the [component coverage procedure](component-coverage.md) against the shipped catalog. Start with the project’s existing engineering map and prior guide selections. Account for each material first-party responsibility with an adopted shared guide, adequate local guidance, an intentional exception or a recorded gap. Save the result in the project’s engineering map and link it from the normal editor instructions for both clients. Reuse existing entries after checking that they still cover the responsibility. A project can rely entirely on local guidance when the map explains its coverage.
+
+For example, an iOS target can point to the pinned Swift guide, public wire formats to the naming guide, and Python importers to the Python guide plus a local compatibility ADR. An editor changing the wire format follows the mapped scopes for the writer and its consumers. Review checks the affected scopes again from the diff. A newly encountered responsibility goes back to configure for a map update.
+
+Acceptance: the project has a recorded disposition for each material responsibility. Each adopted component has a resolvable source and local exceptions where applicable. Direct work and independent review can reach the same revision. The project names where tracked outcomes, evidence, next ownership and lasting decisions live. No inherited vendor or new external data flow becomes mandatory on upgrade.
 
 ## 0.7.0 — 2026-11-29 (draft)
 
