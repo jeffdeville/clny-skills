@@ -16,6 +16,34 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.8.2 — 2026-11-29 (draft)
+
+Blocking: no. Configure routes direct and planned edits through a local author handoff; reviewers can look up the covered revisions from the PR comparison. The recorder uses the tool's working directory to select the project. Author handoffs preserve exact Git filenames. Updated Elixir coverage checks propagate failures from both Mix commands, and the optional Boundary ratchet accepts a committed baseline update.
+
+Acceptance: check the [post-configure routes](guidance-tracing.md#after-configure) and document client profiles with missing native evidence. Projects pinning the recorder, coverage asset or Boundary ratchet compare the revised content and record their choice. Preserve local data and host trust decisions on upgrade.
+
+## 0.8.1 — 2026-11-29 (draft)
+
+Blocking: no. Projects already marked 0.8.0 must check the [component coverage procedure](component-coverage.md) during this upgrade. Compare the existing engineering map with material first-party responsibilities. Fill missing entries with adopted shared guidance, adequate local guidance, an intentional exception or an owned gap. Keep the resulting map reachable from the normal editor and reviewer instructions.
+
+Acceptance: each material responsibility has a recorded disposition. For scopes already using naming or behavior verification, compare the revised guide with the recorded pin and local exceptions. Record the decision to update or retain that pin. A project relying on local or non-software guides can satisfy the migration with its existing selections. Advance the charter marker after confirming coverage and the applicable review route.
+
+## 0.8.0 — 2026-11-29 (draft)
+
+Blocking: no. CLNY ships the shared component catalog with configure. Requirements, planning and review accept tracker-native references and dated agreements, and scope decisions and ADRs through the project's engineering map. Review also checks changed advisory callers and the discoverable owner and closure condition for partial features, carrying forward the proposed 0.6.1 review changes. Existing repository-only plans and optional commit review receipts remain supported.
+
+**Project migration.** On first configuration or upgrade to 0.8.0, run the [component coverage procedure](component-coverage.md) against the shipped catalog. Start with the project’s existing engineering map and prior guide selections. Account for each material first-party responsibility with an adopted shared guide, adequate local guidance, an intentional exception or a recorded gap. Save the result in the project’s engineering map and link it from the normal editor instructions for both clients. Reuse existing entries after checking that they still cover the responsibility. A project can rely entirely on local guidance when the map explains its coverage.
+
+For example, an iOS target can point to the pinned Swift guide, public wire formats to the naming guide, and Python importers to the Python guide plus a local compatibility ADR. An editor changing the wire format follows the mapped scopes for the writer and its consumers. Review checks the affected scopes again from the diff. A newly encountered responsibility goes back to configure for a map update.
+
+Acceptance: the project has a recorded disposition for each material responsibility. Each adopted component has a resolvable source and local exceptions where applicable. Direct work and independent review can reach the same revision. The project names where tracked outcomes, evidence, next ownership and lasting decisions live. No inherited vendor or new external data flow becomes mandatory on upgrade.
+
+## 0.7.0 — 2026-11-29 (draft)
+
+Blocking: no. Configure maps first-party responsibilities to shared and local guidance, surfaces material uncovered areas, and configures local guidance-read hooks for supported clients. Review uses available trace evidence alongside actual decisions.
+
+Acceptance: the project can locate the applicable guide and local exception for its material components, find a concrete disposition for substantial gaps, and identify which configured client has demonstrated a registered read or remains unverified.
+
 ## 0.6.0 — 2026-11-27
 
 Blocking: no. Established intent can go directly to the appropriate stage. Small edits can use a project's lightweight route. A repository can opt into an exact-commit local review receipt.

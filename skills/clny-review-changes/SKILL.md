@@ -3,7 +3,7 @@ name: clny-review-changes
 description: >-
   Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 4: after a change exists.
 metadata:
-  version: "0.6.0"
+  version: "0.8.2"
   status: draft
 ---
 
@@ -29,11 +29,17 @@ Inspect tests and perform proportionate authorized targeted checks using discove
 
 For stateful changes, review migration/release ordering and recovery of already-affected data. Read applicable PR templates and deployment guidance. Do not assume a future run refreshes data without checking relevant caches and skip conditions. Report environmental or pre-existing failures accurately; neither silently excuse them nor attribute them to the change without evidence.
 
+Rediscover applicable shared components and local overrides from the responsibilities and downstream users affected by the change. During ordinary review, use the [local range lookup and inspection procedure](../clny-configure/references/guidance-tracing.md#independent-review) to compare the author’s decisions with available guidance-read evidence alongside the diff when judging how a rule was applied. Distinguish observed access from a supported decision. Surface a material uncovered area to configure with its representative paths and consequence.
+
+Use the [project tracking and ADR mapping](../clny-configure/references/planning-records.md) at the configured handoff. Check slice outcomes individually, identify a premature parent closure and verify remaining work and next ownership. Where review is read-only, report a missing update and destination. Confirm that an accepted ADR still governs a changed boundary or that an approved successor is linked. Keep the reviewed code base and head exact.
+
 ## Challenge necessity and guidance
 
-Read [the decision-record contract](../clny-plan-implementation/references/decision-records.md) and the initiative's plan and decision log. Discover project-owned reflection triggers through the engineering map. Review implemented changes, not standalone implementation plans; planning owns its pre-code assessment.
+Read [the decision-record contract](../clny-plan-implementation/references/decision-records.md) and the applicable initiative or work record, its accepted criteria and the decisions linked by affected owners. Discover project-owned reflection triggers through the engineering map. Review implemented changes, not standalone implementation plans; planning owns its pre-code assessment.
 
 Verify claimed reuse investigations against source. Distinguish owner requirements from implementer mechanisms, assess simpler alternatives, and name concrete maintenance obligations across the cumulative feature or stack. Investigate triggered choices without rationale; do not invent findings merely to fill a checklist. A documented rationale is evidence to challenge, not approval.
+
+Investigate material advisories using the guidance adopted for the affected responsibility. Explain the consequence or why the existing choice is sound. When measurements influence the verdict, check that their inputs are comparable and inspect the outcome behind the difference. Compare what a trial demonstrated with what readers are told they can rely on. If the accepted outcome extends beyond the evidence, check who owns the remaining work and how completion will be verified.
 
 Check whether applicable guidance is overdue or challenged and whether its reassessment used actual evidence. Use [the revalidation procedure](../clny-configure/references/project-decisions.md); in read-only review report required corrections without writing them. Guidance compliance is not sufficient when the rule itself appears inappropriate. Separate implementation defects, missing justification, and proposed guidance corrections. State limits when plan, history, or other repositories are inaccessible.
 

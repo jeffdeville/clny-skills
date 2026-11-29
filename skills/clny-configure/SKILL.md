@@ -3,7 +3,7 @@ name: clny-configure
 description: >-
   Use when establishing, auditing, or maintaining a repository's guidance hierarchy, including the charter of what the repository is responsible for, its entry point, architecture rules, component guides, and validation instructions, or reconciling that guidance with a proposed or completed change. Interviews the owner about the repository's standing responsibilities. Not for interviews about a specific change, implementation task decomposition, or changing application behavior. Repository workflow: run first on a repository, again whenever its responsibilities or guidance change, and when the repository's recorded suite version differs from the installed one; the change workflow reads what it maintains.
 metadata:
-  version: "0.6.0"
+  version: "0.8.2"
   status: "draft"
 ---
 
@@ -38,6 +38,12 @@ Use the engineering entry point identified in root `AGENTS.md` or the repository
 Keep the index mainly a table of contents with purpose, component responsibilities, and when each link applies. Charter decisions appear there as one-line summaries linking to their guides. Include or link root architecture guidance. Link substantive component guides near their owning code and cross-cutting practices where they are already maintained. Include a return route from focused guides. Do not duplicate policies, replace the root setup guide with an index, or introduce empty pages just to satisfy a schema.
 
 Follow enough source, configuration, tests, and existing decisions to understand the relevant ownership and behavior. When establishing the charter, the scan must meet the coverage rule in the charter reference: every part of the repository is accounted for and traced to a responsibility or raised with the owner, using the cheapest reliable evidence rather than reading every file. For narrower work, read what the scope requires and state coverage limits; do not imply every component was audited. Link evidence that helps readers verify consequential claims.
+
+## Select components and surface uncovered work
+
+Apply the [component coverage procedure](references/component-coverage.md) during configuration and reassessment. Configure the language, architecture and other shared components appropriate to each responsibility. Present material uncovered areas with evidence and a concrete recommendation. Set up [automatic guidance-read tracing](references/guidance-tracing.md) as part of the project configuration. Put the [implementation handoff and post-configure checks](references/guidance-tracing.md#implementation-handoff) in the normal project entry point for direct edits and review. Verify the actual client route and report any trust or access gap.
+
+Use the [installed component catalog](references/guides/README.md) and [planning-record mapping](references/planning-records.md). For each adopted scope, record the component ID, source revision or pinned snapshot, local decision and check. Make the route explicit in the project’s normal editor entry point for direct implementation and direct review on both clients. An install exposes the catalog without enrolling a project in every guide. An upgrade that adds a service, data transfer or material tooling obligation needs a project decision. Preserve the accepted pin until then.
 
 ## Preserve authority while reconciling facts
 

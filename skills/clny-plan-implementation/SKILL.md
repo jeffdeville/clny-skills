@@ -3,7 +3,7 @@ name: clny-plan-implementation
 description: >-
   Use when a product contract or agreed feature direction needs a repository-grounded implementation plan with reviewable increments, bounded agent assignments, documentation responsibilities, and validation procedures. Not for the initial product interview, implementing the plan, or a general documentation overhaul. Change workflow, step 3: after requirements are established and before implementation and clny-review-changes.
 metadata:
-  version: "0.6.0"
+  version: "0.8.2"
   status: "draft"
 ---
 
@@ -31,6 +31,10 @@ Do not assume a fixed path. If the index is missing, inspect existing authoritat
 
 Inspect the surrounding source, configuration, tests, and actual callers/callees. Trace a representative behavior across the necessary boundaries and repositories. Select concrete coding and test exemplars that fit the approved architecture; a legacy violation is not a convention to copy. Separate observed implementation, approved architectural intent, deviations, and proposed changes. Do not silently weaken an architectural rule to match current code.
 
+For consequential changes, check the requested mechanism against a smaller existing route. Inspect the intended integration point and at least one actual caller. Choose evidence that can disprove the proposal in its own domain. For example, a customer research deliverable needs attributable observations and a counterexample; a changed program can exercise the affected boundary.
+
+Carry the adopted components and scoped local exceptions from the engineering map into the implementation handoff. If the change reaches another owner, select its applicable guidance before dependent edits. Surface substantial gaps through configure.
+
 ## Make technical decisions with evidence
 
 Evaluate the contract's candidate approaches; they are not binding unless the owner made them commitments. Choose ordinary mechanisms using project conventions and proportionate investigation. Explain consequential choices with their evidence, rationale, and limitations. Reuse established interfaces where they fit; label proposed interfaces as new work.
@@ -49,7 +53,7 @@ Preserve "I don't care" as delegation. Do not convert a convenient implementatio
 
 Read [the decision-record contract](references/decision-records.md). Discover project-owned reflection triggers and assess applicable overdue or challenged guidance through [the revalidation procedure](../clny-configure/references/project-decisions.md). Keep implementation mechanisms distinct from owner requirements. Compare the smallest complete design with proposed additions, describing concrete maintenance obligations and failure tradeoffs rather than abstract reliability preferences.
 
-Expose every consequential structural addition in the human-facing proposal. Record significant choices and reuse evidence beside the plan; do not bury new architecture in assignments. Resolve ordinary choices independently, and bring only residual consequential tradeoffs outside delegated authority to the owner.
+Expose every consequential structural addition in the human-facing proposal. Link significant choices and reuse evidence from the plan to their authoritative records; do not bury new architecture in assignments. Resolve ordinary choices independently, and bring only residual consequential tradeoffs outside delegated authority to the owner.
 
 ## Plan reviewable delivery
 
@@ -71,7 +75,7 @@ Explicitly include inline documentation review in each affected increment. Compl
 
 ## Consolidate and check readiness
 
-Maintain one canonical implementation plan in the project's existing planning location, with its own revision and a binding to the product contract revision. Save within authorized scope; verify links, recipient access, and ignore/worktree constraints. Supply accessible copies with canonical origin when needed. Do not claim local ignored files will reach another checkout. If saving is explicitly forbidden, deliver a clearly labeled chat proposal and identify persistence needed before formal handoff.
+Use the [project's planning-record mapping](../clny-configure/references/planning-records.md). Maintain one recoverable plan or slice reference with its accepted criteria baseline and the source of authority. A work-item key and dated decision, a ticket revision, or a versioned repo document can supply the handoff. Save within authorized scope; verify links, recipient access, and ignore/worktree constraints. Supply accessible copies with canonical origin when needed. Do not claim local ignored files will reach another checkout. If saving is explicitly forbidden, deliver a clearly labeled chat proposal and identify persistence needed before formal handoff.
 
 Deliver the detailed agent plan together with the compressed human brief and its actual visual. Apply the [plan completion criteria](references/plan-and-assignments.md#fresh-reader-rehearsal-and-completion) to both before handoff. Include acceptance criteria for each increment showing how its final reviewer will verify [guidance for both readers](../clny-find-requirements/references/intent-contract.md#guidance-for-human-oversight-and-editing).
 
@@ -81,6 +85,6 @@ Report completed planning work, evidence established, open decisions or gates, c
 
 ## Implementation handoff obligations
 
-Require the implementer to read accessible contract and plan revisions plus applicable project guidance before acting. Its future execution cycle is: inspect current context, implement one bounded increment, validate behavior, reconcile affected documentation and consequential decision records, obtain independent clny-review-changes review for the bounded increment or PR before treating it as ready, report evidence and remaining limitations, and continue within authorization. Report discrete outcomes rather than files touched alone. Pause only work dependent on an unresolved consequential decision; keep independent authorized work moving. Code complete, integration verified, deployed, and rollout complete are separate claims.
+Pass on the [implementation handoff](../clny-configure/references/guidance-tracing.md#implementation-handoff). Capture the actual session phase before editing and bind the authored range after commit. Require the implementer to read accessible contract and plan revisions plus applicable project guidance before acting. Its future execution cycle is: inspect current context, implement one bounded increment, validate behavior, reconcile affected documentation and consequential decision records, obtain independent clny-review-changes review for the bounded increment or PR before treating it as ready, report evidence and remaining limitations, and continue within authorization. Report discrete outcomes rather than files touched alone. Pause only work dependent on an unresolved consequential decision; keep independent authorized work moving. Code complete, integration verified, deployed, and rollout complete are separate claims.
 
 The handoff must include the project reflection-guidance pointer, the decision-record contract, and the obligation to reassess overdue or challenged guidance on first relevant use during implementation. Carry its independent-review checkpoint into the project workflow guidance when authorized, so execution does not depend on remembering this conversation. Review cumulative stack behavior; resolve findings before advancing dependent work. Do not add a separate coding skill or special commit metadata.

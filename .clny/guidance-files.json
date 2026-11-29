@@ -1,0 +1,11 @@
+{
+  "engineering": "docs/engineering/README.md",
+  "contributing": "CONTRIBUTING.md",
+  "adoption": "skills/clny-configure/references/guides/adoption.md",
+  "verification": "evals/README.md",
+  "planning": "skills/clny-configure/references/planning-records.md",
+  "architecture": "skills/clny-configure/references/guides/architecture/guide.md",
+  "python": "skills/clny-configure/references/guides/python/guide.md",
+  "naming": "skills/clny-configure/references/guides/naming/guide.md",
+  "behavior-verification": "skills/clny-configure/references/guides/behavior-verification/guide.md"
+}
