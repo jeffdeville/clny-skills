@@ -73,9 +73,8 @@ main() {
     echo "Coverage improved: ${STORED_COVERAGE}% -> ${CURRENT_INT}%"
     echo "   Updating .coverage-floor baseline..."
     echo "$CURRENT_INT" > "$FLOOR_FILE"
-    git reset HEAD -- . >/dev/null 2>&1 || true
-    git add "$FLOOR_FILE"
-    git commit --no-verify -m "chore: update coverage baseline to ${CURRENT_INT}%"
+    git add -- "$FLOOR_FILE"
+    git commit --only --no-verify -m "chore: update coverage baseline to ${CURRENT_INT}%" -- "$FLOOR_FILE"
   fi
 
   echo ""

@@ -50,6 +50,13 @@ class HandoffTest(unittest.TestCase):
             run('inspect', 1, reviewer='unrelated')
             run('inspect', 1, reviewer=session)
             run('inspect', 1, reviewer='')
+            mixed = json.loads(original)
+            mixed['decisions'].append(dict(guide='architecture', path='code', decision='Separate ownership'))
+            path.write_text(json.dumps(mixed))
+            result = run('inspect', 1)
+            self.assertIn('Matched python', result)
+            self.assertIn('UNKNOWN architecture', result)
+            path.write_bytes(original)
             git('commit', '--allow-empty', '-qm', 'later')
             later = git('rev-parse', 'HEAD')
             copied = path.parent.parent / later / path.name

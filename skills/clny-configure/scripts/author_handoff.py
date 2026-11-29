@@ -108,13 +108,17 @@ def main():
         trace = git_dir / 'clny-guidance-traces' / (evidence['session_sha256'] + '.jsonl')
         events = [json.loads(line) for line in trace.read_text().splitlines()]
         matched = {label for event in events if evidence['started'] <= event['time'] <= evidence['ended'] for label in event['guides']}
-        for decision in evidence['decisions']:
-            if decision['path'] not in changed or decision['guide'] not in matched:
-                raise ValueError('matching event/time/diff scope missing for ' + decision['guide'])
         print("Range", base, head, "| decision source:", evidence.get('decision_source', 'unspecified local binding'))
+        incomplete = False
         for decision in evidence['decisions']:
-            print(f"Matched {decision['guide']} | {decision['path']} | {decision['decision']}")
-        print('Matching local events found. Native identity, task interval and decision application still require independent verification against native metadata and the actual diff; this is not author credit or a review verdict.')
+            guide, path = decision['guide'], decision['path']
+            if path not in changed or guide not in matched:
+                print(f"UNKNOWN {guide} | {path} | matching event or diff scope missing")
+                incomplete = True
+            else:
+                print(f"Matched {guide} | {path} | {decision['decision']}")
+        print("Check each decision against its increment and the current diff. Local matches support consultation only.")
+        return int(incomplete)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as error:
         print('UNKNOWN: ' + (str(error) if isinstance(error, ValueError) and not isinstance(error, json.JSONDecodeError) else 'local evidence unavailable or invalid'))
         return 1

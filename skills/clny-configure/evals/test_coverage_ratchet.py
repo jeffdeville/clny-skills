@@ -27,6 +27,10 @@ class CoverageTest(unittest.TestCase):
                 mix.chmod(0o755)
                 for args in [('init', '-q'), ('config', 'user.name', 'Fixture'), ('config', 'user.email', 'fixture@example.invalid'), ('add', '.'), ('commit', '-qm', 'fixture')]:
                     subprocess.run(['git', *args], cwd=root, check=True, capture_output=True)
+                (root / 'unrelated').write_text('already staged')
+                subprocess.run(['git', 'add', 'unrelated'], cwd=root, check=True)
                 result = subprocess.run(['bash', str(scripts / 'coverage-ratchet.sh')], cwd=root, env={**os.environ, 'PATH': str(root) + os.pathsep + os.environ['PATH']}, capture_output=True, text=True)
                 self.assertEqual(result.returncode == 0, expected, result.stdout + result.stderr)
                 self.assertEqual((root / '.coverage-floor').read_text().strip(), floor)
+                staged = subprocess.check_output(['git', 'diff', '--cached', '--name-only'], cwd=root, text=True)
+                self.assertEqual(staged.splitlines(), ['unrelated'])
