@@ -1,6 +1,6 @@
 # Merge Colony guidance into CLNY
 
-**Plan revision 4 · 2026-11-29 · Proposed for implementation review.** The owner approved component-level adoption and selected a guidance walkthrough and evidence from real work as the affordable evaluation approach. The first inventory and baseline are in draft PR 7. Remaining implementation, release publication, downstream migration and upstream retirement each require subsequent authorization. This document records the agreed contract and the proposed delivery sequence.
+**Plan revision 4 · Approved for implementation.** The owner approved component-level adoption and selected a guidance walkthrough and evidence from real work as the affordable evaluation approach. The first inventory and baseline are in draft PR 7. The owner subsequently approved the merger implementation through all five increments. Consumer cutover, changing a personal installation, activating an external integration and retiring the source repository retain their distinct release decisions. This document records the agreed contract and the proposed delivery sequence.
 
 ## Human brief
 
@@ -116,4 +116,4 @@ The review should identify what worked, where the first consequential gap occurr
 
 **Verification scope.** Keep normal product tests, package/link checks, the existing gate tests, and reversible migration checks where they apply. Use the walkthrough for tracker mappings, including who owns evidence and write-back when a parent is remote. Live connector compatibility needs an authorized round trip before it can be claimed. The original [client results](../../evals/merger-baseline/README.md) cover one synthetic feature. Future real-feature observations are case-specific and can guide improvements without supporting a general reliability estimate.
 
-**Next increment once implementation is authorized:** connect the common adoption entry to configure, implementation handoff and independent review. **Before retirement:** inspect the final configured routes in both clients, verify installation, gate and rollback behavior for the affected consumers, and obtain each consumer owner’s cutover decision.
+**Implementation status:** the [catalog](../../skills/clny-configure/references/guides/README.md), [tracker handoff](../../skills/clny-configure/references/planning-records.md) and [consumer migration procedure](../merger-migration.md) implement the approved route on this review branch. **Before retirement:** inspect the final configured routes in both clients, verify installation, gate and rollback behavior for the affected consumers, and obtain each consumer owner’s cutover decision.

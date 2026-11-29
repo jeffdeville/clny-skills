@@ -29,11 +29,28 @@ Guidance starts from a [repository charter](skills/clny-configure/references/rep
 
 Project engineering guidance owns reflection triggers and consequential project conventions. Planning delivers a detailed agent plan and a compressed human brief with a visual of the proposed change. Configure, planning acceptance, and final review of every PR check that a human can judge consequential changes and an editor can find the rules and checks that govern them. Implementation handoffs require independent review of each bounded increment or PR. Guidance revalidation examines relevant changes since the last supported assessment; use alone does not renew a rule. See the [decision-record contract](skills/clny-plan-implementation/references/decision-records.md) and [revalidation procedure](skills/clny-configure/references/project-decisions.md).
 
+## Select shared guidance for a project
+
+The [component catalog](skills/clny-configure/references/guides/README.md) ships inside configure and covers languages, architecture, engineering practices and business work. Install the workflow once in each client. Configure adopts guides by responsibility and records local decisions in the project's engineering map. When a change crosses a boundary, the implementer follows the newly affected scope before editing; the independent reviewer selects guidance again from the final diff and actual callers.
+
+For example, an iOS change can use both Swift and naming guidance, while a Python reader of the changed wire format also uses Python guidance. A project using operational metrics keeps its chosen mechanism. A local utility can use a visible exit status. Adopting a general review question grants no authority to install an external service.
+
+To keep selected guides accessible offline across workflow upgrades, run the following from a pinned CLNY checkout, replacing the destination with the project's chosen **new** directory:
+
+```sh
+uv run --no-project python skills/clny-configure/scripts/install_guides.py \
+  --destination /path/to/project/docs/shared-guides/clny-0.8.0 swift python naming
+```
+
+Link the resulting `<component>/guide.md` paths and any scoped exceptions from the engineering map. The snapshot carries its adoption rules, required local links, linked assets and a manifest of hashes. Repeating an identical install is safe. Choose a fresh directory for an upgrade, compare changed obligations and carry forward local decisions before switching the map. The five linked or copied workflow directories already include the whole catalog. A separate snapshot is useful when the project wants to pin its guidance independently of the workflow.
+
+Configure records the project's [planning and ADR mapping](skills/clny-configure/references/planning-records.md). A new contributor can resume tracked work from an issue, Jira key or repository record with its agreed acceptance baseline. An operator migrating an existing Colony installation can follow the [cutover and rollback guide](docs/merger-migration.md).
+
 ## Install on each computer
 
 Keep the five skills together: their relative references form one suite. The Markdown instructions have no dependency on a specific model, proprietary tool name, or personal filesystem path. Use the local skills mechanism of Codex or Claude Code (not a Claude.ai/Cowork upload).
 
-After the GitHub repository is populated:
+Clone the release or review revision you intend to use:
 
 ```sh
 git clone git@github.com:jeffdeville/clny-skills.git
@@ -86,6 +103,6 @@ Official installation references: [Codex skills](https://learn.chatgpt.com/docs/
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md). This is an initial draft, not a claim of behavioral reliability across clients. See [the evaluation cases](evals/cases.md); existing interview and planning cases live under their skill directories. Historical results for the prior skills are deliberately not presented as results for this suite.
 
-The proposed [Colony merger plan](docs/plans/merge-colony-plugins.md) and [workflow inventory](docs/plans/colony-workflow-inventory.md) describe the transition under review. The existing suite and installation instructions above still apply.
+The [merger plan](docs/plans/merge-colony-plugins.md) and [source inventory](docs/plans/colony-workflow-inventory.md) record which Colony responsibilities moved into CLNY, what remains project-owned and which integrations have been rehearsed.
 
 During project setup, configure [selects guidance and identifies uncovered responsibilities](skills/clny-configure/references/component-coverage.md) and [sets up local read tracing](skills/clny-configure/references/guidance-tracing.md). The editing and review workflows then use the project's selected components without a separate tracing invocation.

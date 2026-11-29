@@ -18,7 +18,7 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 ## 0.8.0 — 2026-11-29 (draft)
 
-Blocking: no. CLNY ships the shared component catalog with configure. Requirements, planning and review accept tracker-native references and dated agreements, and scope decisions and ADRs through the project's engineering map. Existing repository-only plans and optional commit review receipts remain supported.
+Blocking: no. CLNY ships the shared component catalog with configure. Requirements, planning and review accept tracker-native references and dated agreements, and scope decisions and ADRs through the project's engineering map. Review also checks changed advisory callers and the discoverable owner and closure condition for partial features, carrying forward the proposed 0.6.1 review changes. Existing repository-only plans and optional commit review receipts remain supported.
 
 Acceptance: each adopted component has a resolvable source and local exceptions. Direct work and independent review can reach the same revision. The project names where tracked outcomes, evidence, next ownership and lasting decisions live. No inherited vendor or new external data flow becomes mandatory on upgrade.
 
