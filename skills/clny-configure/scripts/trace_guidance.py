@@ -19,9 +19,9 @@ def read_paths(event):
     cmd = args.get("command", args.get("cmd", ""))
     # Only simple cat commands. Pipelines, substitutions and partial reads
     # cannot establish that the whole named guide was returned.
-    if not isinstance(cmd, str) or any(ch in cmd for ch in ";&|<>$`*?[]{}()\n"):
+    if not isinstance(cmd, str) or any(ch in cmd for ch in "#;&|<>$`*?[]{}()\n"):
         return [], None
-    words = shlex.split(cmd, comments=True)
+    words = shlex.split(cmd)
     if words[:1] != ["cat"] or not words[1:] or any(w.startswith(("-", "~")) for w in words[1:]):
         return [], None
     return words[1:], Path(args.get("workdir") or event["cwd"])

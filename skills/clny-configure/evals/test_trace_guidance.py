@@ -23,6 +23,7 @@ class TraceTest(unittest.TestCase):
                 ("Bash", {"command": "cat guide.md", "workdir": "docs"}, "private example content"),
                 ("Bash", {"command": "cat docs/guide.md && echo secret"}, {}),
                 ("Bash", {"command": "cat other.md # docs/guide.md"}, {}),
+                ("Bash", {"command": "cat docs/guide.md#backup"}, {}),
                 ("Bash", {"command": "cat docs/guide.md"}, {"session_id": 123}),
                 ("Bash", {"command": "cat docs/guide.md"}, {"exit_code": 1}),
             ]:
