@@ -8,7 +8,7 @@ flowchart TD
     B -->|No| C[Recover the requirement or route the open choice to its owner]
     C -->|Intent settled| D
     B -->|Yes| D[Identify affected responsibilities from the actual change]
-    D --> E[Read mapped guides and exceptions and inspect available author traces]
+    D --> E[Read mapped guides and check author evidence for each covered revision range]
     E --> F[Check behavior, documentation and outstanding commitments]
     F --> G{What does the evidence support?}
     G -->|Material issue| H[Report the scenario, consequence and evidence]

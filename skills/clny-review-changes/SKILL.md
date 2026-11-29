@@ -3,7 +3,7 @@ name: clny-review-changes
 description: >-
   Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 4: after a change exists.
 metadata:
-  version: "0.8.1"
+  version: "0.8.2"
   status: draft
 ---
 
@@ -29,7 +29,7 @@ Inspect tests and perform proportionate authorized targeted checks using discove
 
 For stateful changes, review migration/release ordering and recovery of already-affected data. Read applicable PR templates and deployment guidance. Do not assume a future run refreshes data without checking relevant caches and skip conditions. Report environmental or pre-existing failures accurately; neither silently excuse them nor attribute them to the change without evidence.
 
-Rediscover applicable shared components and local overrides from the responsibilities and downstream users affected by the change. During ordinary review, consult available [guidance-read evidence](../clny-configure/references/guidance-tracing.md) alongside the diff when judging how a rule was applied. Distinguish observed access from a supported decision. Surface a material uncovered area to configure with its representative paths and consequence.
+Rediscover applicable shared components and local overrides from the responsibilities and downstream users affected by the change. During ordinary review, use the [local range lookup and inspection procedure](../clny-configure/references/guidance-tracing.md#independent-review) to compare the author’s decisions with available guidance-read evidence alongside the diff when judging how a rule was applied. Distinguish observed access from a supported decision. Surface a material uncovered area to configure with its representative paths and consequence.
 
 Use the [project tracking and ADR mapping](../clny-configure/references/planning-records.md) at the configured handoff. Check slice outcomes individually, identify a premature parent closure and verify remaining work and next ownership. Where review is read-only, report a missing update and destination. Confirm that an accepted ADR still governs a changed boundary or that an approved successor is linked. Keep the reviewed code base and head exact.
 

@@ -1,6 +1,6 @@
 ---
 clny_guidance:
-  version: "0.8.1"
+  version: "0.8.2"
   reviewed: 2026-11-29
   responsibilities:
     - id: product
@@ -24,7 +24,7 @@ Use the tracked guide paths below from either client. For this self-hosting repo
 | docs, root instructions and installation guidance | Contributor navigation, accepted proposals, migration and rollback. README is the public entry, AGENTS is the editor entry and CLAUDE points to AGENTS. The root ignore rules exclude local environment and generated Python files. | Follow relevant links from a clean checkout and check both audiences against the change. |
 | Project tracing configuration | The registry maps short labels to the guides above. Inspect [tracing setup and evidence limits](../../skills/clny-configure/references/guidance-tracing.md). | Verify a registered read and an unrelated read in each actual client profile before claiming delivery. |
 
-The project hook registrations use the reviewed Git blob of the recorder so a branch edit to the Python file cannot silently change which code runs. When adopting a recorder change, verify its new blob and update both registrations together. Each client still controls hook trust. Local positive and negative controls passed for both registrations. In a native read-only Codex review session on November 29, 2026, both reads succeeded but no session-bound trace was delivered. Native Claude delivery and the editing profile remain unverified in this checkout. Treat missing author evidence as unknown.
+After committing an increment, use the [local author handoff](../../skills/clny-configure/references/guidance-tracing.md#implementation-handoff). Independent reviewers start from the PR comparison and inspect each covered increment through the helper. Use its decision summary and keep raw traces local. After configuration, follow the [validation sequence](../../skills/clny-configure/references/guidance-tracing.md#after-configure). The project adopts the corrected recorder pin in 0.8.2 and distributes the repaired optional Elixir asset. The project hook registrations use the reviewed Git blob of the recorder so a branch edit to the Python file cannot silently change which code runs. When adopting a recorder change, verify its new blob and update both registrations together. Each client still controls hook trust. Local positive and negative controls passed for both registrations. In a native read-only Codex review session on November 29, 2026, both reads succeeded but no session-bound trace was delivered. Native Claude delivery and the editing profile remain unverified in this checkout. Treat missing author evidence as unknown.
 
 ## Planning and decisions
 

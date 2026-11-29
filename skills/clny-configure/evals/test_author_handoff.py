@@ -45,6 +45,9 @@ class HandoffTest(unittest.TestCase):
             for timestamp, guide, expected in [(9, 'python', 1), (15, 'other', 1), (15, 'python', 0)]:
                 trace.write_text(json.dumps(dict(time=timestamp, tool='Read', guides=[guide])) + '\n')
                 run('inspect', expected)
+            self.assertNotIn(session, run('inspect', 0))
+            self.assertIn(base + ' ' + head, run('list', 0))
+            run('inspect', 1, reviewer='unrelated')
             run('inspect', 1, reviewer=session)
             run('inspect', 1, reviewer='')
             git('commit', '--allow-empty', '-qm', 'later')

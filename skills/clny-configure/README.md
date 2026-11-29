@@ -11,7 +11,7 @@ flowchart TD
     B -->|Focused audit| E[Inspect the requested scope and report gaps]
     C --> F[Reconcile existing decisions and ask the owner about open concerns]
     F --> G[Record shared guides, local guidance, exceptions and gaps by scope]
-    G --> H[Verify editor routes and guidance tracing in the configured clients]
+    G --> H[Validate editor routes, hook delivery and the author handoff]
     H --> I[Report the map, evidence and remaining gaps]
 ```
 

@@ -16,6 +16,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.8.2 — 2026-11-29 (draft)
+
+Blocking: no. Configure routes direct and planned edits through a local author handoff; reviewers can look up the covered revisions from the PR comparison. The recorder uses the tool's working directory to select the project. Updated Elixir coverage checks propagate failures from both Mix commands.
+
+Acceptance: check the [post-configure routes](guidance-tracing.md#after-configure) and document client profiles with missing native evidence. Projects pinning the recorder or coverage asset compare the revised content and record their choice. Preserve local data and host trust decisions on upgrade.
+
 ## 0.8.1 — 2026-11-29 (draft)
 
 Blocking: no. Projects already marked 0.8.0 must check the [component coverage procedure](component-coverage.md) during this upgrade. Compare the existing engineering map with material first-party responsibilities. Fill missing entries with adopted shared guidance, adequate local guidance, an intentional exception or an owned gap. Keep the resulting map reachable from the normal editor and reviewer instructions.

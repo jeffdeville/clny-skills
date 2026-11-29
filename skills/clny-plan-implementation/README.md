@@ -13,7 +13,7 @@ flowchart TD
     F --> G[Plan bounded increments, dependencies and completion evidence]
     G --> H[Prepare the detailed assignments and the visual human brief]
     H --> I[Verify that a fresh reader can find the baseline and act within authority]
-    I --> J[Hand off ready work with an independent review point]
+    I --> J[Hand off ready work with an author evidence route and independent review]
 ```
 
 For a writer and a downstream reader that change together, the plan identifies which must ship first, what evidence demonstrates compatibility and who checks the combined outcome. The handoff distinguishes an increment someone can start now from one waiting on a decision.

@@ -13,4 +13,36 @@ For example, Claude Code reads project hooks from .claude/settings.json and Code
 {"hooks":{"PostToolUse":[{"hooks":[{"type":"command","command":"COMMAND"}]}]}}
 ```
 
-The recorder writes local JSON lines grouped by a hash of the host session ID. Each line contains the time, tool and matched guide labels. No file contents, raw command, chat or access token is retained. Attribute an event to a feature only when the native session identity and its timing are known for that feature. Match the SHA-256 of the host session ID to the trace filename using authorized local session metadata. For a session spanning multiple tasks, use the relevant task and phase interval. Distinguish the implementer’s session from the independent reviewer’s own reads. The newest trace file, a shared checkout or the reviewer's read cannot establish what the implementer consulted. When no binding is available, record implementation consultation as unknown. Review the available trace with the actual diff and local exceptions. A missing event leaves consultation unknown. Share only relevant conclusions under the project's existing disclosure rules. The worktree owner can discard the trace directory under Git metadata after review.
+The recorder writes local JSON lines grouped by a hash of the host session ID. Each line contains the time, tool and matched guide labels. No file contents, raw command, chat or access token is retained. Attribute an event to a feature only when the native session identity and its timing are known for that feature. Use the local helper below to compare session identities and select the phase interval. Keep raw trace files, session identifiers, timestamps and transcripts out of tool output sent to a model or a PR. For a session spanning multiple tasks, use the relevant task and phase interval. Distinguish the implementer’s session from the independent reviewer’s own reads. The newest trace file, a shared checkout or the reviewer's read cannot establish what the implementer consulted. When no binding is available, record implementation consultation as unknown. Review the available trace with the actual diff and local exceptions. A missing event leaves consultation unknown. Share only relevant conclusions under the project's existing disclosure rules. The worktree owner can discard the trace directory under Git metadata after review.
+
+## Implementation handoff
+
+For direct edits and planned increments, the agent captures the base revision and implementation start time before editing. After committing, bind the actual author's session, end time and decisions to that increment's base and head in the originating checkout. Use ordinary direct reads of registered guidance during the work. A decision names the registered label, changed path and how the guide affected an implementation choice. If inputs are unavailable, report author consultation as unknown in the handoff. Never reconstruct missing reads or use the review session as the author.
+
+Run the installed [local handoff helper](../scripts/author_handoff.py) from the project's worktree. The examples use its path in this suite's checkout. In Codex it hashes the current native thread ID locally. In another host, an authorized local adapter can pass the SHA-256 digest of the actual author or reviewer session using the corresponding session option. Keep IDs and private adapter input out of prompts and command output. Capture the phase times locally with Unix seconds; delimit only this task. Repeat the decision option for each decision the author can substantiate.
+
+```sh
+python3 skills/clny-configure/scripts/author_handoff.py record \
+  --base "$base" --head HEAD --started "$started" --ended "$ended" \
+  --decision "$label" "$changed_path" "$reason"
+```
+
+The local record is created exclusively under this worktree's Git metadata after the head exists. If a coordinator commits the agent's edits, preserve that author's exact range and phase in a private host handoff. Record subsequent agents' contributions separately. A branch name or Git author email cannot identify the native tool session.
+
+## Independent review
+
+Start with the actual PR base and head. In the author checkout, list the recorded increments contained in that comparison and inspect each relevant pair. Use full revisions from the list. In a sibling worktree use the original checkout via `--author-worktree` on both commands. A separate clone without access to the original metadata returns unknown. No record travels with a push.
+
+```sh
+python3 skills/clny-configure/scripts/author_handoff.py list --base "$pr_base" --head "$pr_head"
+python3 skills/clny-configure/scripts/author_handoff.py inspect --base "$increment_base" --head "$increment_head"
+```
+
+The helper compares identities and phase times locally and returns matched decision statements. Use only that summary in model context. Do not open raw traces, transcripts or the private binding in a model tool call. Review the exact increment diff, check each rationale against the actual implementation, and check whether the PR head still carries that behavior. Record any uncovered range or unavailable identity as unknown. These local records rely on trusted participants and are disposable. A match supports access; the reasoning and final behavior still require independent judgment.
+
+## After configure
+
+1. From the actual project root, run the [guidance reachability check](contract-and-rubric.md#check-root-reachability) on an independently selected set of expected guides. Check each distinct human and editor entry point. An installed package alone does not establish project adoption.
+2. Run the project's documented validation procedure. For CLNY itself this is `uv run --no-project python scripts/check_suite.py`. It covers package metadata, guidance routes and the tool regressions.
+3. Verify the effective hook registration, recorder revision and registry in each actual profile. Exercise a direct registered read and an unrelated read. Compare the expected label locally using only a bounded summary. Synthetic hook input verifies routing and filtering; native delivery requires a real host event. Keep profiles with unavailable trust, delivery or attribution explicitly unverified.
+4. After the next committed change, have a fresh reviewer discover the author's covered range through the ordinary review entry point. Record the result and keep missing evidence visible. The presence of a local trace does not measure adherence on its own.

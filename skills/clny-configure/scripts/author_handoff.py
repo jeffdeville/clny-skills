@@ -1,5 +1,8 @@
 """Bind local author evidence after commit; inspect it without issuing a verdict."""
 import argparse
+import hashlib
+import os
+import tempfile
 import json
 import math
 import re
@@ -28,11 +31,15 @@ def validate(evidence):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['record', 'inspect'])
+    parser.add_argument('action', choices=['record', 'inspect', 'list'])
     parser.add_argument('--author-worktree', default='.')
     parser.add_argument('--base', required=True)
     parser.add_argument('--head', required=True)
-    parser.add_argument('--evidence', type=Path)
+    parser.add_argument('--evidence', type=Path, help='private input from a local host adapter')
+    parser.add_argument('--started', type=float, help='Unix time at start of this implementation phase')
+    parser.add_argument('--ended', type=float, help='Unix time at end of this implementation phase')
+    parser.add_argument('--decision', nargs=3, action='append', metavar=('GUIDE', 'PATH', 'RATIONALE'))
+    parser.add_argument('--author-session-sha256', help='digest computed locally from the actual host session ID')
     parser.add_argument('--reviewer-session-sha256')
     args = parser.parse_args()
     try:
@@ -41,42 +48,75 @@ def main():
         base = git(root, 'rev-parse', '--verify', args.base + '^{commit}')
         head = git(root, 'rev-parse', '--verify', args.head + '^{commit}')
         subprocess.run(['git', '-C', str(root), 'merge-base', '--is-ancestor', base, head], check=True)
+        if args.action == 'list':
+            # Report only revision pairs. Never dump trace or host session metadata.
+            revisions = set(git(root, 'rev-list', base + '..' + head).splitlines())
+            found = False
+            for entry in sorted((git_dir / 'clny-author-handoffs').glob('*/*.json')):
+                tip, start = entry.parent.name, entry.stem
+                if tip in revisions and (start in revisions or start == base):
+                    print(start, tip)
+                    found = True
+            if not found:
+                raise ValueError('no local author ranges in this comparison')
+            return
         location = git_dir / 'clny-author-handoffs' / head / (base + '.json')
         changed = set(git(root, 'diff', '--name-only', base, head).splitlines())
         if args.action == 'record':
-            evidence = json.loads(args.evidence.read_text())
+            if args.evidence:
+                evidence = json.loads(args.evidence.read_text())
+                if evidence.get('base', base) != base or evidence.get('head', head) != head:
+                    raise ValueError('input identifies another revision')
+            else:
+                digest = args.author_session_sha256
+                if digest is None and os.environ.get('CODEX_THREAD_ID'):
+                    digest = hashlib.sha256(os.environ['CODEX_THREAD_ID'].encode()).hexdigest()
+                evidence = dict(role='author', session_sha256=digest or '', started=args.started,
+                                ended=args.ended, decisions=[
+                                    dict(guide=g, path=p, decision=d) for g, p, d in (args.decision or [])
+                                ])
             validate(evidence)
             if any(d['path'] not in changed for d in evidence['decisions']):
                 raise ValueError('decision scope absent from exact diff')
             # Retain only the public schema, never raw native IDs or chat metadata.
             record = {k: evidence[k] for k in ('role', 'session_sha256', 'started', 'ended')}
             record['decisions'] = [{k: d[k] for k in ('guide', 'path', 'decision')} for d in evidence['decisions']]
+            record['decision_source'] = 'local adapter input' if args.evidence else 'implementation handoff'
             record.update(schema=1, base=base, head=head, author_worktree=str(root), author_git_dir=str(git_dir))
             location.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
-            # Exclusive creation preserves even unknown or malformed prior records.
-            with location.open('x', opener=lambda path, flags: __import__('os').open(path, flags, 0o600)) as output:
-                json.dump(record, output, indent=2)
-                output.write('\n')
-            print(location)
+            # Publish complete bytes without replacing another author's record.
+            with tempfile.NamedTemporaryFile(dir=location.parent, mode='w', delete=False) as stage:
+                try:
+                    json.dump(record, stage)
+                    stage.flush()
+                    os.link(stage.name, location)
+                finally:
+                    Path(stage.name).unlink(missing_ok=True)
+            print('Recorded author handoff for', base, head)
             return
         evidence = json.loads(location.read_text())
         validate(evidence)
         if any(evidence.get(k) != v for k, v in dict(schema=1, base=base, head=head, author_worktree=str(root), author_git_dir=str(git_dir)).items()):
             raise ValueError('stale or wrong range/worktree binding')
-        if not args.reviewer_session_sha256:
-            raise ValueError('reviewer identity unavailable')
-        if args.reviewer_session_sha256 == evidence['session_sha256']:
+        reviewer = args.reviewer_session_sha256
+        if reviewer is None and os.environ.get('CODEX_THREAD_ID'):
+            reviewer = hashlib.sha256(os.environ['CODEX_THREAD_ID'].encode()).hexdigest()
+        if not isinstance(reviewer, str) or not re.fullmatch(r'[0-9a-f]{64}', reviewer):
+            raise ValueError('valid reviewer session identity unavailable')
+        if reviewer == evidence['session_sha256']:
             raise ValueError("reviewer's own trace cannot establish author consultation")
         trace = git_dir / 'clny-guidance-traces' / (evidence['session_sha256'] + '.jsonl')
         events = [json.loads(line) for line in trace.read_text().splitlines()]
         matched = {label for event in events if evidence['started'] <= event['time'] <= evidence['ended'] for label in event['guides']}
-        print(json.dumps(evidence, indent=2))
         for decision in evidence['decisions']:
             if decision['path'] not in changed or decision['guide'] not in matched:
                 raise ValueError('matching event/time/diff scope missing for ' + decision['guide'])
+        print("Range", base, head, "| decision source:", evidence.get('decision_source', 'unspecified local binding'))
+        for decision in evidence['decisions']:
+            print(f"Matched {decision['guide']} | {decision['path']} | {decision['decision']}")
         print('Matching local events found. Native identity, task interval and decision application still require independent verification against native metadata and the actual diff; this is not author credit or a review verdict.')
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as error:
-        print('UNKNOWN: ' + str(error))
+        print('UNKNOWN: ' + (str(error) if isinstance(error, ValueError) and not isinstance(error, json.JSONDecodeError) else 'local evidence unavailable or invalid'))
         return 1
     return 0
 
