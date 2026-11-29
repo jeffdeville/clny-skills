@@ -1,0 +1,30 @@
+# Configure a project
+
+Run `clny-configure` when a project first adopts CLNY, when its responsibilities change, or when its recorded suite version falls behind. Its lasting output is the project’s engineering map. Someone working on a Python importer, for example, should be able to find the applicable guide, local exception and verification procedure from that map.
+
+```mermaid
+flowchart TD
+    A[Read the project entry point and charter marker] --> B{What prompted configuration?}
+    B -->|First setup or changed responsibilities| C[Map the work the project owns]
+    B -->|Suite upgrade| D[Check intervening release criteria]
+    D --> C
+    B -->|Focused audit| E[Inspect the requested scope and report gaps]
+    C --> F[Reconcile existing decisions and ask the owner about open concerns]
+    F --> G[Record shared guides, local guidance, exceptions and gaps by scope]
+    G --> H[Verify editor routes and guidance tracing in the configured clients]
+    H --> I[Report the map, evidence and remaining gaps]
+```
+
+The charter records interview progress per responsibility. An owner can pause and resume. A deferred concern has a recorded disposition and can coexist with a complete interview. An open concern keeps the interview in progress.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending : Owner confirms the responsibility
+    Pending --> InProgress : Interview starts
+    InProgress --> Complete : Every concern has a disposition
+    Complete --> InProgress : Evidence reopens a concern
+```
+
+The suite version is a separate milestone. Configure advances it after the project meets the release criteria. When a checkout records a newer version than the installed suite, update the installation before revising its charter.
+
+[Skill instructions](SKILL.md) · [Charter states](references/repository-charter.md) · [Guide selection](references/component-coverage.md) · [Version migrations](references/changelog.md)

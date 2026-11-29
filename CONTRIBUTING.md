@@ -6,7 +6,7 @@ Keep inference, owner decisions about a change, planning, review, and documentat
 
 Review Markdown links and frontmatter before sharing. Run existing behavioral cases in fresh contexts with only the supplied evidence; use isolated fixtures and prohibit external writes. Record client/model, skill revision, prompt, evidence available, observed outcome, and limitations. A self-review is not an independent behavioral evaluation. Structural validation is not proof of agent performance.
 
-Documentation must describe actual behavior and distinguish planned checks from completed checks. Keep package instructions and routing aligned when responsibilities change. Do not introduce an implementation skill or automatic PR publication implicitly.
+When a workflow changes, update its skill-directory README and visual alongside the instructions. Link the reader guide from the root workflow table. Use a flowchart for decisions and handoffs, and a state diagram when a recorded status has meaningful transitions. Documentation must describe actual behavior and distinguish planned checks from completed checks. Keep package instructions and routing aligned when responsibilities change. Do not introduce an implementation skill or automatic PR publication implicitly.
 
 ## Check a release candidate
 

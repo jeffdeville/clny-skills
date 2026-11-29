@@ -1,0 +1,21 @@
+# Review a completed change
+
+Use `clny-review-changes` on a PR or a bounded increment. Start with the outcome the owner accepted and the revision actually under review. The result tells the owner what the change delivers, which claims have evidence and which findings affect readiness.
+
+```mermaid
+flowchart TD
+    A[Identify the change, base and head] --> B{Is the intended outcome clear?}
+    B -->|No| C[Recover the requirement or route the open choice to its owner]
+    C -->|Intent settled| D
+    B -->|Yes| D[Identify affected responsibilities from the actual change]
+    D --> E[Read mapped guides and exceptions and inspect available author traces]
+    E --> F[Check behavior, documentation and outstanding commitments]
+    F --> G{What does the evidence support?}
+    G -->|Material issue| H[Report the scenario, consequence and evidence]
+    G -->|Evidence unavailable| I[Identify the unverified claim and its effect on readiness]
+    G -->|No actionable finding| J[Report readiness for the reviewed scope and revision]
+```
+
+A trace can show that the author’s session accessed a registered guide. The reviewer still checks the decision against the change. Their own reads provide evidence about the review. A project using the optional commit gate can record a passing independent review for the exact commit; a later revision needs its own review before that receipt can cover it.
+
+[Skill instructions](SKILL.md) · [Guidance-read evidence](../clny-configure/references/guidance-tracing.md) · [Optional commit gate](references/local-review-gate.md) · [Recover unclear intent](../clny-find-requirements/README.md)
