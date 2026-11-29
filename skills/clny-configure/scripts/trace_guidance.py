@@ -39,7 +39,7 @@ def record(event):
     files, base = read_paths(event)
     if not files:
         return
-    cwd = Path(event["cwd"])
+    cwd = (Path(event["cwd"]) / base).resolve()
     info = subprocess.run(
         ["git", "rev-parse", "--show-toplevel", "--absolute-git-dir"],
         cwd=cwd, capture_output=True, text=True, check=False,
@@ -53,7 +53,7 @@ def record(event):
     paths = json.loads(manifest.read_text())
     if not isinstance(paths, dict) or not all(isinstance(path, str) for path in paths.values()):
         raise ValueError("invalid guidance file map")
-    observed = {(cwd / base / Path(f)).resolve() for f in files}
+    observed = {(cwd / Path(f)).resolve() for f in files}
     labels = sorted(label for label, path in paths.items()
                     if (root / Path(path).expanduser()).resolve() in observed)
     if not labels:

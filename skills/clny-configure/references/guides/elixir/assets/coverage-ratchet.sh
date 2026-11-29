@@ -6,7 +6,7 @@
 #   (3) prune diagnostic logs > 7 days old at start (single trigger)
 #   (4) declare failure class with a 3-line semantic header + grep suggestion
 
-set -e
+set -eo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -38,7 +38,7 @@ get_current_coverage() {
     return 1
   fi
 
-  MIX_ENV=test mix test.coverage 2>&1 | awk '/\| Total / { gsub(/%/, "", $2); print $2 }' | head -1
+  MIX_ENV=test mix test.coverage 2>&1 | awk '/\| Total / && !found { gsub(/%/, "", $2); print $2; found=1 }'
 }
 
 main() {
