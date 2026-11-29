@@ -101,7 +101,7 @@ Official installation references: [Codex skills](https://learn.chatgpt.com/docs/
 
 ## Development and evaluation
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md). This is an initial draft, not a claim of behavioral reliability across clients. See [the evaluation cases](evals/cases.md); existing interview and planning cases live under their skill directories. Historical results for the prior skills are deliberately not presented as results for this suite.
+Start with [the project engineering map](docs/engineering/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md). This is an initial draft, not a claim of behavioral reliability across clients. The [verification guide](evals/README.md) identifies the checks we maintain and the failures they exposed.
 
 The [merger plan](docs/plans/merge-colony-plugins.md) and [source inventory](docs/plans/colony-workflow-inventory.md) record which Colony responsibilities moved into CLNY, what remains project-owned and which integrations have been rehearsed.
 
