@@ -19,7 +19,7 @@ The project hook registrations use the reviewed Git blob of the recorder so a br
 
 ## Planning and decisions
 
-GitHub Projects setup is pending account authorization. Use GitHub Issues for a work item's agreed outcome, remaining work, next owner and completion evidence. Use GitHub Projects to see status across those issues and PRs. Record a dated agreement or exact criteria revision before handoff. Record evidence on its issue, verify the write, and update the board when authorized. A merged PR can finish one slice while the parent issue stays open. Link lasting decisions from the affected guide to a repository ADR when the decision warrants one. [Planning record contract](../../skills/clny-configure/references/planning-records.md)
+The [clny-skills project board](https://github.com/users/jeffdeville/projects/9) tracks work for this repository. Use GitHub Issues for a work item's agreed outcome, remaining work, next owner and completion evidence. Use GitHub Projects to see status across those issues and PRs. Record a dated agreement or exact criteria revision before handoff. Record evidence on its issue, verify the write, and update the board when authorized. A merged PR can finish one slice while the parent issue stays open. Link lasting decisions from the affected guide to a repository ADR when the decision warrants one. [Planning record contract](../../skills/clny-configure/references/planning-records.md)
 
 ## Charter progress
 
