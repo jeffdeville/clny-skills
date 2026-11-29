@@ -1,6 +1,15 @@
+---
+clny_guidance:
+  version: "0.8.1"
+  reviewed: 2026-11-29
+  responsibilities:
+    - id: product
+      interview: complete
+---
+
 # Maintaining CLNY
 
-CLNY ships five portable workflow skills and selectable guidance for projects using Claude Code and Codex. Start with the [workflow index](../../README.md#workflows-and-order) for a human explanation. The working tree currently carries suite 0.8.1. First-time charter configuration is in progress.
+CLNY ships five portable workflow skills and selectable guidance for projects using Claude Code and Codex. Start with the [workflow index](../../README.md#workflows-and-order) for a human explanation. Jeff maintains this as one product for use across his projects. The five skills, guide catalog, installation tools and checks all serve that responsibility. Each consuming project decides which guides to adopt and how to implement them.
 
 ## Ownership and guidance
 
@@ -21,6 +30,28 @@ The project hook registrations use the reviewed Git blob of the recorder so a br
 
 The [clny-skills project board](https://github.com/users/jeffdeville/projects/9) tracks work for this repository. Use GitHub Issues for a work item's agreed outcome, remaining work, next owner and completion evidence. Use GitHub Projects to see status across those issues and PRs. Record a dated agreement or exact criteria revision before handoff. Record evidence on its issue, verify the write, and update the board when authorized. A merged PR can finish one slice while the parent issue stays open. Link lasting decisions from the affected guide to a repository ADR when the decision warrants one. [Planning record contract](../../skills/clny-configure/references/planning-records.md)
 
-## Charter progress
+## Product charter
 
-Initial scan complete. The owner is confirming the suite's responsibilities and ambition. The first charter marker and version milestone follow the [charter procedure](../../skills/clny-configure/references/repository-charter.md).
+On November 29, 2026, Jeff confirmed one responsibility at **proportionate** ambition: give his projects a dependable way to configure guidance, plan changes and review outcomes in Claude Code and Codex. The operating choices below are endorsed for this repository. Other projects may choose different trackers, technologies and release policies.
+
+| Concern | Decision and when to revisit |
+| --- | --- |
+| Promises | **Adopted.** Keep the five workflows portable, the human explanations discoverable and shared guidance selectable. Each project owns its exceptions. A proposed external-team service or mandatory vendor would require a new scope decision. |
+| Change | **Adopted.** Keep workflow and guide changes reviewable on a PR, with an independent review of the actual revision and owner review before release. Record lasting scope or architecture decisions in Git and use the board for remaining delivery work. |
+| Verification | **Adopted.** Run the suite checks. For a change in workflow behavior, follow the affected configured path and investigate concrete failures. The old synthetic merger comparison stays in history because both project-only controls passed. Reconsider a broader comparison when a specific decision warrants its cost. [Verification guide](../../evals/README.md) |
+| Delivery | **Adopted.** Release the five skills at one reviewed version with migration criteria. Each project chooses when to update its linked or copied installation and verifies the affected routes. The current merger is a draft pending owner review. [Installation](../../README.md#install-on-each-computer) |
+| Health | **Adopted.** Use failures from ordinary project work and targeted client probes to spot broken handoffs. Record evidence gaps with an owner. **Deferred.** Additional monitoring can be reconsidered when an adopting project needs it. |
+| State | **Adopted.** Git retains the suite, charter and ADRs. GitHub Issues and Projects retain work and completion evidence. Read traces are local, disposable evidence. **Deferred.** Additional backups can be reconsidered if a project's recovery needs exceed this arrangement. |
+| Dependencies | **Adopted.** Follow the project-owned Python and packaging checks and the supported client installation routes. Recheck discovery, Markdown links and hook delivery in the affected profile after a client, layout or recorder change. [Release checks](../../CONTRIBUTING.md#check-a-release-candidate) |
+| Exposure | **Adopted.** Keep raw chats, private tickets, credentials and machine-specific settings out of the repository and board. A new data destination, paid evaluation or consumer migration needs authority for that work. Routine verification uses targeted checks without recurring paid model runs. |
+
+The scope map above adopts the repository's tracked guides at the revision under review, including the naming and behavior-verification guidance revised in 0.8.1. The observed gap in native tracing remains a verification limit. A reviewer's own reads cannot establish which guidance the author consulted.
+
+## Work carried forward
+
+The [project board](https://github.com/users/jeffdeville/projects/9) tracks owner review of [the merger PR](https://github.com/jeffdeville/clny-skills/pull/7) and four follow-ups. Each issue names the evidence or decision needed to close it.
+
+- [Verify tracing in native editing and review profiles](https://github.com/jeffdeville/clny-skills/issues/8).
+- [Trace an actual author's decisions in independent feature review](https://github.com/jeffdeville/clny-skills/issues/9).
+- [Record Personal Observatory and Tidal adoption decisions](https://github.com/jeffdeville/clny-skills/issues/10).
+- [Decide the disposition of colony-plugins after consumer review](https://github.com/jeffdeville/clny-skills/issues/11).
