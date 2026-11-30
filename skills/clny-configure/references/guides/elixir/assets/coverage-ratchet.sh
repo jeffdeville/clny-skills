@@ -1,7 +1,7 @@
 #!/bin/bash
 # Responsibilities (cap 4; if changed, UPDATE THIS BLOCK in the same commit;
 # if you find this list out of date, fix it — boyscout):
-#   (1) run `mix test --cover` and ratchet `.coverage-floor`
+#   (1) run `mix test --cover` and compare against `.coverage-floor`
 #   (2) capture diagnostic output to `_build/diagnostics/` (override: COVERAGE_DIAG_DIR) on every run
 #   (3) prune diagnostic logs > 7 days old at start (single trigger)
 #   (4) declare failure class with a 3-line semantic header + grep suggestion
@@ -71,10 +71,7 @@ main() {
   if (( CURRENT_INT > STORED_COVERAGE )); then
     echo ""
     echo "Coverage improved: ${STORED_COVERAGE}% -> ${CURRENT_INT}%"
-    echo "   Updating .coverage-floor baseline..."
-    echo "$CURRENT_INT" > "$FLOOR_FILE"
-    git add -- "$FLOOR_FILE"
-    git commit --only --no-verify -m "chore: update coverage baseline to ${CURRENT_INT}%" -- "$FLOOR_FILE"
+    echo "   Review raising .coverage-floor to ${CURRENT_INT}%."
   fi
 
   echo ""
