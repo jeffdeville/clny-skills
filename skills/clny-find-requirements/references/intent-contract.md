@@ -30,6 +30,8 @@ A change is not ready while affected documentation contradicts or fails to expla
 
 ### Guidance for human oversight and editing
 
+Use the shared [README.md and AGENTS.md convention](../../clny-configure/references/contract-and-rubric.md#readmemd-and-agentsmd) when locating or updating these two routes.
+
 For the affected work, answer two questions from the available guidance:
 
 - Can the person overseeing the work explain its purpose, what changes for people relying on it, and the consequential boundary or choice they may need to judge?

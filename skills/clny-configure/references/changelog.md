@@ -16,6 +16,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.8.3 — 2026-12-01 (proposed)
+
+Blocking: no. Configure and review use the shared README.md and AGENTS.md convention at repository and subsystem boundaries. Existing guides can remain authoritative behind these entry points.
+
+Acceptance: for an affected subsystem, a human can follow the README to use and verification, and a contributor can follow AGENTS.md to ownership, invariants and relevant checks. Ordinary directories inherit their subsystem guidance.
+
 ## 0.8.2 — 2026-11-29 (draft)
 
 Blocking: no. Configure routes direct and planned edits through a local author handoff; reviewers can look up the covered revisions from the PR comparison. The recorder uses the tool's working directory to select the project. Author handoffs preserve exact Git filenames. Updated Elixir coverage checks propagate failures from both Mix commands, and the optional Boundary ratchet accepts a committed baseline update.
