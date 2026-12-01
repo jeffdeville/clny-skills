@@ -1,6 +1,6 @@
 # Documentation contract and review rubric
 
-This is a content and navigation contract, not a required directory layout. Its only metadata is the small charter marker described in [the repository charter](repository-charter.md). Combine roles in a small repository; split when readers need independent detail. Reuse authoritative material and omit inapplicable topics.
+This is a content and navigation contract, not a required directory layout. Its only metadata is the small charter marker described in [the repository charter](repository-charter.md). Share one canonical body behind the two entry points in a small repository; split when readers need independent detail. Reuse authoritative material and omit inapplicable topics.
 
 ## README.md and AGENTS.md
 
