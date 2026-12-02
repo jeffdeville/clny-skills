@@ -44,6 +44,8 @@ uv run --no-project python skills/clny-configure/scripts/install_guides.py \
 
 Link the resulting `<component>/guide.md` paths and any scoped exceptions from the engineering map. The snapshot carries its adoption rules, required local links, linked assets and a manifest of hashes. Repeating an identical install is safe. Choose a fresh directory for an upgrade, compare changed obligations and carry forward local decisions before switching the map. The five linked or copied workflow directories already include the whole catalog. A separate snapshot is useful when the project wants to pin its guidance independently of the workflow.
 
+For a reviewer-facing example, see [how to write a pull request description](skills/clny-configure/references/planning-records.md#write-a-pull-request-description).
+
 Configure records the project's [planning and ADR mapping](skills/clny-configure/references/planning-records.md). A new contributor can resume tracked work from an issue, Jira key or repository record with its agreed acceptance baseline. An operator migrating an existing Colony installation can follow the [cutover and rollback guide](docs/merger-migration.md).
 
 ## Install on each computer
