@@ -9,7 +9,7 @@ clny_guidance:
 
 # Maintaining CLNY
 
-CLNY ships five portable workflow skills and selectable guidance for projects using Claude Code and Codex. Start with the [workflow index](../../README.md#workflows-and-order) for a human explanation. Jeff maintains this as one product for use across his projects. The five skills, guide catalog, installation tools and checks all serve that responsibility. Each consuming project decides which guides to adopt and how to implement them.
+CLNY ships six portable workflow skills and selectable guidance for projects using Claude Code and Codex. Start with the [workflow index](../../README.md#workflows-and-order) for a human explanation. Jeff maintains this as one product for use across his projects. The six skills, guide catalog, installation tools and checks all serve that responsibility. Each consuming project decides which guides to adopt and how to implement them.
 
 ## Ownership and guidance
 
@@ -17,7 +17,7 @@ Use the tracked guide paths below from either client. For this self-hosting repo
 
 | Area | What it owns and which guidance to use | Evidence |
 | --- | --- | --- |
-| Five skill directories and their reader guides | Workflow contracts, decisions and handoffs. Use the [workflow index](../../README.md#workflows-and-order), the affected skill's instructions and [contributor guide](../../CONTRIBUTING.md). Apply [architecture](../../skills/clny-configure/references/guides/architecture/guide.md) where a handoff changes authority or state ownership. | Walk the human route and the editor route from the root. Render changed diagrams. |
+| Six skill directories and their reader guides | Workflow contracts, decisions and handoffs. Use the [workflow index](../../README.md#workflows-and-order), the affected skill's instructions and [contributor guide](../../CONTRIBUTING.md). Apply [architecture](../../skills/clny-configure/references/guides/architecture/guide.md) where a handoff changes authority or state ownership. | Walk the human route and the editor route from the root. Render changed diagrams. |
 | Configure references, shared catalog and bundled assets | Guidance scope, adoption and release obligations. Start with the [catalog](../../skills/clny-configure/references/guides/README.md) and [adoption rules](../../skills/clny-configure/references/guides/adoption.md). | Verify copied and linked routes when package layout or guide selection changes. |
 | Python scripts in the suite and workflow skills | Packaging checks, guide installation, tracing and optional receipt verification. Use [Python](../../skills/clny-configure/references/guides/python/guide.md), [naming](../../skills/clny-configure/references/guides/naming/guide.md) for changed caller contracts, and [behavior verification](../../skills/clny-configure/references/guides/behavior-verification/guide.md) for observable changes. Local execution uses uv. | Run the [suite checks](../../CONTRIBUTING.md#check-a-release-candidate) and exercise the changed entry point. |
 | Skill evals and top-level evals | Regression evidence for tools, charter decisions and client behavior. Use the [verification guide](../../evals/README.md). | Keep evidence attributable to the client, role and revision that produced it. |
@@ -36,10 +36,10 @@ On November 29, 2026, Jeff confirmed one responsibility at **proportionate** amb
 
 | Concern | Decision and when to revisit |
 | --- | --- |
-| Promises | **Adopted.** Keep the five workflows portable, the human explanations discoverable and shared guidance selectable. Each project owns its exceptions. A proposed external-team service or mandatory vendor would require a new scope decision. |
+| Promises | **Adopted.** Keep the six workflows portable, the human explanations discoverable and shared guidance selectable. Each project owns its exceptions. A proposed external-team service or mandatory vendor would require a new scope decision. |
 | Change | **Adopted.** Keep workflow and guide changes reviewable on a PR, with an independent review of the actual revision and owner review before release. Record lasting scope or architecture decisions in Git and use the board for remaining delivery work. |
 | Verification | **Adopted.** Run the suite checks. For a change in workflow behavior, follow the affected configured path and investigate concrete failures. The old synthetic merger comparison stays in history because both project-only controls passed. Reconsider a broader comparison when a specific decision warrants its cost. [Verification guide](../../evals/README.md) |
-| Delivery | **Adopted.** Release the five skills at one reviewed version with migration criteria. Each project chooses when to update its linked or copied installation and verifies the affected routes. The current merger is a draft pending owner review. [Installation](../../README.md#install-on-each-computer) |
+| Delivery | **Adopted.** Release the six skills at one reviewed version with migration criteria. Each project chooses when to update its linked or copied installation and verifies the affected routes. The current merger is a draft pending owner review. [Installation](../../README.md#install-on-each-computer) |
 | Health | **Adopted.** Use failures from ordinary project work and targeted client probes to spot broken handoffs. Record evidence gaps with an owner. **Deferred.** Additional monitoring can be reconsidered when an adopting project needs it. |
 | State | **Adopted.** Git retains the suite, charter and ADRs. GitHub Issues and Projects retain work and completion evidence. Read traces are local, disposable evidence. **Deferred.** Additional backups can be reconsidered if a project's recovery needs exceed this arrangement. |
 | Dependencies | **Adopted.** Follow the project-owned Python and packaging checks and the supported client installation routes. Recheck discovery, Markdown links and hook delivery in the affected profile after a client, layout or recorder change. [Release checks](../../CONTRIBUTING.md#check-a-release-candidate) |

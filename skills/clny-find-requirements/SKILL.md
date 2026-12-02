@@ -2,13 +2,13 @@
 name: clny-find-requirements
 description: Investigate reports, repository documentation, historical decisions, or unclear PR requirements to infer existing product intent and identify whether a change is warranted. Does not conduct the owner interview, plan implementation, or review code quality. Change workflow, step 1 when intent must be recovered from evidence; followed by clny-plan-requirements if owner decisions remain, otherwise by planning or review.
 metadata:
-  version: "0.8.3"
+  version: "0.9.0"
   status: draft
 ---
 
 # Find requirements
 
-**Where this fits.** Change workflow, step 1 of 4, used only when existing intent has to be recovered from evidence. Next: `clny-plan-requirements` when owner decisions remain; `clny-plan-implementation` for an established correction; `clny-review-changes` for a PR whose requirements turn out adequate.
+**Where this fits.** Change workflow, step 1 of 5, used only when existing intent has to be recovered from evidence. Next: `clny-plan-requirements` when owner decisions remain; `clny-plan-implementation` for an established correction; `clny-review-changes` for a PR whose requirements turn out adequate.
 
 Recover the applicable product requirements from evidence. External reports are speculative claims, not accepted correction requirements. A reproducible symptom establishes what happens, not what should happen. Do not infer approval from a ticket, PR, proposed fix, or passing test.
 

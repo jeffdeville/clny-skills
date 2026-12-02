@@ -9,7 +9,7 @@ flowchart TD
     C -->|Intent settled| D
     B -->|Yes| D[Identify affected responsibilities from the actual change]
     D --> E[Read mapped guides and check author evidence for each covered revision range]
-    E --> F[Check behavior, documentation and outstanding commitments]
+    E --> F[Check behavior, PR claims, documentation and outstanding commitments]
     F --> G{What does the evidence support?}
     G -->|Material issue| H[Report the scenario, consequence and evidence]
     G -->|Evidence unavailable| I[Identify the unverified claim and its effect on readiness]

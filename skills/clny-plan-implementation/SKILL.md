@@ -3,13 +3,13 @@ name: clny-plan-implementation
 description: >-
   Use when a product contract or agreed feature direction needs a repository-grounded implementation plan with reviewable increments, bounded agent assignments, documentation responsibilities, and validation procedures. Not for the initial product interview, implementing the plan, or a general documentation overhaul. Change workflow, step 3: after requirements are established and before implementation and clny-review-changes.
 metadata:
-  version: "0.8.3"
+  version: "0.9.0"
   status: "draft"
 ---
 
 # Plan implementation
 
-**Where this fits.** Change workflow, step 3 of 4. Before: established requirements, from `clny-plan-requirements`, `clny-find-requirements`, or an adequate existing document. Next: implementation, which has no skill of its own, then `clny-review-changes` for each increment.
+**Where this fits.** Change workflow, step 3 of 5. Before: established requirements, from `clny-plan-requirements`, `clny-find-requirements`, or an adequate existing document. Next: `clny-implement-change`, then `clny-review-changes` for each increment.
 
 Turn a versioned product contract and repository engineering guidance into a canonical delivery plan a fresh implementer can use. Settle ordinary technical decisions through evidence. Preserve product commitments and delegated discretion. Specify enough to coordinate outcomes, boundaries, interfaces, and verification without prescribing every coding move.
 
@@ -85,6 +85,6 @@ Report completed planning work, evidence established, open decisions or gates, c
 
 ## Implementation handoff obligations
 
-Pass on the [implementation handoff](../clny-configure/references/guidance-tracing.md#implementation-handoff). Capture the actual session phase before editing and bind the authored range after commit. Require the implementer to read accessible contract and plan revisions plus applicable project guidance before acting. Its future execution cycle is: inspect current context, implement one bounded increment, validate behavior, reconcile affected documentation and consequential decision records, obtain independent clny-review-changes review for the bounded increment or PR before treating it as ready, report evidence and remaining limitations, and continue within authorization. Report discrete outcomes rather than files touched alone. Pause only work dependent on an unresolved consequential decision; keep independent authorized work moving. Code complete, integration verified, deployed, and rollout complete are separate claims.
+Hand the agreed increment, criteria, guidance and authority to [clny-implement-change](../clny-implement-change/SKILL.md). It owns verification, independent review and delivery of each increment.
 
-The handoff must include the project reflection-guidance pointer, the decision-record contract, and the obligation to reassess overdue or challenged guidance on first relevant use during implementation. Carry its independent-review checkpoint into the project workflow guidance when authorized, so execution does not depend on remembering this conversation. Review cumulative stack behavior; resolve findings before advancing dependent work. Do not add a separate coding skill or special commit metadata.
+The handoff must include the project reflection-guidance pointer, the decision-record contract, and the obligation to reassess overdue or challenged guidance on first relevant use during implementation. Carry its independent-review checkpoint into the project workflow guidance when authorized, so execution does not depend on remembering this conversation. Review cumulative stack behavior; resolve findings before advancing dependent work. Use the existing author handoff for provenance.

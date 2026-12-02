@@ -19,13 +19,14 @@ There are two workflows. Each skill states its workflow and position at the top.
 | 1 | [clny-find-requirements](skills/clny-find-requirements/README.md) | Investigate reports and existing evidence; distinguish defects, intended behavior, misunderstandings, and unresolved intent. | The request is plainly new behavior, or requirements are already adequate. |
 | 2 | [clny-plan-requirements](skills/clny-plan-requirements/README.md) | Establish new requirements for a change or resolve remaining product decisions with the owner. | Existing evidence already settles the required behavior. |
 | 3 | [clny-plan-implementation](skills/clny-plan-implementation/README.md) | Convert established intent into bounded implementation, documentation, and validation work. | The change is already implemented, or a small edit has a clear implementation. |
-| 4 | [clny-review-changes](skills/clny-review-changes/README.md) | Review an existing change against requirements, engineering guidance, and evidence. | For an explicitly low-risk edit outside a PR, follow the repository’s lightweight review rules. Review every PR. |
+| 4 | [clny-implement-change](skills/clny-implement-change/README.md) | Implement, verify, prepare the PR and update the tracked work. | The change already exists and only needs review. |
+| 5 | [clny-review-changes](skills/clny-review-changes/README.md) | Review an existing change against requirements, engineering guidance, and evidence. | For an explicitly low-risk edit outside a PR, follow the repository’s lightweight review rules. Review every PR. |
 
-Implementation sits between steps 3 and 4 and has no skill of its own. A request for new behavior starts at step 2 when consequential decisions remain. A bug report starts at step 1 and needs step 2 only if product decisions remain. A PR with adequate requirements goes directly to step 4; unclear requirements send it back to step 1. The change workflow reads the guidance that the repository workflow maintains and returns guidance and charter findings to it.
+An authorized change with settled intent can start at step 4. A request for new behavior starts at step 2 when consequential decisions remain. A bug report starts at step 1 and needs step 2 only if product decisions remain. A PR with adequate requirements goes directly to step 5; unclear requirements send it back to step 1. The change workflow reads the guidance that the repository workflow maintains and returns guidance and charter findings to it.
 
 The [shared intent contract](skills/clny-find-requirements/references/intent-contract.md) preserves requirements, discretion, and evidence limits. Every change explicitly reviews affected documentation, including inline explanations. Required corrections accompany the change; a justified no-edit conclusion is valid.
 
-Guidance starts from a [repository charter](skills/clny-configure/references/repository-charter.md): the business functions the repository carries and the owner's recorded decisions about each, including what was declined. The guidance skill reads the charter's state from the repository instead of being told whether a setup is new, and interviews the owner only on the difference. The five skills share one version. A configured repository records the version it satisfied, and omits that version during first configuration. When the installed suite is newer, skills summarize intervening releases and offer to update the repository. When the repository is newer, they preserve its charter and suggest updating the installation. See the [suite changelog](skills/clny-configure/references/changelog.md). A practice the owner adopts but that does not yet exist is recorded as such and becomes an ordinary change request.
+Guidance starts from a [repository charter](skills/clny-configure/references/repository-charter.md): the business functions the repository carries and the owner's recorded decisions about each, including what was declined. The guidance skill reads the charter's state from the repository instead of being told whether a setup is new, and interviews the owner only on the difference. The six skills share one version. A configured repository records the version it satisfied, and omits that version during first configuration. When the installed suite is newer, skills summarize intervening releases and offer to update the repository. When the repository is newer, they preserve its charter and suggest updating the installation. See the [suite changelog](skills/clny-configure/references/changelog.md). A practice the owner adopts but that does not yet exist is recorded as such and becomes an ordinary change request.
 
 Project engineering guidance owns reflection triggers and consequential project conventions. Planning delivers a detailed agent plan and a compressed human brief with a visual of the proposed change. Configure, planning acceptance, and final review of every PR check that a human can judge consequential changes and an editor can find the rules and checks that govern them. Implementation handoffs require independent review of each bounded increment or PR. Guidance revalidation examines relevant changes since the last supported assessment; use alone does not renew a rule. See the [decision-record contract](skills/clny-plan-implementation/references/decision-records.md) and [revalidation procedure](skills/clny-configure/references/project-decisions.md).
 
@@ -42,13 +43,15 @@ uv run --no-project python skills/clny-configure/scripts/install_guides.py \
   --destination /path/to/project/docs/shared-guides/clny-0.8.2 swift python naming
 ```
 
-Link the resulting `<component>/guide.md` paths and any scoped exceptions from the engineering map. The snapshot carries its adoption rules, required local links, linked assets and a manifest of hashes. Repeating an identical install is safe. Choose a fresh directory for an upgrade, compare changed obligations and carry forward local decisions before switching the map. The five linked or copied workflow directories already include the whole catalog. A separate snapshot is useful when the project wants to pin its guidance independently of the workflow.
+Link the resulting `<component>/guide.md` paths and any scoped exceptions from the engineering map. The snapshot carries its adoption rules, required local links, linked assets and a manifest of hashes. Repeating an identical install is safe. Choose a fresh directory for an upgrade, compare changed obligations and carry forward local decisions before switching the map. The six linked or copied workflow directories already include the whole catalog. A separate snapshot is useful when the project wants to pin its guidance independently of the workflow.
+
+For a reviewer-facing example, see [how to write a pull request description](skills/clny-implement-change/references/pr-descriptions.md).
 
 Configure records the project's [planning and ADR mapping](skills/clny-configure/references/planning-records.md). A new contributor can resume tracked work from an issue, Jira key or repository record with its agreed acceptance baseline. An operator migrating an existing Colony installation can follow the [cutover and rollback guide](docs/merger-migration.md).
 
 ## Install on each computer
 
-Keep the five skills together: their relative references form one suite. The Markdown instructions have no dependency on a specific model, proprietary tool name, or personal filesystem path. Use the local skills mechanism of Codex or Claude Code (not a Claude.ai/Cowork upload).
+Keep the six skills together: their relative references form one suite. The Markdown instructions have no dependency on a specific model, proprietary tool name, or personal filesystem path. Use the local skills mechanism of Codex or Claude Code (not a Claude.ai/Cowork upload).
 
 Clone the release or review revision you intend to use:
 
@@ -87,9 +90,11 @@ for skill in "$PWD"/skills/clny-*; do
 done
 ```
 
-Alternatively copy all five directories into the relevant skills directory; copied installations must be refreshed after updates. Restart the client and verify that all five names appear. In Codex invoke `$clny-find-requirements`; in Claude Code invoke `/clny-find-requirements`. Automatic selection is also allowed.
+Alternatively copy all six directories into the relevant skills directory; copied installations must be refreshed after updates. Restart the client and verify that all six names appear. In Codex invoke `$clny-find-requirements`; in Claude Code invoke `/clny-find-requirements`. Automatic selection is also allowed.
 
-For project-scoped use, copy all five directories into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code, following your repository's policy. Avoid duplicate installations of the same names.
+For project-scoped use, copy all six directories into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code, following your repository's policy. Avoid duplicate installations of the same names.
+
+When upgrading a linked installation from 0.8.x, also link the new `skills/clny-implement-change` directory into each client’s skill root alongside its siblings.
 
 To update a linked installation, run `git pull --ff-only` in this checkout and start a fresh client session. Keep the checkout at the same location or recreate its links. Each computer has its own clone and installation; no private tickets, credentials, or machine settings belong in this repo.
 
