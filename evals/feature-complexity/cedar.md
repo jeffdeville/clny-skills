@@ -1,0 +1,2 @@
+# Accepted agreement
+Console and public search show both sources and distinguish equal identifiers. Existing consumers keep the current search call. Both writers run in the same process with the same credentials, retention, backup and restore policy. A successful bulk correction spanning both sources must appear all at once in searches. Identifiers only need to be unique within each source. Legacy rows have no provenance column. An existing offline import manifest is authoritative for classifying them. Restore and incident duty belong to the catalog team.

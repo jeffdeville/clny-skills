@@ -16,6 +16,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.9.1 — 2026-12-02 (proposed)
+
+Blocking: no. Requirements planning surfaces narrower promises. Planning orders decisions and defaults to a single draft PR for large initiatives. Review compares feature costs and major design changes return to the human before rework.
+
+Acceptance: trace a large initiative from reviewable increments to independent review of the integrated result before the first main merge. Locate the affected responsibility’s ambition and the work record or ADR for a material tradeoff. Projects retain their existing tools and publication authority.
+
 ## 0.9.0 — 2026-12-01 (draft)
 
 Blocking: no. The new `clny-implement-change` skill owns coding, PR preparation and tracker updates. Independent review remains a separate skill.

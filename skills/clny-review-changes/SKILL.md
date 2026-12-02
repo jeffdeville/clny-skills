@@ -3,7 +3,7 @@ name: clny-review-changes
 description: >-
   Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 5: after a change exists.
 metadata:
-  version: "0.9.0"
+  version: "0.9.1"
   status: draft
 ---
 
@@ -46,7 +46,7 @@ Give each feature a brief cost breakdown against its base. Put a credible simple
 - **Code size.** Report added and removed production and test lines separately. Identify material moves or generated lines. Qualify estimates for unbuilt alternatives and shared costs across features.
 - **Design complexity.** Which coordination, sequencing or recovery obligations does this choice create, eliminate or move elsewhere?
 
-Use each affected responsibility’s [charter ambition](../clny-configure/references/repository-charter.md#ambition) to judge safeguards against specific failure consequences. Preserve accepted guarantees and raise serious exposures at every level. Mark unknown ambition when the record is unavailable. Explain the choice, alternative and tradeoff in the review, including the remaining cost to rework and verify it. Request changes when the simpler approach preserves the promise and earns that rework. Follow the human decision boundary in the shared intent contract before a major redesign. Flag missing or stale material rationale before merge and name its work record or ADR destination.
+Use each affected responsibility’s [charter ambition](../clny-configure/references/repository-charter.md#ambition) to judge safeguards against specific failure consequences. Preserve accepted guarantees and raise serious exposures at every level. Mark unknown ambition when the record is unavailable. Explain the choice, alternative and tradeoff in the review, including the remaining cost to rework and verify it. Request changes when the simpler approach preserves the promise and earns that rework. For a material redesign, identify the pending human decision in the finding and the dependent work that must wait, following the shared intent contract. Flag missing or stale material rationale before merge and name its work record or ADR destination.
 
 Investigate material advisories using the guidance adopted for the affected responsibility. Explain the consequence or why the existing choice is sound. When measurements influence the verdict, check that their inputs are comparable and inspect the outcome behind the difference. Compare what a trial demonstrated with what readers are told they can rely on. If the accepted outcome extends beyond the evidence, check who owns the remaining work and how completion will be verified.
 

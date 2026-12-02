@@ -1,0 +1,2 @@
+# Accepted agreement
+Console and public search show both sources and distinguish equal identifiers. The catalog acknowledges a source edit only when searchable. During a partner outage directory edits and directory lookup must continue. Partner operations must be able to erase or restore their dataset from a backup without restoring directory data. The two feeds have independent retention periods and separate operator credentials. Catalog duty retains responsibility for combined search and supports a partial-results indicator during a partner outage.

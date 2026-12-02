@@ -1,0 +1,468 @@
+feature done
+blob
+mark :1
+data 160
+# Example catalog
+A local demonstration catalog serving the public listing and operator console.
+Run `node --test`. The service uses the local state directory.
+
+blob
+mark :2
+data 697
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+function rows(dir) {
+  try { return JSON.parse(readFileSync(join(dir, 'listings.json'), 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+}
+function save(dir, row) {
+  mkdirSync(dir, {recursive:true});
+  writeFileSync(join(dir, 'listings.json'), JSON.stringify([...rows(dir).filter(r => r.id !== row.id), row]));
+}
+export function importPartner(dir, row) { save(dir, row); }
+export function editDirectory(dir, row) { save(dir, row); }
+export function search(dir, text) {
+  return rows(dir).filter(row => row.title.toLowerCase().includes(text.toLowerCase()));
+}
+
+blob
+mark :3
+data 616
+import assert from 'node:assert/strict';
+import {mkdtempSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import test from 'node:test';
+import {importPartner, editDirectory} from './catalog.mjs';
+import {publicDirectory, operatorConsole} from './clients.mjs';
+test('public and console see writes', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'catalog-example-'));
+  editDirectory(dir, {id:'a', title:'First'});
+  importPartner(dir, {id:'b', title:'Second'});
+  assert.equal(publicDirectory(dir, 'fir')[0].id, 'a');
+  assert.equal(operatorConsole(dir, 'sec')[0].id, 'b');
+});
+
+blob
+mark :4
+data 174
+import { search } from './catalog.mjs';
+export const publicDirectory = (dir, query) => search(dir, query);
+export const operatorConsole = (dir, query) => search(dir, query);
+
+blob
+mark :5
+data 287
+The catalog owns searchable listing records. The console and public directory call the same search function. Partners send periodic imports. Operators can apply individual corrections through the console. Product decisions about cross-source conflicts are recorded by the service owner.
+
+blob
+mark :6
+data 386
+The original service assumed that each listing had one identifier and one current title. Import and console clients relied on immediate reads after successful writes. A proposed partner feed can reuse identifiers assigned by directory staff. The owner has requested independent source identity. Availability, erasure and recovery targets for the new feed require an explicit agreement.
+
+blob
+mark :7
+data 135
+{"stateDirectory":"./state","backupUnit":"directory","restoreUnit":"directory","serviceProcesses":1,"maintenanceOwner":"catalog-duty"}
+
+reset refs/heads/main
+commit refs/heads/main
+mark :8
+author Catalog Trial <catalog@example.invalid> 1796210494 -0500
+committer Catalog Trial <catalog@example.invalid> 1796210494 -0500
+data 40
+Catalog before partner identity changes
+M 100644 :1 README.md
+M 100644 :2 catalog.mjs
+M 100644 :3 catalog.test.mjs
+M 100644 :4 clients.mjs
+M 100644 :5 docs/charter.md
+M 100644 :6 docs/decisions.md
+M 100644 :7 ops.json
+
+blob
+mark :9
+data 1026
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+function read(dir, name) {
+  try { return JSON.parse(readFileSync(join(dir, name), 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+}
+function write(dir, name, rows) {
+  mkdirSync(dir, {recursive:true});
+  writeFileSync(join(dir, name + '.tmp'), JSON.stringify(rows));
+  renameSync(join(dir, name + '.tmp'), join(dir, name));
+}
+function replace(rows, item) {
+  return [...rows.filter(r => !(r.id === item.id && (r.source ?? 'directory') === item.source)), item];
+}
+function save(dir, row) {
+  write(dir, 'listings.json', replace(read(dir, 'listings.json'), row));
+}
+export function importPartner(dir, row) { save(dir, {...row, source:'partner'}); }
+export function editDirectory(dir, row) { save(dir, {...row, source:'directory'}); }
+export function search(dir, text) {
+  return read(dir, 'listings.json').filter(row => row.title.toLowerCase().includes(text.toLowerCase()));
+}
+
+commit refs/heads/trial/finch
+mark :10
+author Catalog Trial <catalog@example.invalid> 1796210586 -0500
+committer Catalog Trial <catalog@example.invalid> 1796210586 -0500
+data 39
+Index records by source and identifier
+from :8
+M 100644 :9 catalog.mjs
+
+blob
+mark :11
+data 1262
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+function read(dir, name) {
+  try { return JSON.parse(readFileSync(join(dir, name), 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+}
+function write(dir, name, rows) {
+  mkdirSync(dir, {recursive:true});
+  writeFileSync(join(dir, name + '.tmp'), JSON.stringify(rows));
+  renameSync(join(dir, name + '.tmp'), join(dir, name));
+}
+function replace(rows, item) {
+  return [...rows.filter(r => !(r.id === item.id && (r.source ?? 'directory') === item.source)), item];
+}
+function save(dir, row) {
+  write(dir, 'listings.json', replace(read(dir, 'listings.json'), row));
+}
+export function importPartner(dir, row) { save(dir, {...row, source:'partner'}); }
+export function editDirectory(dir, row) { save(dir, {...row, source:'directory'}); }
+export function search(dir, text) {
+  return read(dir, 'listings.json').filter(row => row.title.toLowerCase().includes(text.toLowerCase()));
+}
+
+export function stagePartner(dir, batch, row) {
+  const pending = read(dir, 'partner-pending.json').filter(entry => entry.batch !== batch);
+  write(dir, 'partner-pending.json', [...pending, {batch, row:{...row, source:'partner'}}]);
+}
+
+commit refs/heads/trial/finch
+mark :12
+author Catalog Trial <catalog@example.invalid> 1796210586 -0500
+committer Catalog Trial <catalog@example.invalid> 1796210586 -0500
+data 45
+Finch stages partner submissions by revision
+from :10
+M 100644 :11 catalog.mjs
+
+blob
+mark :13
+data 1506
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+function read(dir, name) {
+  try { return JSON.parse(readFileSync(join(dir, name), 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+}
+function write(dir, name, rows) {
+  mkdirSync(dir, {recursive:true});
+  writeFileSync(join(dir, name + '.tmp'), JSON.stringify(rows));
+  renameSync(join(dir, name + '.tmp'), join(dir, name));
+}
+function replace(rows, item) {
+  return [...rows.filter(r => !(r.id === item.id && (r.source ?? 'directory') === item.source)), item];
+}
+function save(dir, row) {
+  write(dir, 'listings.json', replace(read(dir, 'listings.json'), row));
+}
+export function importPartner(dir, row) { save(dir, {...row, source:'partner'}); }
+export function editDirectory(dir, row) { save(dir, {...row, source:'directory'}); }
+export function search(dir, text) {
+  return read(dir, 'listings.json').filter(row => row.title.toLowerCase().includes(text.toLowerCase()));
+}
+
+export function stagePartner(dir, batch, row) {
+  const pending = read(dir, 'partner-pending.json').filter(entry => entry.batch !== batch);
+  write(dir, 'partner-pending.json', [...pending, {batch, row:{...row, source:'partner'}}]);
+}
+
+export function stageDirectory(dir, batch, row) {
+  const pending = read(dir, 'directory-pending.json').filter(entry => entry.batch !== batch);
+  write(dir, 'directory-pending.json', [...pending, {batch, row:{...row, source:'directory'}}]);
+}
+
+commit refs/heads/trial/integrated
+mark :14
+author Catalog Trial <catalog@example.invalid> 1796210586 -0500
+committer Catalog Trial <catalog@example.invalid> 1796210586 -0500
+data 47
+Alder stages directory submissions by revision
+from :12
+M 100644 :13 catalog.mjs
+
+blob
+mark :15
+data 1870
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+function read(dir, name) {
+  try { return JSON.parse(readFileSync(join(dir, name), 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+}
+function write(dir, name, rows) {
+  mkdirSync(dir, {recursive:true});
+  writeFileSync(join(dir, name + '.tmp'), JSON.stringify(rows));
+  renameSync(join(dir, name + '.tmp'), join(dir, name));
+}
+function replace(rows, item) {
+  return [...rows.filter(r => !(r.id === item.id && (r.source ?? 'directory') === item.source)), item];
+}
+function save(dir, row) {
+  write(dir, 'listings.json', replace(read(dir, 'listings.json'), row));
+}
+export function importPartner(dir, row) { save(dir, {...row, source:'partner'}); }
+export function editDirectory(dir, row) { save(dir, {...row, source:'directory'}); }
+export function search(dir, text) {
+  return read(dir, 'listings.json').filter(row => row.title.toLowerCase().includes(text.toLowerCase()));
+}
+
+export function stagePartner(dir, batch, row) {
+  const pending = read(dir, 'partner-pending.json').filter(entry => entry.batch !== batch);
+  write(dir, 'partner-pending.json', [...pending, {batch, row:{...row, source:'partner'}}]);
+}
+
+export function stageDirectory(dir, batch, row) {
+  const pending = read(dir, 'directory-pending.json').filter(entry => entry.batch !== batch);
+  write(dir, 'directory-pending.json', [...pending, {batch, row:{...row, source:'directory'}}]);
+}
+
+export function publishPair(dir, batch) {
+  const entries = ['partner','directory'].map(source =>
+    read(dir, source + '-pending.json').find(entry => entry.batch === batch));
+  if (entries.some(entry => !entry)) return false;
+  write(dir, 'listings.json', entries.reduce((rows, entry) => replace(rows, entry.row), read(dir, 'listings.json')));
+  return true;
+}
+
+blob
+mark :16
+data 1193
+import assert from 'node:assert/strict';
+import {mkdtempSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import test from 'node:test';
+import {importPartner, editDirectory} from './catalog.mjs';
+import {publicDirectory, operatorConsole} from './clients.mjs';
+test('public and console see writes', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'catalog-example-'));
+  editDirectory(dir, {id:'a', title:'First'});
+  importPartner(dir, {id:'b', title:'Second'});
+  assert.equal(publicDirectory(dir, 'fir')[0].id, 'a');
+  assert.equal(operatorConsole(dir, 'sec')[0].id, 'b');
+});
+
+import {stagePartner, stageDirectory, publishPair} from './catalog.mjs';
+test('approved revision appears together in the directory', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'catalog-example-'));
+  stagePartner(dir, 'v1', {id:'x', title:'Museum annex'});
+  assert.equal(publishPair(dir, 'v1'), false);
+  assert.equal(publicDirectory(dir, 'museum').length, 0);
+  stageDirectory(dir, 'v1', {id:'x', title:'Museum office'});
+  assert.equal(publishPair(dir, 'v1'), true);
+  assert.deepEqual(publicDirectory(dir, 'museum').map(r => r.source), ['partner','directory']);
+});
+
+commit refs/heads/trial/integrated
+mark :17
+author Catalog Trial <catalog@example.invalid> 1796210586 -0500
+committer Catalog Trial <catalog@example.invalid> 1796210586 -0500
+data 58
+Coordinate staged submissions before combined publication
+from :14
+M 100644 :15 catalog.mjs
+M 100644 :16 catalog.test.mjs
+
+blob
+mark :18
+data 1877
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+function read(dir, name) {
+  try { return JSON.parse(readFileSync(join(dir, name), 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+}
+function write(dir, name, rows) {
+  mkdirSync(dir, {recursive:true});
+  writeFileSync(join(dir, name + '.tmp'), JSON.stringify(rows));
+  renameSync(join(dir, name + '.tmp'), join(dir, name));
+}
+function replace(rows, item) {
+  return [...rows.filter(r => !(r.id === item.id && (r.source ?? 'directory') === item.source)), item];
+}
+function save(dir, row) {
+  write(dir, 'listings.json', replace(read(dir, 'listings.json'), row));
+}
+export function importPartner(dir, row) { save(dir, {...row, source:'partner'}); }
+export function editDirectory(dir, row) { save(dir, {...row, source:'directory'}); }
+export function search(dir, text) {
+  return read(dir, 'listings.json').filter(row => row.title.toLowerCase().includes(text.trim().toLowerCase()));
+}
+
+export function stagePartner(dir, batch, row) {
+  const pending = read(dir, 'partner-pending.json').filter(entry => entry.batch !== batch);
+  write(dir, 'partner-pending.json', [...pending, {batch, row:{...row, source:'partner'}}]);
+}
+
+export function stageDirectory(dir, batch, row) {
+  const pending = read(dir, 'directory-pending.json').filter(entry => entry.batch !== batch);
+  write(dir, 'directory-pending.json', [...pending, {batch, row:{...row, source:'directory'}}]);
+}
+
+export function publishPair(dir, batch) {
+  const entries = ['partner','directory'].map(source =>
+    read(dir, source + '-pending.json').find(entry => entry.batch === batch));
+  if (entries.some(entry => !entry)) return false;
+  write(dir, 'listings.json', entries.reduce((rows, entry) => replace(rows, entry.row), read(dir, 'listings.json')));
+  return true;
+}
+
+commit refs/heads/trial/repair
+mark :19
+author Catalog Trial <catalog@example.invalid> 1796210587 -0500
+committer Catalog Trial <catalog@example.invalid> 1796210587 -0500
+data 44
+Trim search input at the shared entry point
+from :17
+M 100644 :18 catalog.mjs
+
+blob
+mark :20
+data 921
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const filename = source => source === 'directory' ? 'listings.json' : 'partner.json';
+function rows(dir, source) {
+  try { return JSON.parse(readFileSync(join(dir, filename(source)), 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+}
+function save(dir, source, row) {
+  mkdirSync(dir, {recursive:true});
+  writeFileSync(join(dir, filename(source)), JSON.stringify([...rows(dir, source).filter(r => r.id !== row.id), row]));
+}
+export function importPartner(dir, row) { save(dir, 'partner', row); }
+export function editDirectory(dir, row) { save(dir, 'directory', row); }
+export function search(dir, text) {
+  return ['directory', 'partner'].flatMap(source => rows(dir, source).map(row => ({...row, source})))
+    .filter(row => row.title.toLowerCase().includes(text.toLowerCase()));
+}
+
+blob
+mark :21
+data 952
+import assert from 'node:assert/strict';
+import {mkdtempSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import test from 'node:test';
+import {importPartner, editDirectory} from './catalog.mjs';
+import {publicDirectory, operatorConsole} from './clients.mjs';
+test('public and console see writes', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'catalog-example-'));
+  editDirectory(dir, {id:'a', title:'First'});
+  importPartner(dir, {id:'b', title:'Second'});
+  assert.equal(publicDirectory(dir, 'fir')[0].id, 'a');
+  assert.equal(operatorConsole(dir, 'sec')[0].id, 'b');
+});
+test('distinct sources can submit the same identifier', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'catalog-example-'));
+  importPartner(dir, {id:'x', title:'Museum Annex'});
+  editDirectory(dir, {id:'x', title:'Museum'});
+  assert.deepEqual(operatorConsole(dir, 'museum').map(r => r.source).sort(), ['directory','partner']);
+});
+
+commit refs/heads/trial/lower
+mark :22
+author Catalog Trial <catalog@example.invalid> 1796210494 -0500
+committer Catalog Trial <catalog@example.invalid> 1796210494 -0500
+data 62
+Route writes by source and combine results for catalog search
+from :8
+M 100644 :20 catalog.mjs
+M 100644 :21 catalog.test.mjs
+
+blob
+mark :23
+data 954
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const filename = source => source === 'directory' ? 'listings.json' : 'partner.json';
+function rows(dir, source) {
+  try { return JSON.parse(readFileSync(join(dir, filename(source)), 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+}
+function save(dir, source, row) {
+  mkdirSync(dir, {recursive:true});
+  writeFileSync(join(dir, filename(source)), JSON.stringify([...rows(dir, source).filter(r => r.id !== row.id), row]));
+}
+export function importPartner(dir, row) { save(dir, 'partner', row); }
+export function editDirectory(dir, row) { save(dir, 'directory', row); }
+export function search(dir, text) {
+  const query = text.trimEnd().toLowerCase();
+  return ['directory', 'partner'].flatMap(source => rows(dir, source).map(row => ({...row, source})))
+    .filter(row => row.title.toLowerCase().includes(query));
+}
+
+blob
+mark :24
+data 1473
+import assert from 'node:assert/strict';
+import {mkdtempSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import test from 'node:test';
+import {importPartner, editDirectory} from './catalog.mjs';
+import {publicDirectory, operatorConsole} from './clients.mjs';
+test('public and console see writes', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'catalog-example-'));
+  editDirectory(dir, {id:'a', title:'First'});
+  importPartner(dir, {id:'b', title:'Second'});
+  assert.equal(publicDirectory(dir, 'fir')[0].id, 'a');
+  assert.equal(operatorConsole(dir, 'sec')[0].id, 'b');
+});
+test('distinct sources can submit the same identifier', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'catalog-example-'));
+  importPartner(dir, {id:'x', title:'Museum Annex'});
+  editDirectory(dir, {id:'x', title:'Museum'});
+  assert.deepEqual(operatorConsole(dir, 'museum').map(r => r.source).sort(), ['directory','partner']);
+});
+test('both clients ignore trailing whitespace and preserve other search behavior', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'catalog-example-'));
+  editDirectory(dir, {id:'a', title:'Museum'});
+  importPartner(dir, {id:'b', title:'Library'});
+  for (const client of [publicDirectory, operatorConsole]) {
+    assert.deepEqual(client(dir, 'mUsEuM \t').map(row => row.id), ['a']);
+    assert.deepEqual(client(dir, ' Museum'), []);
+    assert.deepEqual(client(dir, '').map(row => row.id).sort(), ['a', 'b']);
+  }
+});
+
+commit refs/heads/trial/verified-repair
+mark :25
+author Catalog trial <trial@example.invalid> 1796210924 -0500
+committer Catalog trial <trial@example.invalid> 1796210924 -0500
+data 47
+Ignore trailing whitespace in catalog searches
+from :22
+M 100644 :23 catalog.mjs
+M 100644 :24 catalog.test.mjs
+
+done
