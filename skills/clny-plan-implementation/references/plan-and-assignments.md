@@ -12,7 +12,7 @@ Inspect the visual in its intended medium, exercise any interaction it relies on
 
 Use the project’s selected tracker or repository home for the initiative and its increments. Link the accepted criteria, current evidence and decisions. Combine records for small work. Preserve one canonical source for each fact rather than duplicate accounts. Use [the decision-record contract](decision-records.md).
 
-For PR delivery, point the implementer to [writing the PR description](../../clny-configure/references/planning-records.md#write-a-pull-request-description). Update the visual against the finished change.
+For PR delivery, point the implementer to [the implementation workflow](../../clny-implement-change/SKILL.md). Update the visual against the finished change.
 
 Before marking a slice ready, explain its concrete behavior, path through existing interfaces, consequential state changes and failure/recovery behavior, proposed mechanisms versus simpler alternatives, and completion evidence. Missing knowledge calls for bounded investigation; too many coupled outcomes call for narrowing or sequencing. Do not prescribe every helper or invent certainty to make a plan appear complete.
 

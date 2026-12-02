@@ -1,15 +1,15 @@
 ---
 name: clny-review-changes
 description: >-
-  Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 4: after a change exists.
+  Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 5: after a change exists.
 metadata:
-  version: "0.8.2"
+  version: "0.9.0"
   status: draft
 ---
 
 # Review changes
 
-**Where this fits.** Change workflow, step 4 of 4. Before: an implemented change or PR. If its requirements are unclear, go back to `clny-find-requirements` and resume here. Findings about guidance or the charter go to `clny-configure`.
+**Where this fits.** Change workflow, step 5 of 5. Before: an implemented change or PR. If its requirements are unclear, go back to `clny-find-requirements` and resume here. Findings about guidance or the charter go to `clny-configure`.
 
 Understand the requirement before judging whether a change satisfies it. Assess actual behavior and evidence, not only the diff's style or the author's stated solution.
 
@@ -52,8 +52,6 @@ Treat a consequential documentation discrepancy as a review finding. So is a cha
 ## Report actionable findings and readiness
 
 Lead with concrete findings prioritized by consequence. Each finding identifies the affected location, triggering scenario, expected behavior and basis, actual consequence, and evidence. Distinguish defects from uncertainty, missing validation, and optional suggestions. Avoid invented findings and restating issues already resolved in the reviewed revision.
-
-Check the [PR description](../clny-configure/references/planning-records.md#write-a-pull-request-description) against the diff and observed evidence. Flag a misleading visual or an unsupported completion claim.
 
 At final review of every PR or bounded increment, apply the [two reader questions](../clny-find-requirements/references/intent-contract.md#guidance-for-human-oversight-and-editing) to the actual head, including changes that went directly to review. Give a concise human account of what the diff changes and its consequential boundary. Identify the human explanation and editor guidance inspected and give the result for each. Compare affected plan visuals and PR explanations with what was actually implemented; preserve the distinction between proposed and shipped behavior. Trace the editing route to the applicable constraints and verification procedure. A material gap for either reader is a readiness finding. An existing explanation that still answers the question earns a brief no-edit rationale. A PR can supply change-specific context while lasting facts belong in discoverable repository guidance.
 

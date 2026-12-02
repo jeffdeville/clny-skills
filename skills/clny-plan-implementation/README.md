@@ -18,4 +18,4 @@ flowchart TD
 
 For a writer and a downstream reader that change together, the plan identifies which must ship first, what evidence demonstrates compatibility and who checks the combined outcome. The handoff distinguishes an increment someone can start now from one waiting on a decision.
 
-[Skill instructions](SKILL.md) · [Writing a PR description](../clny-configure/references/planning-records.md#write-a-pull-request-description) · [Plan and assignment criteria](references/plan-and-assignments.md) · [Decision records](references/decision-records.md) · [Independent review](../clny-review-changes/README.md)
+[Skill instructions](SKILL.md) · [Implementing the change](../clny-implement-change/SKILL.md) · [Plan and assignment criteria](references/plan-and-assignments.md) · [Decision records](references/decision-records.md) · [Independent review](../clny-review-changes/README.md)

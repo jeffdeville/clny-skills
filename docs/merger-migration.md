@@ -1,6 +1,6 @@
 # Migrate one project and keep its previous setup recoverable
 
-Use this guide in a disposable clone first. Record which shared guides, local exceptions and review policy the project owner accepts. The [component catalog](../skills/clny-configure/references/guides/README.md) ships inside the five-skill suite. Installing a copy makes the files available. The project's engineering map selects the entries that apply. The [installation guide](../README.md#install-on-each-computer) covers the two clients.
+Use this guide in a disposable clone first. Record which shared guides, local exceptions and review policy the project owner accepts. The [component catalog](../skills/clny-configure/references/guides/README.md) ships inside the six-skill suite. Installing a copy makes the files available. The project's engineering map selects the entries that apply. The [installation guide](../README.md#install-on-each-computer) covers the two clients.
 
 ## Capture the starting point
 
