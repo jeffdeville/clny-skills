@@ -13,7 +13,7 @@ Discover the authoritative decision source through the [project mapping](../../c
 - Why the choice is proportionate: concrete failure consequences, plausible frequency, detectability, recovery, and the obligations a future maintainer must understand.
 - Assumptions, evidence limits, status, and conditions for reconsideration.
 
-Scale entries to the choice. Do not invent estimates, numerical complexity scores, or universal reliability budgets. Explain cost and benefit concretely; asking whether the owner wants reliability conceals the tradeoff. An entry documents a choice, not approval or proof that it is justified. No special commit references or commit workflow are required.
+In the review itself explain the choice, credible alternative and tradeoff, and link the adequate record or identify the specific correction and destination. Scale entries to the choice. Do not invent estimates, numerical complexity scores, or universal reliability budgets. Explain cost and benefit concretely; asking whether the owner wants reliability conceals the tradeoff. An entry documents a choice, not approval or proof that it is justified. No special commit references or commit workflow are required.
 
 ## Reflection and escalation
 
