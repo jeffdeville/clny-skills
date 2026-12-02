@@ -11,9 +11,11 @@ flowchart TD
     B -->|Focused audit| E[Inspect the requested scope and report gaps]
     C --> F[Reconcile existing decisions and ask the owner about open concerns]
     F --> G[Record shared guides, local guidance, exceptions and gaps by scope]
-    G --> H[Validate editor routes, hook delivery and the author handoff]
+    G --> H[Check README and AGENTS routes, hook delivery and the author handoff]
     H --> I[Report the map, evidence and remaining gaps]
 ```
+
+The [two reader entry points](references/contract-and-rubric.md#readmemd-and-agentsmd) take a person from README.md to use and verification, and a contributor from AGENTS.md to ownership, invariants and checks.
 
 The charter records interview progress per responsibility. An owner can pause and resume. A deferred concern has a recorded disposition and can coexist with a complete interview. An open concern keeps the interview in progress.
 
