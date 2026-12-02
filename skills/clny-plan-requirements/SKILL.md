@@ -3,7 +3,7 @@ name: clny-plan-requirements
 description: >-
   Interview the owner to establish new product requirements or resolve consequential behavior choices left by investigation. Reuse existing evidence and decisions; does not infer intent from external reports alone, establish a repository's standing responsibilities, plan implementation, or review a PR. Change workflow, step 2: after any evidence investigation and before clny-plan-implementation.
 metadata:
-  version: "0.9.0"
+  version: "0.9.1"
   status: "draft"
 ---
 
@@ -40,6 +40,8 @@ For software, trace one actual behavior through its relevant boundaries: initiat
 Identify the evidence: source locations establish code paths; configuration establishes configured intent; observed runs establish runtime behavior; owner reports are reports; deductions are inferences. Tests read are not tests run. Missing repositories or inaccessible services are visible evidence gaps. A proposed technical design is not a verified capability.
 
 Investigate qualified preferences before reopening them: "keep this internal unless it is expensive" calls for checking the existing exposure mechanism. If ordinary means satisfy the preference, adopt it within that condition and explain why. Return to the owner only for the residual material trade-off.
+
+When a particular user-visible promise materially drives cost, compare it with a credible narrower promise. Show one user scenario that would change, what the user gives up, and which implementation or operating work disappears. Ground the savings in available evidence or label the feasibility question. Give a recommendation and ask the owner one question before narrowing the contract. Keep their choice and rationale in the handoff. Reopen it only when new evidence materially changes the tradeoff.
 
 ## Revise and continue
 

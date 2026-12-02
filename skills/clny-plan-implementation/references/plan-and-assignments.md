@@ -25,7 +25,7 @@ Before marking a slice ready, explain its concrete behavior, path through existi
 | Outcome and boundaries | Behavior served and exclusions, linked to the intent record or product contract rather than redundantly rewriting it. Preserve conditional preferences and delegated choices. |
 | Project grounding | Engineering entry points; applicable architecture, coding, documentation, and validation guidance; representative source/test paths; missing or conflicting guidance. |
 | Design and evidence | Selected mechanisms, boundaries, interfaces and ownership, rationale, significant alternatives, observed facts, and unverified assumptions. Separate engineering decisions from product requirements. |
-| Delivery increments | Observable outcomes, dependencies, sequencing, responsibilities, and what each increment proves. Include an early integrated behavior when practical. |
+| Delivery increments | Observable outcomes, dependencies, sequencing, responsibilities, and what each increment proves. Include an early integrated behavior when practical. For large initiatives, show the decision order and chosen PR shape, its coordination benefit if stacked, and the integrated comparison and evidence required before any main merge. |
 | Validation | Acceptance-to-evidence mapping; existing procedures, new checks to author, prerequisites, expected results, and evidence limits. |
 | Documentation | Owning guides and upstream navigation affected by each increment; proposed versus current state; prerequisites for missing guidance. |
 | Coordination | Shared interfaces, cross-repository dependencies, revision reconciliation, and applicable release/migration/rollback constraints. |

@@ -22,6 +22,8 @@ Distinguish observed facts, source inspection, reports, inferences, proposals, a
 
 During exploration the record may live in chat. Before a fresh-agent handoff, persist it in an accessible, appropriate project location within authorization, or point to an already adequate canonical document. Check ignore rules and recipient access. If persistence is forbidden, label the chat proposal and identify the handoff limitation. Do not force a new file for a review that can cite adequate existing requirements. Reconcile revised intent before relying on older acceptance criteria.
 
+At any stage, bring a proposed change that materially alters how the agreed feature works, what it guarantees, or what it costs to operate to the human before starting dependent work. Explain the choice, credible alternative, evidence and tradeoff, and record the human’s decision. A review finding can justify requesting that work. Permission to implement the original design does not authorize a major redesign. Routine implementation choices within the agreed scope remain delegated.
+
 ## Documentation obligation
 
 Every proposed or completed code change must explicitly review affected codebase documentation, including inline comments/docstrings, component guides, and relevant parent explanations. Identify the locations reviewed. Update inaccurate or materially incomplete explanations alongside the change. ADRs preserve history but do not replace the current account. Mark future behavior as proposed until implemented; do not claim deployment from source inspection.
