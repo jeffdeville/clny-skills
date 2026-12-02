@@ -22,6 +22,12 @@ Blocking: no. The new `clny-implement-change` skill owns coding, PR preparation 
 
 Acceptance: link or copy the new skill alongside the existing five when adopting this release. Walk a settled slice from implementation through independent review and verify the parent records any remaining work. Existing tracker and publishing permissions still apply.
 
+## 0.8.3 — 2026-12-01 (proposed)
+
+Blocking: no. Configure and review use the shared README.md and AGENTS.md convention at repository and subsystem boundaries. Existing guides can remain authoritative behind these entry points.
+
+Acceptance: for an affected subsystem, a human can follow the README to use and verification, and a contributor can follow AGENTS.md to ownership, invariants and relevant checks. Ordinary directories inherit their subsystem guidance.
+
 ## 0.8.2 — 2026-11-29 (draft)
 
 Blocking: no. Configure routes direct and planned edits through a local author handoff; reviewers can look up the covered revisions from the PR comparison. The recorder uses the tool's working directory to select the project. Author handoffs preserve exact Git filenames. Updated Elixir coverage checks propagate failures from both Mix commands, and the optional Boundary ratchet accepts a committed baseline update.

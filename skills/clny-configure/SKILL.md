@@ -33,7 +33,7 @@ Read root instructions and README first. Locate the existing engineering entry p
 
 ## Establish a discoverable map
 
-Use the engineering entry point identified in root `AGENTS.md` or the repository's equivalent agent instructions. Preserve an existing authoritative location. If none exists, choose a tracked location consistent with repository conventions; `docs/engineering/README.md` is a default, not a mandatory path. Link it from root instructions and the root README when appropriate and authorized. Check ignore rules and reader accessibility before claiming the guidance is distributed.
+Apply the [README.md and AGENTS.md convention](references/contract-and-rubric.md#readmemd-and-agentsmd) at repository and subsystem boundaries. Use the engineering entry point identified in root `AGENTS.md` or the repository's equivalent agent instructions. Preserve an existing authoritative location. If none exists, choose a tracked location consistent with repository conventions; `docs/engineering/README.md` is a default, not a mandatory path. Link it from root instructions and the root README when appropriate and authorized. Check ignore rules and reader accessibility before claiming the guidance is distributed.
 
 Keep the index mainly a table of contents with purpose, component responsibilities, and when each link applies. Charter decisions appear there as one-line summaries linking to their guides. Include or link root architecture guidance. Link substantive component guides near their owning code and cross-cutting practices where they are already maintained. Include a return route from focused guides. Do not duplicate policies, replace the root setup guide with an index, or introduce empty pages just to satisfy a schema.
 

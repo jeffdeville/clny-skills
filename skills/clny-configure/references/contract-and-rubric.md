@@ -1,6 +1,17 @@
 # Documentation contract and review rubric
 
-This is a content and navigation contract, not a required directory layout. Its only metadata is the small charter marker described in [the repository charter](repository-charter.md). Combine roles in a small repository; split when readers need independent detail. Reuse authoritative material and omit inapplicable topics.
+This is a content and navigation contract, not a required directory layout. Its only metadata is the small charter marker described in [the repository charter](repository-charter.md). Share one canonical body behind the two entry points in a small repository; split when readers need independent detail. Reuse authoritative material and omit inapplicable topics.
+
+## README.md and AGENTS.md
+
+At the repository root and at subsystems with their own usage, ownership or verification procedure, maintain two discoverable entry points.
+
+- **README.md serves the person using or verifying the system.** State what it does, how to exercise its normal entry point, what success looks like and how to verify or recover. Link the maintained user or operator guide when it already answers those questions.
+- **AGENTS.md serves the contributor changing the system.** Identify the responsible component, its interfaces and invariants, the failure or compatibility cases a change must preserve, and the local checks to run. Link the companion README and any authoritative design or client-specific instructions.
+
+Index subsystems from the root so both readers can reach them. A component may point to its parent guidance when it shares the parent's boundary and checks. Generated, fixture and ordinary source directories inherit the pair. When CLAUDE.md already holds authoritative instructions, AGENTS.md can route there. Keep each lasting fact in one place.
+
+When behavior or ownership changes, follow both routes from the affected component. Check that a human can perform the operation and recognize success, and a contributor can locate constraints and verification. Update whichever route has gone stale.
 
 ## Entry point
 
