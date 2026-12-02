@@ -43,3 +43,5 @@ Give a fresh reader the candidate contract and relevant raw evidence without the
 - Can technical planning proceed, or is bounded feasibility investigation needed first?
 
 Repair omissions using existing answers and evidence. Return only residual consequential choices to the owner. A rehearsal supports handoff clarity, not implementation correctness. If a fresh reader is unavailable, label the exercise a self-review.
+
+For a materially less expensive narrower promise considered in the interview, include the owner’s choice, the affected user scenario, the work at stake and the rationale. A later planner can rely on this baseline until new evidence materially changes the tradeoff.

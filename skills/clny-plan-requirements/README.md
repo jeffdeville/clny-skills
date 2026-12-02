@@ -8,8 +8,9 @@ flowchart TD
     B --> C{What prevents handoff?}
     C -->|Answerable from evidence| D[Investigate and revise the contract]
     D --> C
-    C -->|Consequential owner choice| E[Ask a focused question and record the answer]
-    E --> B
+    C -->|Consequential owner choice| E[Show the user tradeoff and work avoided when a narrower promise is credible]
+    E --> K[Ask one question and record the owner decision]
+    K --> B
     C -->|Feasibility may overturn the promise| F[Scope a bounded investigation]
     F --> J[Hand off the investigation with its limits]
     C -->|Essential evidence inaccessible| G[Identify the blocker and complete independent work]
