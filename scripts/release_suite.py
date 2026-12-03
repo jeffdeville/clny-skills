@@ -107,6 +107,7 @@ def remote_ref(ref):
 
 
 def deliver(head, release, parent, repo):
+    tree = package_tree(head)
     ref = f"refs/tags/{release.tag}"
     target = remote_ref(ref)
     if target and target != head:
@@ -122,7 +123,7 @@ def deliver(head, release, parent, repo):
         if published["isDraft"] or published["isPrerelease"] or published["body"].strip() != release.notes:
             raise SystemExit(f"Existing release differs from reviewed {release.tag}")
     parents = ["-p", parent] if parent else []
-    revision = git("commit-tree", package_tree(head), *parents, "-m", f"Publish {release.tag}\n\nCLNY-Source: {head}")
+    revision = git("commit-tree", tree, *parents, "-m", f"Publish {release.tag}\n\nCLNY-Source: {head}")
     git("push", "origin", f"{revision}:{CHANNEL}")
     return revision
 

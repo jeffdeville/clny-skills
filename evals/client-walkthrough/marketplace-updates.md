@@ -17,3 +17,22 @@
 5. In a signed-in interactive Claude Code session for the disposable profile, send a first message and allow the background update window. Record the installed version and the command that resolves to the plugin. Start a fresh session through ordinary use and verify the instruction and reference it actually reads. Distinguish a marketplace ref advance, installed package advance and a change in the active session. A forced update or reload does not test this guarantee.
 
 The version numbers above identify disposable plugin packages. The shipped suite remains at its reviewed version. The [release and migration initiative](https://github.com/jeffdeville/clny-skills/issues/17) tracks the outstanding client proof, release automation and consumer cutover.
+
+## Release and migration controls
+
+On 2026-12-03 a disposable GitHub repository exercised the release workflow with synthetic source history. Its bootstrap SHA was its own initial commit. A versioned PR produced a tag at the source merge, a GitHub Release with the reviewed notes, and a separate marketplace commit. A deliberately interrupted publication left the new tag in place and the old marketplace available. Rerunning that main workflow completed the release. A two-commit rebase merge that changed an asset before bumping the version produced one release at the final reviewed revision. A subsequent squash-merged housekeeping PR left both the release list and marketplace SHA unchanged. A fixture-only fault initially reached its PR unit tests as well as the publisher. Restricting it to the synthetic publisher and updating the fixture tests restored the passing control.
+
+Both installed clients accepted a dedicated marketplace ref containing the candidate 0.10.0 Git tree. The Codex desktop discovery endpoint returned six distinct enabled package paths. A disposable project retired a modified copy and a symlink out of discovery, then restored the file hash and original symlink target. Real user settings and project installations are separate rollout work.
+
+Fresh Claude Code direct-implementation pickups used the candidate plugin from a local directory with synthetic project instructions and the installed changelog. Every project instruction file and marker retained its original hash.
+
+| Starting project | Observed advice |
+| --- | --- |
+| 0.8.1, optional recorder pinned | Compare the existing pin and record the project’s choice. Nonblocking. |
+| 0.8.1, recorder never adopted | No recorder-specific action. The agent separately considered general handoff criteria. |
+| 0.9.2, current local guidance | The single intervening release requires no project action. |
+| 0.10.0 | Matched the installed version. No migration. |
+| 0.11.0 | Keep the newer project marker and update the installation. Unknown release criteria limit dependent work. |
+| Unfinished marker | Resume configuration from the recorded decisions when authorized. |
+
+These are six observed agent responses, not a deterministic migration engine. The probes used local package data for migration advice and a network connection for model inference. They do not measure offline model operation or the frequency of notices in a long-running conversation.

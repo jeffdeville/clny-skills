@@ -92,8 +92,8 @@ class ReleaseTests(unittest.TestCase):
         head = self.commit()
         release = suite.candidate(self.base, head)
         # A tag can survive a failed call to the release service.
-        with patch.object(suite, "run", wraps=suite.run) as invoke:
-            real_run = invoke._mock_wraps
+        real_run = suite.run
+        with patch.object(suite, "run") as invoke:
             def unavailable(*args, **kwargs):
                 if args[0] == "gh":
                     return subprocess.CompletedProcess(args, 1, "", "unavailable")
