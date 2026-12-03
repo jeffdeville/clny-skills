@@ -56,11 +56,13 @@ Configure records the project's [planning and ADR mapping](skills/clny-configure
 After the first [GitHub Release](https://github.com/jeffdeville/clny-skills/releases), register the published branch once per client. Use the [cutover procedure](docs/merger-migration.md#switch-an-existing-clny-install-to-marketplace-updates) first if you already have links, copies or project-scoped installs.
 
 ```sh
-codex plugin marketplace add jeffdeville/clny-skills --ref marketplace
+codex plugin marketplace add jeffdeville/clny-skills --ref marketplace --sparse .agents/plugins --sparse plugins
 codex plugin add clny@clny-skills
 claude plugin marketplace add 'jeffdeville/clny-skills#marketplace'
 claude plugin install clny@clny-skills
 ```
+
+Codex checks out the catalog and plugin directories explicitly because the source branch also contains a directory named `marketplace`.
 
 In Claude Code open `/plugin`, select **Marketplaces → clny-skills** and turn auto-update on. Start a fresh session and invoke `/clny:clny-configure` in Claude Code or `$clny:clny-configure` in Codex. The [two-version walkthrough](evals/client-walkthrough/marketplace-updates.md) records the observed startup and background refresh behavior. A machine can keep its previous version while offline. Project-specific migration advice comes from the installed changelog when you next use a workflow.
 
