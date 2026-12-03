@@ -16,6 +16,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.9.2 — 2026-12-03 (proposed)
+
+Blocking: no. Requirements hand off objectives to an independent implementation strategist. Planning reconciles alternatives in the original chat and uses visuals where they clarify a decision.
+
+Acceptance: no project action when the existing engineering map identifies the planning destination, charter ambition and applicable decisions. Projects with local planning templates that require a visual for every change or send requirements straight to implementation should review those overrides.
+
 ## 0.9.1 — 2026-12-02 (proposed)
 
 Blocking: no. Requirements planning surfaces narrower promises. Planning orders decisions and defaults to a single draft PR for large initiatives. Review compares feature costs and major design changes return to the human before rework.

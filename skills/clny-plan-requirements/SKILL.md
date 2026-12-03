@@ -3,7 +3,7 @@ name: clny-plan-requirements
 description: >-
   Interview the owner to establish new product requirements or resolve consequential behavior choices left by investigation. Reuse existing evidence and decisions; does not infer intent from external reports alone, establish a repository's standing responsibilities, plan implementation, or review a PR. Change workflow, step 2: after any evidence investigation and before clny-plan-implementation.
 metadata:
-  version: "0.9.1"
+  version: "0.9.2"
   status: "draft"
 ---
 
@@ -39,7 +39,7 @@ For software, trace one actual behavior through its relevant boundaries: initiat
 
 Identify the evidence: source locations establish code paths; configuration establishes configured intent; observed runs establish runtime behavior; owner reports are reports; deductions are inferences. Tests read are not tests run. Missing repositories or inaccessible services are visible evidence gaps. A proposed technical design is not a verified capability.
 
-Investigate qualified preferences before reopening them: "keep this internal unless it is expensive" calls for checking the existing exposure mechanism. If ordinary means satisfy the preference, adopt it within that condition and explain why. Return to the owner only for the residual material trade-off.
+Investigate qualified preferences before reopening them: "keep this internal unless it is expensive" calls for checking the existing exposure mechanism. Record the supported product preference and its condition. Leave the choice of mechanism to technical planning. Return to the owner only for the residual material trade-off.
 
 When a particular user-visible promise materially drives cost, compare it with a credible narrower promise. Show one user scenario that would change, what the user gives up, and which implementation or operating work disappears. Ground the savings in available evidence or label the feasibility question. Give a recommendation and ask the owner one question before narrowing the contract. Keep their choice and rationale in the handoff. Reopen it only when new evidence materially changes the tradeoff.
 
@@ -52,7 +52,7 @@ Route discoveries by authority:
 | Discovery | Action |
 | --- | --- |
 | Fact that available evidence can settle | Investigate and update the plan. |
-| Ordinary means within agreed behavior | Choose or delegate, labeling significant proposals. |
+| Ordinary means within agreed behavior | Record the delegated decision. Preserve suggested mechanisms and their rationale for later comparison. |
 | Necessary work across components | Record the dependency and its consequence for technical planning; investigate now if it could change the product agreement. |
 | Changed user-visible promise, explicit boundary, or unresolved material trade-off | Explain discovery and consequence; ask the smallest owner question. |
 
@@ -78,6 +78,6 @@ Before asking for approval, reconcile consequential evidence and owner decisions
 
 Product planning is complete when no unresolved owner decision prevents technical planning. Explicit technical investigations may remain. If uncertain feasibility could overturn the core promise, identify a bounded investigation and label the handoff ready for that investigation rather than ready for full implementation planning. Distinguish contract completeness from owner approval; neither authorizes execution.
 
-Give the receiving planner an accessible contract reference and the exact criteria revision or dated owner agreement, an instruction to read it, its approval status, and the scope of the next authorized stage. Include relevant project guidance locations discovered during investigation and visible gaps. The receiving planner owns concrete increments, coding exemplars, documentation responsibilities, validation procedures, and worker briefs; do not invent those to make this contract appear finished. Give isolated worktrees or remote planners an accessible copy with a canonical origin. If the contract changes, reconcile its revision before using it as acceptance authority. For later discoveries, apply the authority rules above and keep unaffected work moving.
+Give the receiving planner an accessible contract reference and the exact criteria revision or dated owner agreement, an instruction to read it, its approval status, and the scope of the next authorized stage. Include relevant project guidance locations discovered during investigation and visible gaps. At closeout, name `clny-plan-implementation` as the next workflow when design remains. Provide a first-pass brief containing objectives, constraints (including mandated technologies), preferences, authority and evidence. Keep interview proposals with their provenance in the original chat or separately addressable notes for later reconciliation. The receiving planner owns concrete increments, coding exemplars, documentation responsibilities, validation procedures, and worker briefs; do not invent those to make this contract appear finished. Give isolated worktrees or remote planners an accessible copy with a canonical origin. If the contract changes, reconcile its revision before using it as acceptance authority. For later discoveries, apply the authority rules above and keep unaffected work moving.
 
 When refining this draft, record an observed failure and check the affected handoff before adding a rule. Treat these instructions as a first draft, not proof of execution reliability.

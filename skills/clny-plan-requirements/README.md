@@ -15,7 +15,7 @@ flowchart TD
     F --> J[Hand off the investigation with its limits]
     C -->|Essential evidence inaccessible| G[Identify the blocker and complete independent work]
     C -->|Product decisions settled| H[Check the contract from the next reader's perspective]
-    H --> I[Hand off the criteria baseline, approval status and authorized next step]
+    H --> I[Send objectives and binding constraints to implementation planning]
 ```
 
 For a batch import, the owner may need to decide whether one invalid row rejects the batch. The contract records the promised outcome and an example the planner can verify. If recovery feasibility is still unknown, the next authorized step can be an investigation. Contract completion and permission to implement are separate decisions.
