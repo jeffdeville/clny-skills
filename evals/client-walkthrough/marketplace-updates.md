@@ -1,12 +1,12 @@
 # Test an update through the installed marketplace
 
-**2026-12-03, source revision `79dd4c3`.** The Codex desktop app-server picked up a second plugin version on startup. Claude Code installed the first version. Its interactive update check is pending. These observations cover disposable profiles on one Mac.
+**2026-12-03, source revision `79dd4c3`.** The Codex desktop app-server picked up a second plugin version on startup. Claude Code automatically updated after interactive use. Fresh model sessions in both clients read the changed instruction and sibling reference. These observations cover disposable profiles on one Mac.
 
 | Boundary | Codex desktop | Claude Code |
 | --- | --- | --- |
 | Installation | CLI 0.153.4 installed package 0.1.0. The desktop app-server 0.173.0-alpha.4.1 returned six enabled skills from that cache. | CLI 2.1.330 installed package 0.1.0. All six skill directories and the first marker were present in the installed cache. |
-| Ordinary use after publishing 0.2.0 | A new bundled app-server process initially returned 0.1.0. Two seconds later the same process returned six paths in 0.2.0. The configure instruction and its sibling file both contained marker B. | The disposable interactive profile reached sign-in. Activation, invocation names and timing remain to be observed. |
-| Scope | Discovery returned names such as `clny:clny-configure`. The probe read the files at the returned paths. An already-open GUI chat and model execution were outside this observation. | Marketplace registration and initial installation ran independently of interactive sign-in. A cache listing alone cannot establish what the session loads. |
+| Ordinary use after publishing 0.2.0 | A new bundled app-server process initially returned 0.1.0. Two seconds later the same process returned six paths in 0.2.0. The configure instruction and its sibling file both contained marker B. | Interactive Claude Code 2.1.330 invoked `/clny:clny-configure` and read marker A. Within four minutes of that invocation its marketplace checkout and installed revision reached 0.2.0. A fresh 2.1.335 session invoked the same command and reported the exact B instruction and sibling from 0.2.0. |
+| Scope | Discovery returned names such as `clny:clny-configure`. The probe read the files at the returned paths. A fresh authenticated session using the desktop-bundled binary consumed the qualified skill and reported both B lines. Persistence in an already-open GUI chat was outside this observation. | Native plugin auto-update was enabled once. The running client separately reported an application update. The plugin evidence is the changed marketplace commit, installed plugin revision and fresh invocation. No plugin refresh or reload was requested. |
 
 ## Repeat the comparison
 
