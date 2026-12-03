@@ -1,0 +1,48 @@
+name: Review and publish CLNY
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check integrated release candidate
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/release_suite.py check "$BASE" HEAD
+      - name: Install link-check prerequisite
+        run: command -v pandoc >/dev/null || (sudo apt-get update && sudo apt-get install -y pandoc)
+      - run: python3 scripts/check_suite.py
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: clny-marketplace-release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Publish outstanding reviewed releases in order
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python3 scripts/release_suite.py publish "$GITHUB_SHA" "$GITHUB_REPOSITORY"
