@@ -16,7 +16,7 @@ For a reported defect, reconstruct the failing path and a working control, consi
 
 ## Start with existing evidence
 
-Read the request and linked material, root project instructions and README, then the relevant component guidance, inline explanations, and decisions. Use available connected tools for supplied reports and discussions. Record inaccessible evidence; do not silently substitute guesses. Honor the current scope and permission boundaries. If the repository's charter marker names a suite version different from this skill's, follow "When versions differ" in [the suite changelog](../clny-configure/references/changelog.md).
+Read the request and linked material, root project instructions and README, then the relevant component guidance, inline explanations, and decisions. Use available connected tools for supplied reports and discussions. Record inaccessible evidence; do not silently substitute guesses. Honor the current scope and permission boundaries. When the repository has a charter marker, compare it with this skill’s version using "When versions differ" in [the suite changelog](../clny-configure/references/changelog.md).
 
 If an existing requirement document adequately establishes intent, authority, and coverage of the requested change, reuse it. Do not repeat an interview or require a new document merely to use this skill.
 

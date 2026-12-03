@@ -6,6 +6,7 @@ The six clny skills share one version, carried in every skill's frontmatter. A c
 
 Compare the recorded version with the installed suite before applying migration instructions.
 
+- **Versions match.** Continue the requested workflow with the existing project guidance.
 - **Repository version is newer.** Report both versions. The older installation lacks the intervening release criteria and blocking decisions. Preserve the charter and suggest updating the installed suite. Continue work independent of those unknown requirements.
 - **Repository version is older.** Read every intervening entry from the installed package. Compare each criterion with this project’s adopted components, pins and local exceptions. Report the recorded and installed versions, relevant change, blocking status and the action for this project. Offer `clny-configure` when adoption needs attention. When the entries require no action here, say so and continue. Apply blocking criteria only to the affected work. Preserve the marker until authorized configuration verifies the criteria.
 - **Marker present without a version.** First configuration is unfinished. Within configuration scope, resume from the saved decisions and assess the release criteria.

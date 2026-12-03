@@ -21,6 +21,10 @@ class ReleaseTests(unittest.TestCase):
         suite.git("config", "user.email", "fixture@example.invalid")
         suite.git("init", "-q", "--bare", "remote.git")
         suite.git("remote", "add", "origin", str(Path("remote.git").resolve()))
+        for host, source in [(".claude-plugin", "./plugins/clny"), (".agents/plugins", {"source": "local", "path": "./plugins/clny"})]:
+            path = Path(f"marketplace/{host}/marketplace.json")
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps({"name": "clny-skills", "plugins": [{"name": "clny", "source": source}]}))
         self.write_suite("1.0.0")
         self.base = self.commit()
 
@@ -55,6 +59,13 @@ class ReleaseTests(unittest.TestCase):
         asset.unlink()
         with self.assertRaisesRegex(SystemExit, "newer"):
             suite.candidate(previous, self.commit())
+
+    def test_catalog_must_reach_installed_plugin(self):
+        self.write_suite("1.1.0")
+        path = Path("marketplace/.claude-plugin/marketplace.json")
+        path.write_text(path.read_text().replace("./plugins/clny", "./plugins/missing"))
+        with self.assertRaisesRegex(SystemExit, "reviewed package"):
+            suite.candidate(self.base, self.commit())
 
     def test_missing_notes_and_release_race(self):
         self.write_suite("1.1.0")

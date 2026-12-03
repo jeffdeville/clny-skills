@@ -63,13 +63,21 @@ def candidate(base, head):
     if not git("diff", "--name-only", base, head, "--", "skills", "marketplace"):
         return None
     version = suite_version(head)
-    numbers = lambda value: tuple(map(int, value.split(".")))
-    if numbers(version) <= numbers(suite_version(base)):
+    if tuple(map(int, version.split("."))) <= tuple(map(int, suite_version(base).split("."))):
         raise SystemExit("A shipped change requires a newer reviewed suite version")
     for host in (".claude-plugin", ".codex-plugin"):
         manifest = json.loads(file_at(head, f"marketplace/plugins/clny/{host}/plugin.json"))
         if manifest.get("version") != version or manifest.get("name") != "clny":
             raise SystemExit(f"Plugin identity or version mismatch in {host}")
+    catalogs = {
+        ".claude-plugin": "./plugins/clny",
+        ".agents/plugins": {"source": "local", "path": "./plugins/clny"},
+    }
+    for directory, expected_source in catalogs.items():
+        catalog = json.loads(file_at(head, f"marketplace/{directory}/marketplace.json"))
+        sources = [p.get("source") for p in catalog["plugins"] if p.get("name") == "clny"]
+        if catalog.get("name") != "clny-skills" or sources != [expected_source]:
+            raise SystemExit(f"Marketplace {directory} must resolve clny to the reviewed package")
     text = file_at(head, CHANGELOG)
     sections = re.split(r"^## ", text, flags=re.M)
     releases = [s for s in sections[1:] if re.match(rf"{VERSION} ", s)]

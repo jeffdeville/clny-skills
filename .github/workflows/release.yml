@@ -22,7 +22,9 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: python3 scripts/release_suite.py check "$BASE" HEAD
-      - run: python3 -m unittest discover -s scripts -p 'test_release_suite.py'
+      - name: Install link-check prerequisite
+        run: command -v pandoc >/dev/null || (sudo apt-get update && sudo apt-get install -y pandoc)
+      - run: python3 scripts/check_suite.py
 
   publish:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
