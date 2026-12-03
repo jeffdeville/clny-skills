@@ -1,0 +1,71 @@
+---
+name: clny-review-changes
+description: >-
+  Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 5: after a change exists.
+metadata:
+  version: "0.10.0"
+  status: draft
+---
+
+# Review changes
+
+**Where this fits.** Change workflow, step 5 of 5. Before: an implemented change or PR. If its requirements are unclear, go back to `clny-find-requirements` and resume here. Findings about guidance or the charter go to `clny-configure`.
+
+Understand the requirement before judging whether a change satisfies it. Assess actual behavior and evidence, not only the diff's style or the author's stated solution.
+
+## Establish scope and intent
+
+Read the request, PR description, linked requirements, current diff/base/head, existing review context, root instructions, README, and affected guidance. Note the reviewed revisions. Use available repository tools; report missing repositories or access. Review authorization does not itself authorize code edits, external comments, approval, or merge. When the repository has a charter marker, compare it with this skill’s version using "When versions differ" in [the suite changelog](../clny-configure/references/changelog.md).
+
+Read [the shared intent contract](../clny-find-requirements/references/intent-contract.md). Check whether linked requirements establish applicable intent, decision authority, and coverage of the actual change. If adequate, proceed without another interview or separate intent document.
+
+If intent is missing or disputed, use `clny-find-requirements` to investigate existing evidence. It frames unresolved questions; `clny-plan-requirements` handles remaining product decisions. Carry forward context and resume review after resolution. Continue independent technical checks where useful, but do not declare requirement alignment settled while consequential intent is unknown. Do not treat an author's implementation or tests as approval of new behavior.
+
+## Review implementation against the promise
+
+Trace representative required behavior through the affected callers, callees, persistence, and user-visible boundaries, including other repositories when necessary. Identify scope drift, missing outcomes, broken preserved behavior, and violations of project invariants. Select consequential failure, permission, lifecycle, and compatibility cases from the actual change rather than applying unrelated exhaustive checklists.
+
+Inspect tests and perform proportionate authorized targeted checks using discovered project procedures. Separate checks read, checks run, author-reported results, and unverified runtime claims. For a defect, assess whether regression evidence exercises the original failure and preserves working controls. A green test suite does not establish all required behavior.
+
+For stateful changes, review migration/release ordering and recovery of already-affected data. Read applicable PR templates and deployment guidance. Do not assume a future run refreshes data without checking relevant caches and skip conditions. Report environmental or pre-existing failures accurately; neither silently excuse them nor attribute them to the change without evidence.
+
+Rediscover applicable shared components and local overrides from the responsibilities and downstream users affected by the change. During ordinary review, use the [local range lookup and inspection procedure](../clny-configure/references/guidance-tracing.md#independent-review) to compare the author’s decisions with available guidance-read evidence alongside the diff when judging how a rule was applied. Distinguish observed access from a supported decision. Surface a material uncovered area to configure with its representative paths and consequence.
+
+Use the [project tracking and ADR mapping](../clny-configure/references/planning-records.md) at the configured handoff. Check slice outcomes individually, identify a premature parent closure and verify remaining work and next ownership. Where review is read-only, report a missing update and destination. Confirm that an accepted ADR still governs a changed boundary or that an approved successor is linked. Keep the reviewed code base and head exact.
+
+## Challenge necessity and guidance
+
+Read [the decision-record contract](../clny-plan-implementation/references/decision-records.md) and the applicable initiative or work record, its accepted criteria and the decisions linked by affected owners. Discover project-owned reflection triggers through the engineering map. Review implemented changes, not standalone implementation plans; planning owns its pre-code assessment.
+
+Screen every change, including small direct changes, for a choice that is hard to undo, could fail silently, or adds coordination. For a trigger, trace related concepts across the feature to the decision they serve. For example, identify why two writers share state before judging their lock. Follow the work item and linked owner records, inspect existing facilities, and check suspected failures against baseline behavior, actual configuration and available checks. Report material refutations and unavailable evidence. A justified design can earn a clean review.
+
+Give each feature a brief cost breakdown against its base. Put a credible simpler approach alongside it under the same requirements. Keep these dimensions separate:
+
+- **Surface area.** Which interfaces, formats or operational responsibilities appear or disappear, and who relies on them?
+- **Cognitive load.** Which concepts or rules must a maintainer understand together to make an ordinary change?
+- **Code size.** Report added and removed production and test lines separately. Identify material moves or generated lines. Qualify estimates for unbuilt alternatives and shared costs across features.
+- **Design complexity.** Which coordination, sequencing or recovery obligations does this choice create, eliminate or move elsewhere?
+
+Use each affected responsibility’s [charter ambition](../clny-configure/references/repository-charter.md#ambition) to judge safeguards against specific failure consequences. Preserve accepted guarantees and raise serious exposures at every level. Mark unknown ambition when the record is unavailable. Explain the choice, alternative and tradeoff in the review, including the remaining cost to rework and verify it. Request changes when the simpler approach preserves the promise and earns that rework. For a material redesign, identify the pending human decision in the finding and the dependent work that must wait, following the shared intent contract. Flag missing or stale material rationale before merge and name its work record or ADR destination.
+
+Investigate material advisories using the guidance adopted for the affected responsibility. Explain the consequence or why the existing choice is sound. When measurements influence the verdict, check that their inputs are comparable and inspect the outcome behind the difference. Compare what a trial demonstrated with what readers are told they can rely on. If the accepted outcome extends beyond the evidence, check who owns the remaining work and how completion will be verified.
+
+Check whether applicable guidance is overdue or challenged and whether its reassessment used actual evidence. Use [the revalidation procedure](../clny-configure/references/project-decisions.md); in read-only review report required corrections without writing them. Guidance compliance is not sufficient when the rule itself appears inappropriate. Separate implementation defects, missing justification, and proposed guidance corrections. State limits when plan, history, or other repositories are inaccessible.
+
+## Reconcile documentation explicitly
+
+Review relevant inline comments/docstrings, component documentation, architectural explanations, and validation instructions against the actual diff and established intent. Name the locations reviewed. Require updates when changed behavior makes them wrong or materially incomplete. Historical ADRs alone are insufficient. Accept a concrete no-edit rationale when existing explanations remain sufficient; never require cosmetic churn.
+
+Treat a consequential documentation discrepancy as a review finding. So is a change that gives the repository a responsibility its charter does not record, or that contradicts a recorded charter decision; report it for reconciliation through `clny-configure`. Do not declare a change ready with such discrepancies unresolved. During read-only review, describe the correction; do not edit documentation implicitly.
+
+## Report actionable findings and readiness
+
+Lead with concrete findings prioritized by consequence. Each finding identifies the affected location, triggering scenario, expected behavior and basis, actual consequence, and evidence. Distinguish defects from uncertainty, missing validation, and optional suggestions. Avoid invented findings and restating issues already resolved in the reviewed revision.
+
+At final review of every PR or bounded increment, apply the [two reader questions](../clny-find-requirements/references/intent-contract.md#guidance-for-human-oversight-and-editing) to the actual head, including changes that went directly to review. Give a concise human account of what the diff changes and its consequential boundary. Identify the human explanation and editor guidance inspected and give the result for each. Compare affected plan visuals and PR explanations with what was actually implemented; preserve the distinction between proposed and shipped behavior. Trace the editing route to the applicable constraints and verification procedure. A material gap for either reader is a readiness finding. An existing explanation that still answers the question earns a brief no-edit rationale. A PR can supply change-specific context while lasting facts belong in discoverable repository guidance.
+
+Report requirement alignment, implementation validation, documentation reconciliation, and material release/recovery limits. A clean review means no actionable findings within the stated scope and evidence, not proof of production behavior. A review of a new head must reconcile changed code and prior findings before reusing old conclusions. Do not publish or approve a PR unless the user authorized that external action.
+
+For a large initiative, assess whole-feature readiness against the intended target base and integrated head before the first merge to main, including when a lower PR comes straight to review. Inspect the integrated behavior, reconcile increment findings and check decision records. If only a slice is available, report its verdict and keep merge readiness pending until the integrated comparison and evidence are reviewed. Recheck affected conclusions if the result to land changes.
+
+Where the repository has opted into a [local commit review gate](references/local-review-gate.md), record a passing independent review against the exact commit inspected. Follow the project’s lightweight rules for eligible changes. Recording a verdict is a local write and requires scope to do so.
