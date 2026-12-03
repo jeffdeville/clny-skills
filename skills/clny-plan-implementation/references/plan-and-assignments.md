@@ -6,9 +6,13 @@ Use descriptive behavior titles. These are content requirements, not a fixed num
 
 Deliver two views of the same plan revision. The detailed plan equips an agent to execute and verify each increment. Lead with a compressed human brief that stands on its own, usually about one screen. Show the user outcome, how the proposed change works, what it reuses or adds, the consequential choice and why it matters, and what is ready or still needs a decision. Link to the detailed increments and decisions. Preserve qualifications when compressing.
 
-Include an actual visual in every human brief. Choose the simplest form that answers the reader's question. For a button rename, `[ Run ] → [ Preview ]` with a caption explaining what clicking still does can be the whole illustration. For a change in who approves publication, draw the proposed path and label where approval happens. For a sequence with overlapping retries or a concept the reader needs to explore, deliver an animation or a self-contained HTML walkthrough when motion or interaction clarifies it. An analogy can introduce an unfamiliar mechanism; connect it to the actual components. Give the visual a short textual takeaway.
+Return a succinct decision brief to the original chat automatically. Explain what the independent assessment changed or confirmed, the smallest investment that would resolve material uncertainty, the likely delivery and ongoing effort where evidence supports an estimate, and any decision the owner needs to make. Link to the complete plan.
 
-Inspect the visual in its intended medium, exercise any interaction it relies on, and confirm it agrees with the agent plan about ordering, ownership, and uncertainty. When rendering is unavailable, provide a readable inline equivalent and state the verification limit. Put the brief and any richer media where the intended reviewer can open them, including when the authorized delivery is chat only.
+Show each materially changed boundary: who starts the interaction, what crosses and who owns the next step. A labeled arrow can suffice. Add a state diagram for behavior that depends on history, a sequence for independently completing steps, or a walkthrough for the user’s experience when each answers a consequential question. Plain prose suffices for a simple choice.
+
+For asynchronous work, show what the user observes if the first step succeeds and the next never happens, and who can act next. Compare simpler coordination or explicit retry with automatic recovery. The consequence of failure and the user promise determine the recovery required. The charter’s ambition guides how far to investigate.
+
+When a visual is used, inspect it in its intended medium, exercise any interaction it relies on, and confirm it agrees with the agent plan about ordering, ownership, and uncertainty. When rendering is unavailable, provide a readable inline equivalent and state the verification limit. Put the brief and any richer media where the intended reviewer can open them, including when the authorized delivery is chat only.
 
 Use the project’s selected tracker or repository home for the initiative and its increments. Link the accepted criteria, current evidence and decisions. Combine records for small work. Preserve one canonical source for each fact rather than duplicate accounts. Use [the decision-record contract](decision-records.md).
 
@@ -74,7 +78,7 @@ Ask the reader what they would implement, leave out, validate, document, decide 
 
 Before declaring the requested planning stage complete, verify that:
 
-- The human brief and its visual are delivered and accessible. A reader can identify the outcome, consequential change, and any decision needed without reading the assignments. Compare both views to the same plan revision.
+- The human brief and any supporting visuals are delivered and accessible. A reader can identify the outcome, consequential change, and any decision needed without reading the assignments. Compare both views to the same plan revision.
 - Each increment names the human-facing explanation and the editor guidance to inspect, the specific update or reason each can remain as written, and how final review will verify both against what ships.
 - Every required outcome has planned evidence; no incidental preference has become an unconditional promise.
 - Dependencies and decision gates are explicit, with no assignment pretending an unknown capability exists.

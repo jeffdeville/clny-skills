@@ -1,19 +1,19 @@
 # Plan how to deliver an agreed change
 
-Use `clny-plan-implementation` when the intended outcome is established and delivery needs coordination. It gives the implementer a detailed plan and gives the owner a short brief with a visual of the proposed change.
+Use `clny-plan-implementation` when the intended outcome is established and delivery needs coordination. It gives the implementer a detailed plan and gives the owner a short decision brief showing what the independent assessment found, the effort at stake and any choice that needs their judgment.
 
 ```mermaid
 flowchart TD
-    A[Read the agreed criteria and their revision] --> B[Follow the current behavior across affected owners]
-    B --> C[Read the project map, local decisions and checks]
-    C --> D{Can the proposed flow satisfy the contract?}
-    D -->|Consequential uncertainty| E[Identify the owner decision or feasibility investigation]
-    E --> F[Separate dependent work from ready work]
-    D -->|Supported by evidence| F
-    F --> G[Order decisions before the increments that depend on them]
-    G --> H[Prepare the detailed assignments and the visual human brief]
-    H --> I[Verify that a fresh reader can find the baseline and act within authority]
-    I --> J[Hand off increments and the applicable pre-merge checks]
+    A[Fresh strategist reads objectives and constraints] --> B[Read charter ambition, planning practices and ADRs]
+    B --> C[Trace current behavior and compare feasible approaches]
+    C --> D[Record an independent assessment]
+    D --> E[Original chat compares findings with earlier proposals]
+    E --> F{Does a material tradeoff need the owner?}
+    F -->|Yes| G[Discuss the decision brief]
+    G --> H[Settle the plan]
+    F -->|No| H
+    H --> I[Save plan to configured destination and return brief]
+    I --> J[Hand off authorized work]
 ```
 
 A large initiative normally uses one draft PR. A stack can help distinct owners review their parts. Both routes require review of the integrated feature before anything merges to main.

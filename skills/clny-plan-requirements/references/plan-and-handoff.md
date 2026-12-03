@@ -26,6 +26,8 @@ Existing separate public/internal schemas and an exclusion test support honoring
 
 ## Handoff to technical planning
 
+Give the strategist an independently readable baseline at the project’s configured planning destination. Extract binding constraints from any earlier proposal. Link separately to candidate notes for the comparison after exploration, keeping the initial brief usable without opening those notes.
+
 Name the accessible contract reference and recoverable acceptance baseline, require reading it, and state approval and next-stage authority. Explain remaining investigations and the decisions delegated to the recipient. Link discovered project instructions and development, documentation, and validation guidance; make missing guidance visible without fabricating it.
 
 The next stage determines implementation architecture, dependencies, reviewable increments, coding exemplars, documentation responsibilities, concrete validation procedures, and worker assignments. Product acceptance scenarios define what must hold; technical validation procedures define how to demonstrate it. Do not require a completed implementation design for product planning to finish.
