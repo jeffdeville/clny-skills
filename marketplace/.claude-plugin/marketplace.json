@@ -1,0 +1,13 @@
+{
+  "name": "clny-skills",
+  "owner": {
+    "name": "CLNY"
+  },
+  "plugins": [
+    {
+      "name": "clny",
+      "source": "./plugins/clny",
+      "description": "Portable CLNY delivery workflows and project guidance"
+    }
+  ]
+}

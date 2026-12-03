@@ -7,7 +7,7 @@ The six clny skills share one version, carried in every skill's frontmatter. A c
 Compare the recorded version with the installed suite before applying migration instructions.
 
 - **Repository version is newer.** Report both versions. The older installation lacks the intervening release criteria and blocking decisions. Preserve the charter and suggest updating the installed suite. Continue work independent of those unknown requirements.
-- **Repository version is older.** Summarize the intervening entries and offer `clny-configure` to bring the repository up to date. Continue the request unless an intervening entry is blocking.
+- **Repository version is older.** Read every intervening entry from the installed package. Compare each criterion with this project’s adopted components, pins and local exceptions. Report the recorded and installed versions, relevant change, blocking status and the action for this project. Offer `clny-configure` when adoption needs attention. When the entries require no action here, say so and continue. Apply blocking criteria only to the affected work. Preserve the marker until authorized configuration verifies the criteria.
 - **Marker present without a version.** First configuration is unfinished. Within configuration scope, resume from the saved decisions and assess the release criteria.
 
 `clny-configure` brings a repository up to date by checking each intervening entry's acceptance criteria against the repository, interviewing the owner only on criteria that fail, and recording the new version when all are met.
@@ -15,6 +15,12 @@ Compare the recorded version with the installed suite before applying migration 
 ## Writing an entry
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
+
+## 0.10.0 — 2026-12-03
+
+Blocking: no. The six workflows ship together through a Git marketplace. The direct implementation workflow now checks the project marker. All entry points use the installed changelog to distinguish applicable migration advice from optional components the project never adopted.
+
+Acceptance: No project action for already configured guidance. Users who want automatic skill updates can move a linked or copied installation to the marketplace once. Preserve custom copies, scoped pins, project overrides and the project marker during that transition.
 
 ## 0.9.2 — 2026-12-03 (proposed)
 
