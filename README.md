@@ -51,6 +51,8 @@ Configure records the project's [planning and ADR mapping](skills/clny-configure
 
 ## Install on each computer
 
+The [native marketplace walkthrough](evals/client-walkthrough/marketplace-updates.md) records update behavior in disposable client profiles. The installation procedure below uses a local checkout.
+
 Keep the six skills together: their relative references form one suite. The Markdown instructions have no dependency on a specific model, proprietary tool name, or personal filesystem path. Use the local skills mechanism of Codex or Claude Code (not a Claude.ai/Cowork upload).
 
 Clone the release or review revision you intend to use:
