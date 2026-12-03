@@ -77,6 +77,16 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "newer"):
             suite.candidate(previous, self.commit())
 
+    def test_rebase_merge_validates_final_reviewed_version(self):
+        Path("skills/clny-find/new-guide").touch()
+        first = self.commit()
+        self.write_suite("1.1.0")
+        last = self.commit()
+        with patch.object(suite, "BASELINE", self.base), patch.object(suite, "merged_pr_heads", return_value={last}) as lookup, patch.object(suite, "deliver") as deliver:
+            suite.publish(last, "fixture/repo")
+            deliver.assert_called_once_with(last, suite.candidate(self.base, last), None, "fixture/repo")
+            self.assertEqual([call.args[1] for call in lookup.call_args_list], [first, last])
+
     def test_interrupted_release_and_conflicting_tag(self):
         self.write_suite("1.1.0")
         head = self.commit()

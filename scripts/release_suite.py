@@ -141,13 +141,31 @@ def publish(head, repo):
         if head in git("rev-list", "--first-parent", since).splitlines():
             return  # A newer workflow already delivered past this run.
         raise SystemExit("Marketplace and release target have diverged")
-    for sha in reversed(chain[:chain.index(since)]):
-        release = candidate(f"{sha}^1", sha)
+    pending = list(reversed(chain[:chain.index(since)]))
+    index = 0
+    while index < len(pending):
+        first = pending[index]
+        base = f"{first}^1"
+        index += 1
+        if not git("diff", "--name-only", base, first, "--", "skills", "marketplace"):
+            continue
+        # A rebase merge can put several commits on main with one reviewed bump.
+        merged = merged_pr_heads(repo, first).intersection(pending[index - 1:])
+        if len(merged) != 1:
+            raise SystemExit(f"Cannot identify one merged PR for shipped revision {first}")
+        last = merged.pop()
+        while pending[index - 1] != last:
+            if last not in merged_pr_heads(repo, pending[index]):
+                raise SystemExit("Rebased release commits must belong to the same merged PR")
+            index += 1
+        release = candidate(base, last)
         if release:
-            pulls = json.loads(command("gh", "api", f"repos/{repo}/commits/{sha}/pulls"))
-            if not any(pr["merged_at"] and pr["base"]["ref"] == "main" and pr["merge_commit_sha"] == sha for pr in pulls):
-                raise SystemExit(f"Missing merged PR for shipped revision {sha}")
-            parent = deliver(sha, release, parent, repo)
+            parent = deliver(last, release, parent, repo)
+
+
+def merged_pr_heads(repo, sha):
+    pulls = json.loads(command("gh", "api", f"repos/{repo}/commits/{sha}/pulls"))
+    return {p["merge_commit_sha"] for p in pulls if p["merged_at"] and p["base"]["ref"] == "main"}
 
 
 if __name__ == "__main__":
