@@ -5,7 +5,8 @@ Start with an authorized issue, plan or small direct request. Finish with eviden
 ```mermaid
 flowchart LR
     M[Check applicable migration advice] --> A[Implement and test]
-    A --> B[Draft PR]
+    A --> T[Check new terms and read each changed test]
+    T --> B[Draft PR]
     B --> C{Independent review}
     C -->|Routine repair| A
     C -->|Material redesign| F[Human decides before rework]
