@@ -3,7 +3,7 @@ name: clny-review-changes
 description: >-
   Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 5: after a change exists.
 metadata:
-  version: "0.10.0"
+  version: "0.10.1"
   status: draft
 ---
 
@@ -32,6 +32,8 @@ For stateful changes, review migration/release ordering and recovery of already-
 Rediscover applicable shared components and local overrides from the responsibilities and downstream users affected by the change. During ordinary review, use the [local range lookup and inspection procedure](../clny-configure/references/guidance-tracing.md#independent-review) to compare the author’s decisions with available guidance-read evidence alongside the diff when judging how a rule was applied. Distinguish observed access from a supported decision. Surface a material uncovered area to configure with its representative paths and consequence.
 
 Use the [project tracking and ADR mapping](../clny-configure/references/planning-records.md) at the configured handoff. Check slice outcomes individually, identify a premature parent closure and verify remaining work and next ownership. Where review is read-only, report a missing update and destination. Confirm that an accepted ADR still governs a changed boundary or that an approved successor is linked. Keep the reviewed code base and head exact.
+
+For every code review, check whether [new terms](../clny-configure/references/guides/naming/guide.md#introducing-a-term) communicate a useful distinction. Read each added or changed test using the [first-time reader check](../clny-configure/references/guides/behavior-verification/guide.md#reading-a-test-for-the-first-time). When a test is hard to follow, point to the hidden condition, action or outcome and explain how a reader could misinterpret it.
 
 ## Challenge necessity and guidance
 

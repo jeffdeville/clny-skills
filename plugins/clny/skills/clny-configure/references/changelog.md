@@ -17,6 +17,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.10.1 — 2026-12-04
+
+Blocking: no. Implementation and review apply terminology and test-clarity checks across projects. Authors explain unfamiliar terms and write changed tests so a reader can identify the scenario, action and outcome.
+
+Acceptance: No configuration change is required. The checks travel with the workflows and apply to the code and tests in the change under consideration.
+
 ## 0.10.0 — 2026-12-03
 
 Blocking: no. The six workflows ship together through a Git marketplace. The direct implementation workflow now checks the project marker. All entry points use the installed changelog to distinguish applicable migration advice from optional components the project never adopted.
