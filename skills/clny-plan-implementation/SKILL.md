@@ -3,7 +3,7 @@ name: clny-plan-implementation
 description: >-
   Use when a product contract or agreed feature direction needs a repository-grounded implementation plan with reviewable increments, bounded agent assignments, documentation responsibilities, and validation procedures. Not for the initial product interview, implementing the plan, or a general documentation overhaul. Change workflow, step 3: after requirements are established and before implementation and clny-review-changes.
 metadata:
-  version: "0.10.1"
+  version: "0.10.2"
   status: "draft"
 ---
 
@@ -22,6 +22,10 @@ Record the authorized stage. Planning, saving a plan, approving product behavior
 Read [the shared intent contract](../clny-find-requirements/references/intent-contract.md). Established intent may come from an interview or evidence-based investigation. A ticket labeled Bug is not an accepted requirement. Use `clny-find-requirements` for unresolved factual intent and `clny-plan-requirements` for residual product choices; reuse adequate prior work.
 
 Inspect existing branches, PRs, reviews, and reported checks when supplied. Plan remaining work rather than duplicating existing implementations. Verify their relevance to current source and distinguish reported historical checks from current evidence.
+
+When reconciling a baseline superseded by a material owner amendment, [trace the prior promise and its dependencies](../clny-find-requirements/references/intent-contract.md#trace-a-material-requirement-change). Update affected decisions, assignments and acceptance checks in the existing plan.
+
+When a settled choice reopens, [compare the saved plan revisions](references/decision-records.md#version-the-delivery-plan) and identify displaced work. When replanning reveals committed work discarded or substantially redone, [initiate or resume the independent investigation](references/decision-records.md#investigate-costly-rework) through the existing work record. Continue the planning work within its authority.
 
 ## Find and apply project guidance
 
@@ -81,7 +85,7 @@ Explicitly include inline documentation review in each affected increment. Compl
 
 ## Consolidate and check readiness
 
-Use the [project's planning-record mapping](../clny-configure/references/planning-records.md). Maintain one recoverable plan or slice reference with its accepted criteria baseline and the source of authority. A work-item key and dated decision, a ticket revision, or a versioned repo document can supply the handoff. Save within authorized scope; verify links, recipient access, and ignore/worktree constraints. Supply accessible copies with canonical origin when needed. Do not claim local ignored files will reach another checkout. If saving is explicitly forbidden, deliver a clearly labeled chat proposal and identify persistence needed before formal handoff.
+Use the [project's planning-record mapping](../clny-configure/references/planning-records.md). [Version the delivery plan](references/decision-records.md#version-the-delivery-plan) at its configured destination. Maintain one recoverable plan or slice reference with its accepted criteria baseline and the source of authority. A work-item key and dated decision, a ticket revision, or a versioned repo document can supply the handoff. Save within authorized scope; verify links, recipient access, and ignore/worktree constraints. Supply accessible copies with canonical origin when needed. Do not claim local ignored files will reach another checkout. If saving is explicitly forbidden, deliver a clearly labeled chat proposal and identify persistence needed before formal handoff.
 
 Deliver the detailed agent plan together with the compressed human brief and any visuals needed to explain the decision. Apply the [plan completion criteria](references/plan-and-assignments.md#fresh-reader-rehearsal-and-completion) to both before handoff. Include acceptance criteria for each increment showing how its final reviewer will verify [guidance for both readers](../clny-find-requirements/references/intent-contract.md#guidance-for-human-oversight-and-editing).
 

@@ -4,7 +4,11 @@ Use `clny-plan-implementation` when the intended outcome is established and deli
 
 ```mermaid
 flowchart TD
-    A[Fresh strategist reads objectives and constraints] --> B[Read charter ambition, planning practices and ADRs]
+    O[Read accepted intent and existing work] --> A[Fresh strategist reads objectives and constraints]
+    O -->|Material amendment| P[Trace decisions tied to the prior promise]
+    P --> A
+    O -->|Substantial rework discovered| R[Start or resume an independent investigation]
+    A --> B[Read charter ambition, planning practices and ADRs]
     B --> C[Trace current behavior and compare feasible approaches]
     C --> D[Record an independent assessment]
     D --> E[Original chat compares findings with earlier proposals]
@@ -12,11 +16,15 @@ flowchart TD
     F -->|Yes| G[Discuss the decision brief]
     G --> H[Settle the plan]
     F -->|No| H
-    H --> I[Save plan to configured destination and return brief]
+    H --> I[Save the current plan revision and return brief]
     I --> J[Hand off authorized work]
 ```
 
 A large initiative normally uses one draft PR. A stack can help distinct owners review their parts. Both routes require review of the integrated feature before anything merges to main.
+
+The implementer picks up one current plan. A material revision records what changed and why, with earlier versions reachable as history where available. If a settled choice reopens, the planner compares the relevant revisions. When replanning exposes substantial rework, the planner starts or resumes an [independent investigation](references/decision-records.md#investigate-costly-rework) using the existing work record.
+
+When the owner changed an agreed requirement, the planner [traces dependencies on the prior promise](../clny-find-requirements/references/intent-contract.md#trace-a-material-requirement-change) and reconciles the affected parts of the delivery plan.
 
 For a writer and a downstream reader that change together, the plan identifies which must ship first, what evidence demonstrates compatibility and who checks the combined outcome. The handoff distinguishes an increment someone can start now from one waiting on a decision.
 

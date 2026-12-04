@@ -3,7 +3,7 @@ name: clny-plan-requirements
 description: >-
   Interview the owner to establish new product requirements or resolve consequential behavior choices left by investigation. Reuse existing evidence and decisions; does not infer intent from external reports alone, establish a repository's standing responsibilities, plan implementation, or review a PR. Change workflow, step 2: after any evidence investigation and before clny-plan-implementation.
 metadata:
-  version: "0.10.1"
+  version: "0.10.2"
   status: "draft"
 ---
 
@@ -46,6 +46,8 @@ When a particular user-visible promise materially drives cost, compare it with a
 ## Revise and continue
 
 Integrate findings and owner answers into the same plan. Preserve qualifications such as "normal target" versus guaranteed latency. Distinguish agreed behavior from proposed engineering choices. Inherit settled conventions when appropriate; do not turn every uncovered implementation detail into another interview question.
+
+When the owner materially changes an agreed requirement, [trace the prior promise and its dependencies](../clny-find-requirements/references/intent-contract.md#trace-a-material-requirement-change) while revising the same plan.
 
 Route discoveries by authority:
 
