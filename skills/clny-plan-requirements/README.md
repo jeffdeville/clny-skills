@@ -10,7 +10,9 @@ flowchart TD
     D --> C
     C -->|Consequential owner choice| E[Show the user tradeoff and work avoided when a narrower promise is credible]
     E --> K[Ask one question and record the owner decision]
-    K --> B
+    K -->|Material amendment| R[Trace decisions tied to the prior promise]
+    K -->|Other answer| B
+    R --> B
     C -->|Feasibility may overturn the promise| F[Scope a bounded investigation]
     F --> J[Hand off the investigation with its limits]
     C -->|Essential evidence inaccessible| G[Identify the blocker and complete independent work]
@@ -21,6 +23,8 @@ flowchart TD
 For a batch import, the owner may need to decide whether one invalid row rejects the batch. The contract records the promised outcome and an example the planner can verify. If recovery feasibility is still unknown, the next authorized step can be an investigation. Contract completion and permission to implement are separate decisions.
 
 The agreement records who approved which criteria. Saving or completing the draft leaves its approval status unchanged. A change to the criteria sends the affected terms back for reconciliation before anyone relies on the revised baseline.
+
+For a material amendment, the planner explains what depended on the old promise and which decisions can be retired, retained or need the owner's decision. [Trace a material requirement change](../clny-find-requirements/references/intent-contract.md#trace-a-material-requirement-change)
 
 ```mermaid
 stateDiagram-v2

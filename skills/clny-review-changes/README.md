@@ -14,12 +14,16 @@ flowchart TD
     F --> T[Read changed tests and check new terms]
     T --> K[Trace costly choices across the feature and compare alternatives]
     K --> G{What does the evidence support?}
+    K -->|Simplification mostly adds code| S[Explain removals, surviving users and additions]
+    S --> G
     G -->|Material issue| H[Report the scenario, consequence and evidence]
     G -->|Evidence unavailable| I[Identify the unverified claim and its effect on readiness]
     G -->|No actionable finding| J[Report readiness for the reviewed scope and revision]
 ```
 
 A feature review explains what the design costs and what a simpler choice would trade away. For large initiatives, a passing slice can advance work on the branch while readiness for main awaits review of the integrated feature.
+
+When a simplification mostly adds code, the reviewer explains what was supposed to go away, what still has consumers, and what the new code does. Diff counts prompt that explanation. The review verdict follows the accepted behavior and the evidence.
 
 Review may be the first workflow to see a discarded implementation. It [starts or resumes the independent investigation](../clny-plan-implementation/references/decision-records.md#investigate-costly-rework) and hands the finding back through the existing work record and its write permissions.
 

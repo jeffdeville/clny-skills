@@ -3,7 +3,7 @@ name: clny-plan-implementation
 description: >-
   Use when a product contract or agreed feature direction needs a repository-grounded implementation plan with reviewable increments, bounded agent assignments, documentation responsibilities, and validation procedures. Not for the initial product interview, implementing the plan, or a general documentation overhaul. Change workflow, step 3: after requirements are established and before implementation and clny-review-changes.
 metadata:
-  version: "0.10.1"
+  version: "0.10.2"
   status: "draft"
 ---
 
@@ -22,6 +22,8 @@ Record the authorized stage. Planning, saving a plan, approving product behavior
 Read [the shared intent contract](../clny-find-requirements/references/intent-contract.md). Established intent may come from an interview or evidence-based investigation. A ticket labeled Bug is not an accepted requirement. Use `clny-find-requirements` for unresolved factual intent and `clny-plan-requirements` for residual product choices; reuse adequate prior work.
 
 Inspect existing branches, PRs, reviews, and reported checks when supplied. Plan remaining work rather than duplicating existing implementations. Verify their relevance to current source and distinguish reported historical checks from current evidence.
+
+When reconciling a baseline superseded by a material owner amendment, [trace the prior promise and its dependencies](../clny-find-requirements/references/intent-contract.md#trace-a-material-requirement-change). Update affected decisions, assignments and acceptance checks in the existing plan.
 
 When replanning reveals committed work discarded or substantially redone, [initiate or resume the independent investigation](references/decision-records.md#investigate-costly-rework) through the existing work record. Continue the planning work within its authority.
 

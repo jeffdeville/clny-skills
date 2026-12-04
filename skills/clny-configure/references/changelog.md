@@ -17,6 +17,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.10.2 — 2026-12-04
+
+Blocking: no. Change workflows initiate a short independent investigation when they see committed work discarded or substantially redone. Planning traces material changes to agreed requirements and review explains additive simplifications using its existing comparison.
+
+Acceptance: No project action. The workflows use the existing planning-record mapping, approval and write authority.
+
 ## 0.10.1 — 2026-12-04
 
 Blocking: no. Implementation and review apply terminology and test-clarity checks across projects. Authors explain unfamiliar terms and write changed tests so a reader can identify the scenario, action and outcome.

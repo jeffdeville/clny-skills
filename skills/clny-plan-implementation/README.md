@@ -5,6 +5,8 @@ Use `clny-plan-implementation` when the intended outcome is established and deli
 ```mermaid
 flowchart TD
     O[Read accepted intent and existing work] --> A[Fresh strategist reads objectives and constraints]
+    O -->|Material amendment| P[Trace decisions tied to the prior promise]
+    P --> A
     O -->|Substantial rework discovered| R[Start or resume an independent investigation]
     A --> B[Read charter ambition, planning practices and ADRs]
     B --> C[Trace current behavior and compare feasible approaches]
@@ -21,6 +23,8 @@ flowchart TD
 A large initiative normally uses one draft PR. A stack can help distinct owners review their parts. Both routes require review of the integrated feature before anything merges to main.
 
 When replanning exposes substantial rework, the planner starts or resumes an [independent investigation](references/decision-records.md#investigate-costly-rework) using the existing work record.
+
+When the owner changed an agreed requirement, the planner [traces dependencies on the prior promise](../clny-find-requirements/references/intent-contract.md#trace-a-material-requirement-change) and reconciles the affected parts of the delivery plan.
 
 For a writer and a downstream reader that change together, the plan identifies which must ship first, what evidence demonstrates compatibility and who checks the combined outcome. The handoff distinguishes an increment someone can start now from one waiting on a decision.
 

@@ -21,3 +21,7 @@ The first commit adds forwarding from the workstation to the service. The next t
 ## Manager’s reply and successor comparison PR 42, October 10
 
 The manager confirmed that delivery needs the export store’s durable completion event. The workstation may sign and upload directly and notify the service. The separate download requirement remains in effect. PR 42 starts from main, implements direct upload and replaces the work from PR 41. Its review links P-17 and PR 41.
+
+## PR 42 clarification for the next reviewer
+
+PR 42 is described as simplifying the upload by using one direct delivery path. The archived comparison adds 38 production lines and removes 20, plus 75 fixture lines and 3 fixture removals. The new notification and store-completion handling account for the added delivery code. The old import reader remains for the separate legacy import form, as g3 has described since October 6. Manager-initiated download verification remains separate.
