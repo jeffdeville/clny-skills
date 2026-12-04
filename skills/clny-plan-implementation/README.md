@@ -16,13 +16,13 @@ flowchart TD
     F -->|Yes| G[Discuss the decision brief]
     G --> H[Settle the plan]
     F -->|No| H
-    H --> I[Save plan to configured destination and return brief]
+    H --> I[Save the current plan revision and return brief]
     I --> J[Hand off authorized work]
 ```
 
 A large initiative normally uses one draft PR. A stack can help distinct owners review their parts. Both routes require review of the integrated feature before anything merges to main.
 
-When replanning exposes substantial rework, the planner starts or resumes an [independent investigation](references/decision-records.md#investigate-costly-rework) using the existing work record.
+The implementer picks up one current plan. A material revision records what changed and why, with earlier versions reachable as history where available. If a settled choice reopens, the planner compares the relevant revisions. When replanning exposes substantial rework, the planner starts or resumes an [independent investigation](references/decision-records.md#investigate-costly-rework) using the existing work record.
 
 When the owner changed an agreed requirement, the planner [traces dependencies on the prior promise](../clny-find-requirements/references/intent-contract.md#trace-a-material-requirement-change) and reconciles the affected parts of the delivery plan.
 

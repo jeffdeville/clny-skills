@@ -25,7 +25,7 @@ Inspect existing branches, PRs, reviews, and reported checks when supplied. Plan
 
 When reconciling a baseline superseded by a material owner amendment, [trace the prior promise and its dependencies](../clny-find-requirements/references/intent-contract.md#trace-a-material-requirement-change). Update affected decisions, assignments and acceptance checks in the existing plan.
 
-When replanning reveals committed work discarded or substantially redone, [initiate or resume the independent investigation](references/decision-records.md#investigate-costly-rework) through the existing work record. Continue the planning work within its authority.
+When a settled choice reopens, [compare the saved plan revisions](references/decision-records.md#version-the-delivery-plan) and identify displaced work. When replanning reveals committed work discarded or substantially redone, [initiate or resume the independent investigation](references/decision-records.md#investigate-costly-rework) through the existing work record. Continue the planning work within its authority.
 
 ## Find and apply project guidance
 
@@ -85,7 +85,7 @@ Explicitly include inline documentation review in each affected increment. Compl
 
 ## Consolidate and check readiness
 
-Use the [project's planning-record mapping](../clny-configure/references/planning-records.md). Maintain one recoverable plan or slice reference with its accepted criteria baseline and the source of authority. A work-item key and dated decision, a ticket revision, or a versioned repo document can supply the handoff. Save within authorized scope; verify links, recipient access, and ignore/worktree constraints. Supply accessible copies with canonical origin when needed. Do not claim local ignored files will reach another checkout. If saving is explicitly forbidden, deliver a clearly labeled chat proposal and identify persistence needed before formal handoff.
+Use the [project's planning-record mapping](../clny-configure/references/planning-records.md). [Version the delivery plan](references/decision-records.md#version-the-delivery-plan) at its configured destination. Maintain one recoverable plan or slice reference with its accepted criteria baseline and the source of authority. A work-item key and dated decision, a ticket revision, or a versioned repo document can supply the handoff. Save within authorized scope; verify links, recipient access, and ignore/worktree constraints. Supply accessible copies with canonical origin when needed. Do not claim local ignored files will reach another checkout. If saving is explicitly forbidden, deliver a clearly labeled chat proposal and identify persistence needed before formal handoff.
 
 Deliver the detailed agent plan together with the compressed human brief and any visuals needed to explain the decision. Apply the [plan completion criteria](references/plan-and-assignments.md#fresh-reader-rehearsal-and-completion) to both before handoff. Include acceptance criteria for each increment showing how its final reviewer will verify [guidance for both readers](../clny-find-requirements/references/intent-contract.md#guidance-for-human-oversight-and-editing).
 

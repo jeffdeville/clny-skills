@@ -19,7 +19,7 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 ## 0.10.2 — 2026-12-04
 
-Blocking: no. Change workflows initiate a short independent investigation when they see committed work discarded or substantially redone. Planning traces material changes to agreed requirements and review explains additive simplifications using its existing comparison.
+Blocking: no. Change workflows initiate a short independent investigation when they see committed work discarded or substantially redone. Saved plans number material revisions and preserve their reasoning. Review follows recurring findings across commits and checks ADR and boundary changes against actual callers. Planning traces material changes to agreed requirements and review explains additive simplifications using its existing comparison.
 
 Acceptance: No project action. The workflows use the existing planning-record mapping, approval and write authority.
 

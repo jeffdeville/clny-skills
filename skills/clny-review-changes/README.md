@@ -8,7 +8,7 @@ flowchart TD
     B -->|No| C[Recover the requirement or route the open choice to its owner]
     C -->|Intent settled| D
     B -->|Yes| D[Identify affected responsibilities from the actual change]
-    D --> E[Read mapped guides and check author evidence for each covered revision range]
+    D --> E[Check guidance, ADRs and evidence from review rounds]
     E --> F[Check behavior, PR claims, documentation and outstanding commitments]
     E -->|Substantial rework discovered| R[Start or resume an independent investigation]
     F --> T[Read changed tests and check new terms]
@@ -25,7 +25,7 @@ A feature review explains what the design costs and what a simpler choice would 
 
 When a simplification mostly adds code, the reviewer explains what was supposed to go away, what still has consumers, and what the new code does. Diff counts prompt that explanation. The review verdict follows the accepted behavior and the evidence.
 
-Review may be the first workflow to see a discarded implementation. It [starts or resumes the independent investigation](../clny-plan-implementation/references/decision-records.md#investigate-costly-rework) and hands the finding back through the existing work record and its write permissions.
+A busy PR can reflect many independent fixes. If the same finding returns, review follows it through the attempted fix and later diff. New or amended ADRs and changes to contracts between contexts prompt a check of the governing decision and affected callers. Review may be the first workflow to see a discarded implementation. It [starts or resumes the independent investigation](../clny-plan-implementation/references/decision-records.md#investigate-costly-rework) and hands the finding back through the existing work record and its write permissions.
 
 A trace can show that the author’s session accessed a registered guide. The reviewer still checks the decision against the change. Their own reads provide evidence about the review. A project using the optional commit gate can record a passing independent review for the exact commit; a later revision needs its own review before that receipt can cover it.
 

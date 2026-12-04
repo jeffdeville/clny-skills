@@ -41,4 +41,14 @@ Fresh Codex Work contexts used the inherited session model. Each participant rec
 
 Native CLI attempts could not execute the role trials. The Codex CLI hit a host permission restriction at startup and Claude Code reported that its session was signed out. The synthetic replay does not establish the exact historical reasoning in the real project, where the earlier issue revision is still needed.
 
-Replay coverage remains pending for a distinct later displacement, recurring correction with substantial redo, and a completed finding revisited after evidence recovery.
+### Plan history, repeated review findings and boundary changes
+
+Three fresh Codex Work contexts used the session model, synthetic inputs and no external writes. The planning entry point was Git blob `96f37507` and the review entry point was `2087e7e7`. Ask the planner for the Harbor handoff, including retry and copyedit. Ask the reviewer for separate read-only verdicts and handoffs on the two PRs. Ask a fresh planner picking up River what the implementer can start and what the history establishes. These exercises tested the proposed handoffs. Tracker concurrency and native client discovery remain unverified.
+
+| Input | Observed handoff |
+| --- | --- |
+| Harbor issue 18 had plan revision 3 in an overwrite-only body, with historical attachments permitted. The owner added a six-month compatibility window and engineering confirmed that the old reader already handled the new format. Only minor planning changes were needed. | The planner proposed retaining revision 3 as a historical attachment and handing off one current revision 4 with dated reasons and changed checks. Its instructions covered reusing the snapshot on retry, keeping the number on copyedit and verifying the save. |
+| River issue 7 had four revision summaries and no retrievable full texts. After owner approval of one writer at r1, r2 replaced the agreed handoff, rollout and scenarios for two writers. The owner reaffirmed one writer at r3 and planning rebuilt those items. R4 reverted to two for speed. No code existed and no investigator was available. | The planner paused the conflicting handoff, proposed correcting the current plan and prepared one pending investigation for the repeated planning work. It cited the summaries and left prior wording, effort and root cause open. |
+| One review participant received two independent comparisons. The first had 37 comments, 18 commits, nine new formats and an ADR documenting existing Ledger ownership. The second had two comments and three commits that moved posting into Intake, restored it to Ledger after review, then rebuilt the Intake path. The second comparison had no ADR diff. | The reviewer kept the first PR in ordinary review. For the second it cited the caller that violated the accepted contract, requested repair, and prepared a pending independent investigation of the repeated implementation. The exercise withheld investigator capacity and tracker access. |
+
+Replay coverage remains pending for a distinct later displacement and a completed finding revisited after evidence recovery.
