@@ -10,6 +10,7 @@ flowchart TD
     B -->|Yes| D[Identify affected responsibilities from the actual change]
     D --> E[Read mapped guides and check author evidence for each covered revision range]
     E --> F[Check behavior, PR claims, documentation and outstanding commitments]
+    E -->|Substantial rework discovered| R[Start or resume an independent investigation]
     F --> T[Read changed tests and check new terms]
     T --> K[Trace costly choices across the feature and compare alternatives]
     K --> G{What does the evidence support?}
@@ -19,6 +20,8 @@ flowchart TD
 ```
 
 A feature review explains what the design costs and what a simpler choice would trade away. For large initiatives, a passing slice can advance work on the branch while readiness for main awaits review of the integrated feature.
+
+Review may be the first workflow to see a discarded implementation. It [starts or resumes the independent investigation](../clny-plan-implementation/references/decision-records.md#investigate-costly-rework) and hands the finding back through the existing work record and its write permissions.
 
 A trace can show that the author’s session accessed a registered guide. The reviewer still checks the decision against the change. Their own reads provide evidence about the review. A project using the optional commit gate can record a passing independent review for the exact commit; a later revision needs its own review before that receipt can cover it.
 

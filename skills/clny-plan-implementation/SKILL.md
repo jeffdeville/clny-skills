@@ -23,6 +23,8 @@ Read [the shared intent contract](../clny-find-requirements/references/intent-co
 
 Inspect existing branches, PRs, reviews, and reported checks when supplied. Plan remaining work rather than duplicating existing implementations. Verify their relevance to current source and distinguish reported historical checks from current evidence.
 
+When replanning reveals committed work discarded or substantially redone, [initiate or resume the independent investigation](references/decision-records.md#investigate-costly-rework) through the existing work record. Continue the planning work within its authority.
+
 ## Find and apply project guidance
 
 Read root instructions and README. Locate the engineering entry point named in root `AGENTS.md` or equivalent instructions; read its root architecture guidance and follow relevant component, coding, documentation, and validation links. Repeat this discovery in each affected repository, including scoped instructions. When the repository has a charter marker, compare it with this skill’s version using "When versions differ" in [the suite changelog](../clny-configure/references/changelog.md).

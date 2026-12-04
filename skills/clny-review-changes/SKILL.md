@@ -33,6 +33,8 @@ Rediscover applicable shared components and local overrides from the responsibil
 
 Use the [project tracking and ADR mapping](../clny-configure/references/planning-records.md) at the configured handoff. Check slice outcomes individually, identify a premature parent closure and verify remaining work and next ownership. Where review is read-only, report a missing update and destination. Confirm that an accepted ADR still governs a changed boundary or that an approved successor is linked. Keep the reviewed code base and head exact.
 
+If the comparison or linked history reveals committed work discarded or substantially redone, [initiate or resume the independent investigation](../clny-plan-implementation/references/decision-records.md#investigate-costly-rework) through the existing work record. Review can be the first phase to see the rework. Preserve its existing authorization limits.
+
 For every code review, check whether [new terms](../clny-configure/references/guides/naming/guide.md#introducing-a-term) communicate a useful distinction. Read each added or changed test using the [first-time reader check](../clny-configure/references/guides/behavior-verification/guide.md#reading-a-test-for-the-first-time). When a test is hard to follow, point to the hidden condition, action or outcome and explain how a reader could misinterpret it.
 
 ## Challenge necessity and guidance
