@@ -24,6 +24,10 @@ During exploration the record may live in chat. Before a fresh-agent handoff, pe
 
 At any stage, bring a proposed change that materially alters how the agreed feature works, what it guarantees, or what it costs to operate to the human before starting dependent work. Explain the choice, credible alternative, evidence and tradeoff, and record the human’s decision. A review finding can justify requesting that work. Permission to implement the original design does not authorize a major redesign. Routine implementation choices within the agreed scope remain delegated.
 
+### Trace a material requirement change
+
+When the owner materially changes an agreed requirement, name the old promise and its replacement with their authority and revisions. Follow the old promise into guidance, callers and acceptance tests that plausibly depended on it. Explain each affected decision, why it existed, and what the new requirement changes. Identify what can retire, what still serves an independent purpose, and what needs an owner decision. Cite the evidence and carry unresolved dependencies into the revised plan and acceptance checks. Limit the work to the affected promise and plausible dependencies. Do this in the planning step already underway.
+
 ## Documentation obligation
 
 Every proposed or completed code change must explicitly review affected codebase documentation, including inline comments/docstrings, component guides, and relevant parent explanations. Identify the locations reviewed. Update inaccurate or materially incomplete explanations alongside the change. ADRs preserve history but do not replace the current account. Mark future behavior as proposed until implemented; do not claim deployment from source inspection.
