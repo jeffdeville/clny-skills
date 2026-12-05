@@ -6,12 +6,12 @@ Record decisions whose rationale cannot be recovered easily from the resulting c
 
 ## Minimal record
 
-Discover the authoritative decision source through the [project mapping](../../clny-configure/references/planning-records.md). Record initiative-scope changes in the selected work record and enduring architectural choices in an ADR or equivalent linked from the owning guide. Each must be recoverable without the conversation. Each consequential entry states:
+Discover the authoritative decision source through the [project mapping](../../clny-configure/references/planning-records.md). Record initiative-scope changes in the selected work record and enduring architectural choices in an ADR or equivalent linked from the owning guide. Each must be recoverable without the conversation. When authoring or reviewing an ADR, use the [ADR rationale guidance](../../clny-configure/references/guides/architecture/guide.md#ground-an-architectural-decision-in-its-rationale) with the project's own decision format. Each consequential entry states:
 
 - Behavior or requirement served, distinguishing owner requirements from chosen mechanisms.
 - Choice and the simpler credible alternative, including existing facilities inspected and source evidence.
 - Why the choice is proportionate: concrete failure consequences, plausible frequency, detectability, recovery, and the obligations a future maintainer must understand.
-- Assumptions, evidence limits, status, and conditions for reconsideration.
+- Assumptions, evidence limits and status. Include concrete conditions for reconsideration where they would change the choice.
 
 In the review itself explain the choice, credible alternative and tradeoff, and link the adequate record or identify the specific correction and destination. Scale entries to the choice. Do not invent estimates, numerical complexity scores, or universal reliability budgets. Explain cost and benefit concretely; asking whether the owner wants reliability conceals the tradeoff. An entry documents a choice, not approval or proof that it is justified. No special commit references or commit workflow are required.
 
