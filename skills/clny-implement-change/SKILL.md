@@ -3,7 +3,7 @@ name: clny-implement-change
 description: >-
   Implement an authorized change or slice, verify its outcome, prepare its PR, obtain independent review, and reconcile its tracking records. Use for direct edits with settled intent or a handoff from implementation planning. Change workflow, step 4.
 metadata:
-  version: "0.10.4"
+  version: "0.10.3"
   status: draft
 ---
 

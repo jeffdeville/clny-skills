@@ -17,7 +17,7 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
-## 0.10.4 — 2026-12-04
+## 0.10.3 — 2026-12-04
 
 Blocking: no. Configure discovers versioned migration entries during first setup and upgrades. Authors declare which entries apply on first setup. An interrupted migration keeps the project's last satisfied suite version.
 
