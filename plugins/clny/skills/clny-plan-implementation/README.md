@@ -20,6 +20,8 @@ flowchart TD
     I --> J[Hand off authorized work]
 ```
 
+For a lasting architectural choice, the planner explains who depends on the outcome and which implementation choices remain open. A future editor can follow the [ADR rationale guidance](../clny-configure/references/guides/architecture/guide.md#ground-an-architectural-decision-in-its-rationale) to check a proposed alternative.
+
 A large initiative normally uses one draft PR. A stack can help distinct owners review their parts. Both routes require review of the integrated feature before anything merges to main.
 
 The implementer picks up one current plan. A material revision records what changed and why, with earlier versions reachable as history where available. If a settled choice reopens, the planner compares the relevant revisions. When replanning exposes substantial rework, the planner starts or resumes an [independent investigation](references/decision-records.md#investigate-costly-rework) using the existing work record.

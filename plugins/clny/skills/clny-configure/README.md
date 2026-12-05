@@ -31,4 +31,6 @@ stateDiagram-v2
 
 The suite version is a separate milestone. Configure advances it after applicable migration entries and release criteria are verified. First setup selects entries that explicitly opt in. An interrupted upgrade resumes from the last satisfied version and checks which edits already landed. When a checkout records a newer version than the installed suite, update the installation before revising its charter.
 
+To revisit ADR rationale at the owner's request, use the [ADR migration procedure](migrations/0.10.4-adr-rationale.md). First setup and upgrades crossing its release discover the same procedure automatically.
+
 [Skill instructions](SKILL.md) · [Charter states](references/repository-charter.md) · [Guide selection](references/component-coverage.md) · [Version migrations](references/changelog.md) · [Author a migration](migrations/README.md)
