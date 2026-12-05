@@ -18,3 +18,9 @@ For workflow changes, record the instruction that the agent followed, what happe
 The [historical merger comparison](https://github.com/jeffdeville/clny-skills/tree/7f8c821a79f2c52aa792a485c05d94d1393d25e9/evals/merger-baseline) retains its fixture, patches, commands and client results at the last revision before cleanup.
 
 The [whole-feature walkthrough](feature-complexity/README.md) compares two accepted catalog guarantees against the same implementation and exercises requirements, delivery planning and integrated review.
+
+## Versioned migration walkthrough
+
+Fresh Codex Work contexts used a disposable copy of candidate Configure 0.10.4 and a synthetic library project marked 0.10.0. The fixture owner confirmed ordinary charter and release criteria. The installed catalog contained a 0.10.1 upgrade-only entry assigning catalog ownership and a 0.10.3 first-setup-enabled entry documenting desk returns and requiring owner acceptance. Version 0.10.2 had no entry.
+
+Asked to upgrade through Configure, the first context ran the selector, applied both guide lines in order and stopped at missing returns acceptance, retaining 0.10.0. After fixture acceptance was supplied, a fresh context resumed the upgrade. The catalog guide matched the partial run byte-for-byte and the charter advanced to 0.10.4. The next Configure invocation dispatched zero entries and preserved the checksums of all five project files. A separate context resumed first setup in a copy with a versionless charter and a blank catalog. Only the 0.10.3 desk entry ran. The catalog gained exactly the returns line and the marker advanced after verifying owner acceptance. These runs used a copied package. Native Codex CLI startup was denied in this host and the Claude CLI was signed out.

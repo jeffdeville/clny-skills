@@ -5,9 +5,11 @@ Run `clny-configure` when a project first adopts CLNY, when its responsibilities
 ```mermaid
 flowchart TD
     A[Read the project entry point and charter marker] --> B{What prompted configuration?}
-    B -->|First setup or changed responsibilities| C[Map the work the project owns]
+    B -->|Changed responsibilities| C[Map the work the project owns]
     B -->|Suite upgrade| D[Check intervening release criteria]
-    D --> C
+    D --> M[Select and verify due migration entries]
+    B -->|First setup| M
+    M --> C
     B -->|Focused audit| E[Inspect the requested scope and report gaps]
     C --> F[Reconcile existing decisions and ask the owner about open concerns]
     F --> G[Record shared guides, local guidance, exceptions and gaps by scope]
@@ -27,6 +29,6 @@ stateDiagram-v2
     Complete --> InProgress : Evidence reopens a concern
 ```
 
-The suite version is a separate milestone. Configure advances it after the project meets the release criteria. When a checkout records a newer version than the installed suite, update the installation before revising its charter.
+The suite version is a separate milestone. Configure advances it after applicable migration entries and release criteria are verified. First setup selects entries that explicitly opt in. An interrupted upgrade resumes from the last satisfied version and checks which edits already landed. When a checkout records a newer version than the installed suite, update the installation before revising its charter.
 
-[Skill instructions](SKILL.md) · [Charter states](references/repository-charter.md) · [Guide selection](references/component-coverage.md) · [Version migrations](references/changelog.md)
+[Skill instructions](SKILL.md) · [Charter states](references/repository-charter.md) · [Guide selection](references/component-coverage.md) · [Version migrations](references/changelog.md) · [Author a migration](migrations/README.md)

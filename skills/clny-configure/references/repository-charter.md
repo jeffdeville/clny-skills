@@ -18,6 +18,8 @@ Never require the user to say whether this is a new setup or an update. Find the
 | Marker version older than this skill's | Read [the suite changelog](changelog.md). For each entry after the marker's version, check its acceptance criteria against the repository and interview only on those that fail. Record the new version when all are met. |
 | Marker version newer than this skill's | Do not downgrade or rewrite it. Report that the installed skills are older and work within what you can read. |
 
+Use the [Configure migration procedure](../SKILL.md#run-versioned-migrations) before recording the installed version on first setup or upgrade. Preserve the old version through partial work.
+
 Check for a newer marker before applying any other row or editing charter data. Follow [the suite changelog](changelog.md) for that case.
 
 Scope still governs. When maintaining guidance with a change, or auditing, do not start or resume a charter interview. Report a missing, unfinished, or outdated charter as a gap, reconcile only a responsibility the change itself touches, and continue the requested work. Reconciling that one responsibility includes its concerns once the owner confirms the repository carries it. When stakes order the work, apply that order across resumed and newly found responsibilities alike.
