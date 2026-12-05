@@ -3,7 +3,7 @@ name: clny-configure
 description: >-
   Use when establishing, auditing, or maintaining a repository's guidance hierarchy, including the charter of what the repository is responsible for, its entry point, architecture rules, component guides, and validation instructions, or reconciling that guidance with a proposed or completed change. Interviews the owner about the repository's standing responsibilities. Not for interviews about a specific change, implementation task decomposition, or changing application behavior. Repository workflow: run first on a repository, again whenever its responsibilities or guidance change, and when the repository's recorded suite version differs from the installed one; the change workflow reads what it maintains.
 metadata:
-  version: "0.10.2"
+  version: "0.10.4"
   status: "draft"
 ---
 
@@ -20,6 +20,14 @@ Guidance follows from the business functions the repository carries. Check any r
 A missing, unfinished, or outdated charter does not widen a narrower request. When maintaining guidance with a change, or auditing, report the charter's state as a gap and continue the requested work.
 
 The architecture, component, and validation topics below are what software responsibilities usually need. Apply the charter's concerns to other kinds of work in that work's own terms; do not force software headings onto them or skip a responsibility because it is not code.
+
+## Run versioned migrations
+
+During authorized first configuration or upgrade, locate the project-owned charter and read this installed skill's version. Resolve ambiguous, duplicate or malformed markers before dispatch. Preserve a newer project marker and report the older installation. For a missing marker or legitimately absent version (including interrupted first setup), use `--first-setup`. For an older numeric version use `--project-version OLD`. Equal versions require no migration work. Keep audit-only and ordinary change workflows within their original scope.
+
+Run the installed [selector](scripts/select_migrations.py) with Python 3, the selected argument above and `--installed-version INSTALLED`. Use the script from this skill's directory. A successful empty list means no entries are due. An unavailable helper, unreadable inventory or error leaves migration pending. For each returned path in order, read the entry, inspect its project applicability and follow its procedure within existing authority. Verify edits and record the result or evidence of inapplicability in the configuration handoff. When the changelog describes the same work, use that verified result once. Continue checking other applicable release criteria.
+
+On interruption, error or a required edit that cannot be verified, leave the last satisfied version intact (absent on first setup), report the entry and remaining work, and resume from the project's observed state. Recheck already-applied effects before writing on retry. Reread the marker before updating it, reconcile concurrent changes, and record the installed version only after all applicable entries and ordinary charter and release criteria are satisfied. See the [entry convention](migrations/README.md).
 
 ## Choose the scope
 

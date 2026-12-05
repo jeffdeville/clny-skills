@@ -17,6 +17,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.10.4 — 2026-12-04
+
+Blocking: no. Configure discovers versioned migration entries during first setup and upgrades. Authors declare which entries apply on first setup. An interrupted migration keeps the project's last satisfied suite version.
+
+Acceptance: No project action for the selector itself. During authorized configuration, verify the selected entries and other applicable release criteria before advancing the project marker.
+
 ## 0.10.2 — 2026-12-04
 
 Blocking: no. Change workflows initiate a short independent investigation when they see committed work discarded or substantially redone. Saved plans number material revisions and preserve their reasoning. Review follows recurring findings across commits and checks ADR and boundary changes against actual callers. Planning traces material changes to agreed requirements and review explains additive simplifications using its existing comparison.

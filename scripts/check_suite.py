@@ -31,6 +31,7 @@ def main():
     version = versions.pop()
     if not re.search(r"^## " + re.escape(version) + r"\s", (CONFIGURE / "references/changelog.md").read_text(), re.M):
         sys.exit(f"Missing changelog entry for {version}")
+    run(CONFIGURE / "scripts/select_migrations.py", "--first-setup", "--installed-version", version)
     guides = sorted((CONFIGURE / "references/guides").glob("*/guide.md"))
     if not guides:
         sys.exit("Missing component catalog")

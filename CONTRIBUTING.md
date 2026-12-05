@@ -8,6 +8,8 @@ Review Markdown links and frontmatter before sharing. When repeating a client wa
 
 When a workflow changes, update its skill-directory README and visual alongside the instructions. Link the reader guide from the root workflow table. Use a flowchart for decisions and handoffs, and a state diagram when a recorded status has meaningful transitions. Documentation must describe actual behavior and distinguish planned checks from completed checks. Keep package instructions and routing aligned when responsibilities change. Implementation owns PR authoring and tracker reconciliation. Publication follows the project and user’s authorization.
 
+Publish a project migration by adding a [versioned Configure entry](skills/clny-configure/migrations/README.md) and describing the obligation in the release notes. Run the selector through its installed path against a disposable project, including an interrupted retry.
+
 ## Check a release candidate
 
 Edit each shared practice in its owning [component guide](skills/clny-configure/references/guides/README.md). Record its scope, a decision or failure it helps with, and the circumstances where the existing solution should stand. Tool setup, providers, stronger gates and new data transfers require project adoption. Preserve required asset modes and relative references for copied installations.
