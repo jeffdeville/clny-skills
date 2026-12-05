@@ -10,6 +10,8 @@ Test the dangerous order of events, such as a write succeeding immediately befor
 
 ## Ground an architectural decision in its rationale
 
+Give each decision one authoritative home at the narrowest scope shared by the people who rely on it. Keep a local choice and its rationale in the owning guide. Use a separate ADR when several owners need the same tradeoff or losing its reasoning would make a reversal costly. If choices in one record can change independently, place each with its owner. From other affected guides, tell contributors when to consult that home and link to it.
+
 Identify who depends on the outcome, what could go wrong for them and which source supports that reason. Test the proposed constraint against a simpler implementation. For example, a buyer retrieving another buyer's ticket establishes a need to check ownership before disclosure. If only the desk service reads storage, the incident alone gives no reason to mandate a separate database per buyer.
 
 Record the chosen design, its drawback, and which alternatives a future implementer may still choose. Preserve an explicit owner choice even when its original rationale is missing. Distinguish a present-day justification from evidence available at adoption. Include a reconsideration condition when a concrete change in a premise would change the decision. Otherwise the rationale is sufficient.

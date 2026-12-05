@@ -6,7 +6,7 @@ Record decisions whose rationale cannot be recovered easily from the resulting c
 
 ## Minimal record
 
-Discover the authoritative decision source through the [project mapping](../../clny-configure/references/planning-records.md). Record initiative-scope changes in the selected work record and enduring architectural choices in an ADR or equivalent linked from the owning guide. Each must be recoverable without the conversation. When authoring or reviewing an ADR, use the [ADR rationale guidance](../../clny-configure/references/guides/architecture/guide.md#ground-an-architectural-decision-in-its-rationale) with the project's own decision format. Each consequential entry states:
+Discover the authoritative decision source through the [project mapping](../../clny-configure/references/planning-records.md). Record initiative-scope changes in the selected work record and enduring architectural choices in the home identified by the ADR rationale guidance below. Each must be recoverable without the conversation. When authoring or reviewing an ADR, use the [ADR rationale guidance](../../clny-configure/references/guides/architecture/guide.md#ground-an-architectural-decision-in-its-rationale) with the project's own decision format. Each consequential entry states:
 
 - Behavior or requirement served, distinguishing owner requirements from chosen mechanisms.
 - Choice and the simpler credible alternative, including existing facilities inspected and source evidence.

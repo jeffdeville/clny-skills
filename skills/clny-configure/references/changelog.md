@@ -17,6 +17,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.10.5 — 2026-12-04
+
+Blocking: no. Authors keep each decision and its rationale in one authoritative home and link there from other affected guides.
+
+Acceptance: No project action. Apply the guidance when writing or revising a decision.
+
 ## 0.10.4 — 2026-12-04
 
 Blocking: no. ADR authors ground the scope of a decision in its rationale and preserve explicit owner choices.
