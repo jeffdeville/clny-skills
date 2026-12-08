@@ -39,6 +39,8 @@ Use a short numbered list. At each stop, link the file in the diff and say what 
 >
 > Type → close tab → reopen in the same browser → **draft restored**
 >
+> **Follow in code** · `[When is the saved draft restored?](https://github.com/OWNER/REPO/blob/FULL_HEAD_SHA/src/editor.ts#L41-L48)` *(illustrative link syntax)*
+>
 > **Review order** *(illustrative paths)*
 >
 > 1. `tests/reopen-draft.spec.ts` — Read the close-and-reopen scenario to see what the editor should recover.
