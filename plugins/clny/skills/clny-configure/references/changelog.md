@@ -17,6 +17,14 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.10.6 — 2026-12-08
+
+Blocking: no. Plans justify ownership and revisit it before copying a pattern for another consumer. Authors and reviewers check touched source modules for accurate, distinct responsibilities in one sentence of at most 200 characters. Test modules are exempt.
+
+PR authors link each diagram’s key decisions to exact code or test lines. Reviewers verify coverage, commit and meaning at the current PR head.
+
+Acceptance: No project action. Apply the checks to touched source modules and PR diagrams.
+
 ## 0.10.5 — 2026-12-04
 
 Blocking: no. Authors keep each decision and its rationale in one authoritative home and link there from other affected guides.

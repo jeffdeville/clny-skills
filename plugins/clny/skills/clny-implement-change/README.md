@@ -6,7 +6,8 @@ Start with an authorized issue, plan or small direct request. Finish with eviden
 flowchart TD
     M[Pick up authorized work and check migration advice] --> A[Implement and test]
     A --> T[Check new terms and read each changed test]
-    T --> B[Draft PR]
+    T --> O[Describe the responsibility of each touched source module]
+    O --> B[Draft PR and link diagram decisions to code or tests]
     B --> C{Independent review}
     C -->|Routine repair| A
     C -->|Material redesign| F[Human decides before rework]

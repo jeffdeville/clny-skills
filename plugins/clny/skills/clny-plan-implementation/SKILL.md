@@ -3,7 +3,7 @@ name: clny-plan-implementation
 description: >-
   Use when a product contract or agreed feature direction needs a repository-grounded implementation plan with reviewable increments, bounded agent assignments, documentation responsibilities, and validation procedures. Not for the initial product interview, implementing the plan, or a general documentation overhaul. Change workflow, step 3: after requirements are established and before implementation and clny-review-changes.
 metadata:
-  version: "0.10.5"
+  version: "0.10.6"
   status: "draft"
 ---
 
@@ -64,6 +64,8 @@ Expose every consequential structural addition in the human-facing proposal. Lin
 ## Plan reviewable delivery
 
 Read [the plan and assignment contract](references/plan-and-assignments.md) before consolidating. Scale the plan to the work: a small change can have one increment and one implementer. Prefer an early integrated demonstration of a meaningful behavior across the relevant boundaries, then expand coverage. Necessary foundations are valid increments, but name what they enable and what they do not yet prove. Avoid deferring all integration evidence until the end.
+
+Justify new or changed ownership by the responsibility each module has today. Before copying a pattern for another consumer, distinguish shared policy from consumer-specific choices and explain what to reuse, move or keep separate. See [Assign responsibility](../clny-configure/references/guides/architecture/guide.md#assign-responsibility).
 
 For large initiatives, show the discussion order alongside delivery dependencies. Name each consequential choice, the first increment that commits the team to it, and what evidence could change the decision. A migration can settle ownership before the team sees either writer. Resolve the ownership question first. Estimate costs where grounded and carry assumptions forward for comparison with the integrated result. Apply the shared intent contract’s human decision boundary whenever a material departure emerges.
 
