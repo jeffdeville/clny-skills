@@ -12,7 +12,14 @@ Choose the smallest visual that explains the change. A one-line example can carr
 
 Give the observed result of the check that matters. State any limit that affects the merge decision. For a slice, link the parent and name what remains and who takes the next step. Link detailed evidence, design history or rollout instructions where needed. Cut file inventories, empty headings and prose that repeats the visual.
 
+## Follow in code
+
+Immediately below each PR diagram, add a **Follow in code** row of ordinary Markdown links. Link each key decision to the smallest code or test line range that explains it. Label the link with the reviewer’s question or the decision shown in the diagram. For example, “When does an empty draft get restored?” should land on the restore condition or the test assertion that demonstrates it. Routine transitions need no link.
+
+Pin each target to the full commit SHA at the current PR head. After a push or rebase, refresh the SHA and line ranges and open each target to check that it still answers its label. Keep the row readable outside the diagram so reviewers can open destinations alongside the PR.
+
 ## Link issues and pull requests by title
+
 
 Every time the description mentions a GitHub issue or pull request, link directly to the item and include its current title in the visible link text. Look up the title and URL on GitHub before publishing. Use the same rule for parent issues, dependencies, earlier PRs and follow-up work, including references in tables and checklists. For another repository, include its owner and name alongside the number.
 
@@ -31,6 +38,8 @@ Use a short numbered list. At each stop, link the file in the diff and say what 
 > Editors can now recover an unsent draft after closing the browser tab.
 >
 > Type → close tab → reopen in the same browser → **draft restored**
+>
+> **Follow in code** · `[When is the saved draft restored?](https://github.com/OWNER/REPO/blob/FULL_HEAD_SHA/src/editor.ts#L41-L48)` *(illustrative link syntax)*
 >
 > **Review order** *(illustrative paths)*
 >

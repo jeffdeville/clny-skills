@@ -3,7 +3,7 @@ name: clny-review-changes
 description: >-
   Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 5: after a change exists.
 metadata:
-  version: "0.10.5"
+  version: "0.10.6"
   status: draft
 ---
 
@@ -28,6 +28,10 @@ Trace representative required behavior through the affected callers, callees, pe
 Inspect tests and perform proportionate authorized targeted checks using discovered project procedures. Separate checks read, checks run, author-reported results, and unverified runtime claims. For a defect, assess whether regression evidence exercises the original failure and preserves working controls. A green test suite does not establish all required behavior.
 
 For stateful changes, review migration/release ordering and recovery of already-affected data. Read applicable PR templates and deployment guidance. Do not assume a future run refreshes data without checking relevant caches and skip conditions. Report environmental or pre-existing failures accurately; neither silently excuse them nor attribute them to the change without evidence.
+
+For each PR diagram, verify its [Follow in code row](../clny-implement-change/references/pr-descriptions.md#follow-in-code) against the current PR head. Check that each key decision has a link, compare its commit SHA with the head, and read the highlighted lines to confirm they answer the label. Report missing, stale or misleading links with the affected decision. Repeat this check when the head changes.
+
+Review the [responsibility statements](../clny-configure/references/guides/architecture/guide.md#describe-a-source-module) of all touched hand-written source modules together. Check the 200-character limit, accuracy and who owns each decision. Test modules are exempt from this check.
 
 Rediscover applicable shared components and local overrides from the responsibilities and downstream users affected by the change. During ordinary review, use the [local range lookup and inspection procedure](../clny-configure/references/guidance-tracing.md#independent-review) to compare the author’s decisions with available guidance-read evidence alongside the diff when judging how a rule was applied. Distinguish observed access from a supported decision. Surface a material uncovered area to configure with its representative paths and consequence.
 
