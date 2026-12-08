@@ -8,6 +8,16 @@ When a caller changes, ask what it can now decide, change or disclose through an
 
 Test the dangerous order of events, such as a write succeeding immediately before a reply is lost. Establish which effects can repeat and which party decides what has committed. Treat a new database, queue, service or deployment as a project decision with an owner and a verification route. Use the [messaging guide](../messaging/guide.md) for a delivery boundary.
 
+## Assign responsibility
+
+Justify each new or changed boundary by the decision or resource its owner controls today. A single caller can own a rule specific to its work. Before copying an existing implementation for another consumer, distinguish shared decisions from choices specific to the first consumer. Explain which parts to reuse, move or keep separate and why. Keeping the implementations separate is a valid outcome.
+
+## Describe a source module
+
+In each added or modified hand-written source module, state its responsibility in one sentence of at most 200 characters, using the language’s normal module or file documentation. Keep an accurate existing statement. The limit applies to the responsibility sentence alone. Test modules are exempt.
+
+Read the statements for the changed modules together and check them against the code. Include an adjacent owner when a changed module appears to duplicate its decision. Two modules may use the same information: one can report availability while the other decides what runs next. Flag unclear ownership, competing decision makers and statements that omit work the module actually owns.
+
 ## Ground an architectural decision in its rationale
 
 Give each decision one authoritative home at the narrowest scope shared by the people who rely on it. Keep a local choice and its rationale in the owning guide. Use a separate ADR when several owners need the same tradeoff or losing its reasoning would make a reversal costly. If choices in one record can change independently, place each with its owner. From other affected guides, tell contributors when to consult that home and link to it.

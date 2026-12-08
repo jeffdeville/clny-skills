@@ -9,7 +9,7 @@ flowchart TD
     P --> A
     O -->|Substantial rework discovered| R[Start or resume an independent investigation]
     A --> B[Read charter ambition, planning practices and ADRs]
-    B --> C[Trace current behavior and compare feasible approaches]
+    B --> C[Justify ownership and reassess patterns before copying]
     C --> D[Record an independent assessment]
     D --> E[Original chat compares findings with earlier proposals]
     E --> F{Does a material tradeoff need the owner?}
