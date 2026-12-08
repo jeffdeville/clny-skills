@@ -11,7 +11,8 @@ flowchart TD
     D --> E[Check guidance, ADRs and evidence from review rounds]
     E --> F[Check behavior, PR claims, documentation and outstanding commitments]
     E -->|Substantial rework discovered| R[Start or resume an independent investigation]
-    F --> M[Compare source module responsibilities with each other and the code]
+    F --> L[Verify diagram links at the current PR head]
+    L --> M[Compare source module responsibilities with each other and the code]
     M --> T[Read changed tests and check new terms]
     T --> K[Trace costly choices across the feature and compare alternatives]
     K --> G{What does the evidence support?}

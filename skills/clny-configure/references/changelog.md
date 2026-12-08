@@ -21,7 +21,9 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 Blocking: no. Plans justify ownership and revisit it before copying a pattern for another consumer. Authors and reviewers check touched source modules for accurate, distinct responsibilities in one sentence of at most 200 characters. Test modules are exempt.
 
-Acceptance: No project action. Apply the checks as source modules change.
+PR authors link each diagram’s key decisions to exact code or test lines. Reviewers verify coverage, commit and meaning at the current PR head.
+
+Acceptance: No project action. Apply the checks to touched source modules and PR diagrams.
 
 ## 0.10.5 — 2026-12-04
 
