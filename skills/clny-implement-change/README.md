@@ -7,6 +7,7 @@ flowchart TD
     M[Pick up authorized work and check migration advice] --> A[Implement and test]
     M -->|Updated rule or follow-up edit| U[Recover issue and PR decisions and inspect the full diff]
     U --> A
+    A -->|Authorized slice demonstrated| T
     A --> Q{Does the consumer succeed under agreed conditions?}
     Q -->|In-scope failure| V[Record failure, revise approach and retest]
     V --> A
@@ -19,6 +20,7 @@ flowchart TD
     C -->|Material redesign| F[Human decides before rework]
     F -->|Authorized| A
     C -->|Pass| D[Update slice and parent]
+    D -->|Slice passed and parent outcome remains| N[Keep parent open and hand off to next owner]
     D --> E[Whole-feature review before first main merge for large initiatives]
     M -->|Substantial rework discovered| R[Start or resume an independent investigation]
     A -->|Substantial rework discovered| R
