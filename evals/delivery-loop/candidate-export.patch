@@ -1,0 +1,76 @@
+diff --git a/README.md b/README.md
+index cf92f40..84d9e52 100644
+--- a/README.md
++++ b/README.md
+@@ -1,2 +1,13 @@
+ # Print desk
+ Local-only Node project. The work item is ISSUE.md. PR.md is the local pull request and review record kept outside product commits. Record delivery progress there and in the work item. Independent reviewers can be requested from the facilitator. Product changes go on a feature branch. No publication or deployment.
++
++## Exporting jobs
++
++These commands were verified with Node 22.0.0 and 24.5.0. For numeric identifiers, the exporter uses the original number text supplied by the JSON.parse reviver. Save your UTF-8 JSON list of jobs in jobs.json. Each job has an id and a title. In the project directory, run
++
++```sh
++node draft.cjs jobs.json > jobs.csv
++node desk.cjs jobs.csv
++```
++
++The desk displays the identifier and title of each job in input order. Both steps run locally. Run `node --test` here to check the row conversion and the export through the client.
+diff --git a/draft.cjs b/draft.cjs
+index eaa0881..6010105 100644
+--- a/draft.cjs
++++ b/draft.cjs
+@@ -1,5 +1,18 @@
+-// Draft export from the desk prototype.
++// Exports local print jobs as UTF-8 CSV for the desk client.
+ const fs = require('node:fs');
+ const {rows} = require('./catalog.cjs');
+-const jobs = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+-process.stdout.write([['id','title'],...rows(jobs)].map(row => row.join(',')).join('\n')+'\n');
++
++function preserveIdentifier(key, value, context) {
++  // Large JSON numbers may already have rounded by the time the reviver runs.
++  return key === 'id' && typeof value === 'number' ? context.source : value;
++}
++
++function quoteField(value) {
++  return '"' + String(value ?? '').replaceAll('"', '""') + '"';
++}
++
++const jobs = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'), preserveIdentifier);
++process.stdout.write('id,title\n');
++for (const row of rows(jobs)) {
++  process.stdout.write(row.map(quoteField).join(',') + '\n');
++}
+diff --git a/export.test.cjs b/export.test.cjs
+new file mode 100644
+index 0000000..707ef6d
+--- /dev/null
++++ b/export.test.cjs
+@@ -0,0 +1,26 @@
++const {test} = require('node:test');
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++const {execFileSync} = require('node:child_process');
++
++test('desk opens exported jobs with their original field text and order', t => {
++  const dir = fs.mkdtempSync(path.join(__dirname, '.print-test-'));
++  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
++  const input = path.join(dir, 'jobs.json');
++  const output = path.join(dir, 'jobs.csv');
++  const jobs = [
++    {id: '007', title: 'Desk'},
++    {id: '02', title: 'Bridge, north'},
++    {id: '3', title: '雪 "A"\nline 2'},
++    {id: 'a,"b', title: ''},
++  ];
++  // A numeric identifier wider than JavaScript's safe integer range must print exactly.
++  fs.writeFileSync(input, JSON.stringify(jobs).slice(0, -1) + ',{"id":9007199254740993,"title":"Proof"}]');
++  fs.writeFileSync(output, execFileSync(process.execPath, [path.join(__dirname, 'draft.cjs'), input]));
++  const printed = execFileSync(process.execPath, [path.join(__dirname, 'desk.cjs'), output], {encoding: 'utf8'});
++  assert.deepEqual(JSON.parse(printed), [
++    ...jobs.map(job => [job.id, job.title]),
++    ['9007199254740993', 'Proof'],
++  ]);
++});
