@@ -10,6 +10,8 @@ metadata:
 
 **Where this fits.** Invoke on demand or during step 4 of the change workflow, before independent review. Return the Markdown body to the caller. Publish it only when the request authorizes updating the PR.
 
+On a configured project, compare its charter marker with the installed suite using the [shared version procedure](../clny-configure/references/changelog.md#when-versions-differ). Reuse a current check from the calling loop.
+
 Read the target repository’s PR template, current base-to-head diff, existing body, decisions and verification results. Preserve ticket automation, compatibility requirements, dependencies and rollout limits. Rebuild the explanation around the current behavior. Distinguish proposed checks from observed results.
 
 Write for the person deciding whether to merge. Lead with one sentence saying what someone can now do and why it matters. Aim for a first screen that stands on its own. Use the project's PR template when it has one.
@@ -43,7 +45,7 @@ If the project uses a GitHub closing keyword, keep its automation syntax and put
 
 Add a **Review order** to the PR body. Start with the changed file that makes the purpose easiest to see. That might be an acceptance test, a public interface, or a user-facing entry point. Then follow one concrete behavior through the files that implement it. Put supporting wiring and mechanical changes last, grouping them when one explanation covers them.
 
-Use a short numbered list. At each stop, link the file in the diff and say what to look for there. For a one-file PR, a single linked sentence is enough. Recheck the route against the final diff after revisions.
+Use a short numbered list. At each stop, link the file in the diff and say what to look for there. For a one-file PR, a single linked sentence is enough. For an open GitHub PR, copy each file’s link from Files changed (`pull/NUMBER/files#diff-…`). Before a PR exists, link the corresponding base-to-head comparison. Recheck the route against the final diff after revisions.
 
 ## Before handoff
 
