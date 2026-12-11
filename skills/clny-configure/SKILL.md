@@ -1,7 +1,7 @@
 ---
 name: clny-configure
 description: >-
-  Use when establishing, auditing, or maintaining a repository's guidance hierarchy, including the charter of what the repository is responsible for, its entry point, architecture rules, component guides, and validation instructions, or reconciling that guidance with a proposed or completed change. Interviews the owner about the repository's standing responsibilities. Not for interviews about a specific change, implementation task decomposition, or changing application behavior. Repository workflow: run first on a repository, again whenever its responsibilities or guidance change, and when the repository's recorded suite version differs from the installed one; the change workflow reads what it maintains.
+  Use when establishing, auditing, or maintaining a repository's guidance hierarchy, including the charter of what the repository is responsible for, its entry point, architecture rules, component guides, and validation instructions, or reconciling that guidance with a proposed or completed change. Interviews the owner about the repository's standing responsibilities. Not for interviews about a specific change, implementation task decomposition, or changing application behavior. Repository workflow: rerun across the project or investigate a named guidance gap; the change workflow reads what it maintains.
 metadata:
   version: "0.10.6"
   status: "draft"
@@ -9,13 +9,15 @@ metadata:
 
 # Configure
 
-**Where this fits.** Repository workflow, separate from the change workflow. Run it first on a repository, then again when responsibilities or guidance change or when the charter marker's version differs from this skill's. Planning and review read the guidance it maintains and send charter and guidance findings back here.
+**Where this fits.** Repository workflow, separate from the change workflow. Run it at any time to reassess the project, or name a topic to revisit with the owner. Planning and review read the guidance it maintains and send charter and guidance findings back here.
 
 Make repository guidance discoverable, coherent, and trustworthy for a fresh planner or implementer. Produce a maintained map of authoritative explanations, not a duplicate manual or a README in every directory.
 
 ## Start from the repository's responsibilities
 
-Guidance follows from the business functions the repository carries. Check any recorded version against [the suite changelog](references/changelog.md) before reconciling the charter. Look for the charter marker on the engineering entry point to learn the charter's state; do not ask the user whether the setup is new. Scan the repository before interviewing, and treat what the scan finds as what exists rather than what is wanted. When establishing guidance, when the owner asks to resume or revisit the charter, or when a change adds, alters, or contradicts a recorded responsibility, read [the repository charter](references/repository-charter.md) and establish or reconcile the affected responsibilities with the owner, one at a time, at the ambition the owner chooses for each. A recorded and consistent charter needs no interview. Once an interview starts, its goal is the complete charter: after each answer, record it and ask the next question in the same reply, until every concern is recorded, the owner stops, or something blocks.
+Read the project entry points and [charter procedure](references/repository-charter.md). Plain Configure starts a full scan, including on an equal-version, completed charter. Reassess the audience, operating conditions, responsibilities, ambition and relevant concerns against current evidence. Bring forward settled answers. Investigate omissions and follow up on changed assumptions and deferral triggers. An adequate project can finish without questions or guidance edits.
+
+A request such as “observability is poorly specified” starts a focused interview. Trace the affected user and operator paths, consult relevant domain guidance and summarize existing decisions, observed practice and the gaps. Ask what the owner wants to change and follow the answer through its consequences. Save each decision and the next open question so the owner can pause and resume. Finish at the requested scope. A focused pass preserves the whole-charter review date and suite version.
 
 A missing, unfinished, or outdated charter does not widen a narrower request. When maintaining guidance with a change, or auditing, report the charter's state as a gap and continue the requested work.
 
@@ -23,7 +25,7 @@ The architecture, component, and validation topics below are what software respo
 
 ## Run versioned migrations
 
-During authorized first configuration or upgrade, locate the project-owned charter and read this installed skill's version. Resolve ambiguous, duplicate or malformed markers before dispatch. Preserve a newer project marker and report the older installation. For a missing marker or legitimately absent version (including interrupted first setup), use `--first-setup`. For an older numeric version use `--project-version OLD`. Equal versions require no migration work. Keep audit-only and ordinary change workflows within their original scope.
+On an authorized upgrade, perform the full scan with the updated skill and reuse its findings for any overlapping entry. During first configuration or upgrade, locate the project-owned charter and read this installed skill's version. Resolve ambiguous, duplicate or malformed markers before dispatch. Preserve a newer project marker and report the older installation. For a missing marker or legitimately absent version (including interrupted first setup), use `--first-setup`. For an older numeric version use `--project-version OLD`. Equal versions require no migration work. Keep audit-only and ordinary change workflows within their original scope.
 
 Run the installed [selector](scripts/select_migrations.py) with Python 3, the selected argument above and `--installed-version INSTALLED`. Use the script from this skill's directory. A successful empty list means no entries are due. An unavailable helper, unreadable inventory or error leaves migration pending. For each returned path in order, read the entry, inspect its project applicability and follow its procedure within existing authority. Verify edits and record the result or evidence of inapplicability in the configuration handoff. When the changelog describes the same work, use that verified result once. Continue checking other applicable release criteria.
 
@@ -32,6 +34,7 @@ On interruption, error or a required edit that cannot be verified, leave the las
 ## Choose the scope
 
 - **Map and establish:** inventory existing guidance and representative implementation paths; connect useful material and fill consequential gaps.
+- **Revisit a topic:** investigate the named standing expectation and interview the owner within that scope.
 - **Maintain with a change:** trace a proposed or completed change to the explanations, constraints, procedures, and navigation it affects. Keep unrelated documentation out of scope.
 - **Audit only:** report findings and concrete corrections without writing files.
 
