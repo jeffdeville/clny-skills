@@ -14,7 +14,7 @@ flowchart TD
     Q -->|Reserved decision or exhausted options| W[Present evidence, options and recommendation]
     Q -->|Demonstrated or owner-excepted| T[Check new terms and read each changed test]
     T --> O[Describe the responsibility of each touched source module]
-    O --> B[Draft PR and link diagram decisions to code or tests]
+    O --> B[Run clny-write-pr-description on the current diff and evidence]
     B --> C{Independent review}
     C -->|Routine repair| A
     C -->|Material redesign| F[Human decides before rework]
