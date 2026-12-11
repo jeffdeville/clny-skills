@@ -1,6 +1,6 @@
 # Suite changelog
 
-The six clny skills share one version, carried in every skill's frontmatter. A configured repository records the version it last satisfied in its charter marker. This file ships with the installed skills so that a repository's version can be compared with the installed one.
+The CLNY skills share one version, carried in every skill's frontmatter. A configured repository records the version it last satisfied in its charter marker. This file ships with the installed skills so that a repository's version can be compared with the installed one.
 
 ## When versions differ
 
@@ -16,6 +16,12 @@ Compare the recorded version with the installed suite before applying migration 
 ## Writing an entry
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
+
+## 0.10.9 — 2026-12-11
+
+Blocking: no. Invoke `clny-write-pr-description` directly or from the implementation handoff. Linked and copied installations need the new skill directory.
+
+Acceptance: The installed implementation and review workflows can reach the new PR-description skill. Projects linking directly to the old PR-description reference should update their link.
 
 ## 0.10.8 — 2026-12-11
 
