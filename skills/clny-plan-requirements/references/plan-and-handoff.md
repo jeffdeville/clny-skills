@@ -6,6 +6,8 @@ Use these shapes proportionally. A small change may fit in a paragraph. Keep one
 
 Use [the shared intent contract](../../clny-find-requirements/references/intent-contract.md) as the canonical requirements for content, decision meaning, documentation obligations, persistence, and recipient access. An interview produces an instance with explicit decision and approval status. Include usefulness measures separately from delivery acceptance when relevant.
 
+For an acceptance scenario, name the consumer and conditions under which the observation counts. Include a result that would call the claim into question. Link applicable standing project expectations and preserve any owner-approved exception.
+
 ## Compact evolving view
 
 During the interview, show intent, required behavior, preferences/delegation, significant evidence, remaining owner decisions, and exclusions as they become relevant. Add acceptance scenarios as commitments settle. Update material changes rather than reprinting the whole document.
