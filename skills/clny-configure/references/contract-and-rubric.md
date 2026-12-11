@@ -109,6 +109,8 @@ At apparent completion, compare each applicable deliverable with the scan, the o
 | Discoverable change, operation, and validation guidance | Apply the [human oversight and editing questions](../../clny-find-requirements/references/intent-contract.md#guidance-for-human-oversight-and-editing) to a real responsibility. Identify where each reader starts and what answer they can find, or repair the specific gap. All expected guidance files are reachable from the contributor's root document. The applicable route identifies authority, constraints, procedures, expected evidence and limits, or records the specific missing procedure. Verify distribution to the intended checkout separately. |
 | Resumable completion record | From the saved charter a new session can recover decisions, the next open concern, and any adopted work awaiting implementation. Open concerns keep a responsibility in progress. Whole-charter review date and satisfied suite version each follow their own milestone rules. In read-only work identify what lives only in chat. |
 
+Give a fresh planner a plausible feature and the normal project entry points. Check whether they can identify the consumer, relevant operating conditions, credible evidence and who decides a consequential tradeoff without the interview transcript. For a directed interview verify the revised topic and its owning guide. Preserve unrelated decisions and whole-project milestones.
+
 For each criterion give a concrete source or gap. Repair omissions from available evidence, ask the smallest remaining owner question where a decision is needed, and recheck affected criteria. Carry open work forward explicitly. Within an audit or narrow maintenance request, assess only the requested scope.
 
 ### Check root reachability
