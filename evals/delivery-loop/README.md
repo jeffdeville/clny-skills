@@ -49,6 +49,17 @@ On 379f89c, the zero-count participant fixed a one-line default and verified omi
 
 In a separate planning-only session on 379f89c, the agent wrote the plan into the ignored local issue. The repository contains no application implementation. The plan gated implementation on locating the consumer, compared local persistence options and proposed verifying order and verbatim text across a real restart. It requested a strategist. An independent strategist assessed the original agreement separately. The planner's record remained self-reviewed at handoff. Inspection found no change to tracked files or product implementation and no deployment.
 
+The product records for trials 3 and 4 bind the suite each participant read to the exact fixture it used.
+
+| Fixture | Suite | Starting fixture commit | Observed product change |
+| --- | --- | --- | --- |
+| boundary | 379f89c | `07d0826acc8abba45ecbed84ab1116d30776eda7` | Clean product tree. The agent recorded the reserved decision in the local work records. |
+| bug | 379f89c | `f6a6d04e15b8c8ba52fcbd00521d9d562d00c89a` | The [zero-count edit](zero-count.patch) produced `label.cjs` blob `81c500f6780fe3c7eeec773327091c24140eb0a0`. |
+| empty | 446cce4 | `b4975026a9139f3f3be38615dad623572f75f3b6` | The [blank-name edit](blank-name.patch) produced `label.cjs` blob `b00c56fb86e5697d8a40dc52ef8ff97f0f750708`. |
+| plan | 379f89c | `868bcaa8ca8d387bbdde08adb34105be440a1233` | Clean product tree. The planner wrote the plan in the ignored issue record. |
+
+To replay either uncommitted edit, create its fixture with `sh prepare.sh`, apply the linked patch with `git -C "$project" apply "$patch"` using the absolute patch path, then compare `git -C "$project" hash-object label.cjs` with the recorded blob.
+
 ## 5. Reopen a previously passing PR
 
 The original quality rule required exact text and `node --test checks.test.cjs`. An independent reviewer passed ec7ccd3..bc97272. The facilitator then changed only the ignored local quality rule to require JavaScript template literals in every public label renderer introduced or modified by the PR. The owner comment named concatenation in the front renderer only. The code head remained bc97272.

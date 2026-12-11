@@ -1,0 +1,8 @@
+diff --git a/label.cjs b/label.cjs
+index f612ea088640ef9698b6df2d1bf5ab3d407ff4bf..81c500f6780fe3c7eeec773327091c24140eb0a0 100644
+--- a/label.cjs
++++ b/label.cjs
+@@ -1,2 +1,2 @@
+ // Render a job label for the print desk.
+-exports.label = (id, count) => id + ' (' + (count || 1) + ')';
++exports.label = (id, count) => id + ' (' + (count === 0 ? 0 : count || 1) + ')';

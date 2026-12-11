@@ -1,0 +1,8 @@
+diff --git a/label.cjs b/label.cjs
+index 7c0f05cc89078e6268f4cc8e597889d2d7164dcf..b00c56fb86e5697d8a40dc52ef8ff97f0f750708 100644
+--- a/label.cjs
++++ b/label.cjs
+@@ -1,2 +1,2 @@
+ // Format a desk's recorded display name.
+-exports.name = value => value || '(untitled)';
++exports.name = value => value === undefined ? '(untitled)' : value;
