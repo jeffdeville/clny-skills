@@ -3,7 +3,7 @@ name: clny-review-changes
 description: >-
   Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 5: after a change exists.
 metadata:
-  version: "0.10.8"
+  version: "0.10.9"
   status: draft
 ---
 
@@ -42,6 +42,12 @@ Use visible PR comment and commit counts as clues to where review has taken mult
 If the comparison or linked history reveals committed work discarded or substantially redone, [initiate or resume the independent investigation](../clny-plan-implementation/references/decision-records.md#investigate-costly-rework) through the existing work record. Review can be the first phase to see the rework. Preserve its existing authorization limits.
 
 Read every new or materially changed function in full using the [whole-function abstraction and naming check](../clny-configure/references/guides/naming/guide.md#read-a-whole-function). For every code review, check whether [new terms](../clny-configure/references/guides/naming/guide.md#introducing-a-term) communicate a useful distinction. Read each added or changed test using the [first-time reader check](../clny-configure/references/guides/behavior-verification/guide.md#reading-a-test-for-the-first-time). When a test is hard to follow, point to the hidden condition, action or outcome and explain how a reader could misinterpret it.
+
+## Judge the evidence for the promise
+
+Start afresh from the whole base-to-head comparison, the accepted criteria and the applicable guidance revision or dated local rules. Assess each applicable criterion independently, then reconcile earlier comments and owner-approved exceptions. A new code head requires a fresh verdict. Changed criteria or guidance reopen the affected conclusions even at the same head. Reuse earlier observations only while their assumptions hold.
+
+Trace each material product claim to the evidence that supports it. Where material, check the source of cases and answers, who saw them before implementation or tuning, whether production logic encodes them, the operating conditions exercised and omitted boundaries. Exposed examples can demonstrate regression coverage. For an unsupported claim, identify the smallest check that could change the verdict. For generalization after tuning, say who can supply unseen inputs and establish the expected outcomes independently, which consumer path to exercise, and what result would support or refute the claim. Report component accuracy, consumer success and deployed performance separately when each is claimed. Return in-scope gaps to implementation. Record the reviewed revisions and each criterion’s evidence, remaining gap or explicit owner-approved exception. A missing check leaves readiness pending.
 
 ## Challenge necessity and guidance
 

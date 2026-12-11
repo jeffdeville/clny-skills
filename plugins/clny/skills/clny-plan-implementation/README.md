@@ -16,7 +16,7 @@ flowchart TD
     F -->|Yes| G[Discuss the decision brief]
     G --> H[Settle the plan]
     F -->|No| H
-    H --> I[Save the current plan revision and return brief]
+    H --> I[Save starting approach, first check and reason to revise]
     I --> J[Hand off authorized work]
 ```
 
