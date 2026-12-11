@@ -21,7 +21,7 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 Blocking: no. Delivery planning identifies the consumer outcome and evidence that could overturn the starting approach. Feature implementers diagnose failed outcomes and retest within their authority. Independent review examines case provenance and operating conditions. Resuming a PR after a guidance change reopens affected conclusions across the diff, and a new head requires a fresh verdict.
 
-No project action.
+Acceptance: No project action.
 
 ## 0.10.6 — 2026-12-08
 
