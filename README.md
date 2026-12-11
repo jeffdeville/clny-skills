@@ -6,7 +6,7 @@ Portable delivery skills for Codex and Claude Code. Investigate intended behavio
 
 There are two workflows. Each skill states its workflow and position at the top.
 
-**Repository workflow.** Run once on a repository, then again when its responsibilities or guidance change.
+**Repository workflow.** Run Configure to reassess the project from its entry points, even with a completed charter. Name a topic to investigate and revise its standing guidance.
 
 | Skill | Responsibility |
 | --- | --- |

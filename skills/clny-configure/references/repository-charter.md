@@ -13,9 +13,9 @@ Never require the user to say whether this is a new setup or an update. Find the
 | No marker | Treat the charter as empty and establish it. Existing guidance is evidence, not an obstacle. |
 | Marker present without a version | First configuration is underway. Resume from the saved decisions and check the installed release criteria before recording a version. |
 | Responsibilities pending or in progress | Resume them; do not restart completed ones. |
-| Evidence shows an unrecorded or changed responsibility | Reconcile that responsibility only. |
-| Complete and consistent | Proceed with the requested curation. Reopen a decision only when the owner asks or its revisit condition has arrived. |
-| Marker version older than this skill's | Read [the suite changelog](changelog.md). For each entry after the marker's version, check its acceptance criteria against the repository and interview only on those that fail. Record the new version when all are met. |
+| Evidence shows an unrecorded or changed responsibility | During the scan, revisit that responsibility and retain supported decisions elsewhere. |
+| Complete and consistent | Scan the requested scope for omissions and changed conditions. Reuse settled decisions unless challenged by evidence, a revisit condition or the owner. |
+| Marker version older than this skill's | Read [the suite changelog](changelog.md). For each entry after the marker's version, verify its acceptance criteria alongside the full pass and reuse any overlapping evidence. Record the new version when all are met. |
 | Marker version newer than this skill's | Do not downgrade or rewrite it. Report that the installed skills are older and work within what you can read. |
 
 Use the [Configure migration procedure](../SKILL.md#run-versioned-migrations) before recording the installed version on first setup or upgrade. Preserve the old version through partial work.
@@ -53,13 +53,13 @@ clny_guidance:
 
 The marker and the responsibilities table live together on the engineering entry point. Merge the key into any front matter already there. Keep both off the root README, which is the repository's public page, and off the root agent instructions, which are read as instructions. When the index lives inside the root instructions, put the marker and table on a short charter document linked from them, and follow that link when reading the state. In a small repository, root README.md and AGENTS.md can link to the same charter. Keep the former focused on use and the latter on editing constraints and checks. In such a repository one short guidance document is the entry point, the charter, and the guide together.
 
-Once the owner confirms the list, write the clny_guidance mapping with the responsibilities list and every interview pending. Omit both milestone fields. Set reviewed when reconciliation of the whole charter against evidence finishes. Set version when the repository meets the applicable release criteria. Save interview progress even when neither milestone advances. The marker records provenance; the repository's guidance must remain understandable without this skill installed.
+On first setup, once the owner confirms the list, write the clny_guidance mapping with the responsibilities list and every interview pending. Omit both milestone fields. Set reviewed when reconciliation of the whole charter against evidence finishes. Set version when the repository meets the applicable release criteria. Save interview progress even when neither milestone advances. The marker records provenance; the repository's guidance must remain understandable without this skill installed.
 
 ## Scan before interviewing
 
-The scan is its own step with its own product: a skeleton that says what each part of the repository is for. Do it before the interview and write it down as you go, so that it survives a long session.
+A full scan establishes or verifies the component map before the interview. Save new findings as you go. For a named topic follow its affected paths and reuse the existing map.
 
-**Coverage means accounting, not reading.** Every top-level area, and every part beneath it that has its own purpose, is listed and traced to the responsibility it serves, or raised with the owner because it serves none. Nothing is silently left out. Generated, vendored, and lock files are named and skipped.
+**Coverage means accounting, not reading.** On a full scan, every top-level area, and every part beneath it that has its own purpose, is listed and traced to the responsibility it serves, or raised with the owner because it serves none. In a focused interview, account for the affected areas and name the scope. Generated, vendored, and lock files are named and skipped.
 
 **Use the cheapest reliable evidence.** Agent instructions, READMEs, manifests, build and pipeline definitions, directory and file names, and a symbol index or language server where one is available will usually say what a part is for without opening its files. Shortcuts and heuristics are expected. Reading every file is not the goal and is not asked.
 
@@ -73,7 +73,7 @@ This scan does not write the detailed guidance for each part. That deeper pass i
 
 The scan separates two kinds of evidence, and they have different defaults.
 
-*Stated rules* are what the owner has written down as intent. A sentence is a stated rule only when all three hold: the owner or someone acting for them wrote it, it is phrased as an instruction or a decision, and it sits in a file meant to instruct, such as agent instructions, a decision record, or a policy. Treat stated rules as binding and confirm them with the owner in one batch, grouped by topic rather than listed sentence by sentence.
+*Stated rules* are what the owner has written down as intent. A sentence is a stated rule only when all three hold: the owner or someone acting for them wrote it, it is phrased as an instruction or a decision, and it sits in a file meant to instruct, such as agent instructions, a decision record, or a policy. Carry forward settled rules. Group uncertain authority or conflicting rules by topic for the owner.
 
 Everything else written in the repository is a description. A README line saying what a script does is a claim to check against the code, not a rule. Text a tool generated is not the owner's intent. A promise made to the public, such as a privacy policy, is a finding for the Promises concern. Two stated rules that contradict each other are a gap to bring to the owner; neither binds until the owner says which holds.
 
@@ -101,7 +101,7 @@ A responsibility is a business function the repository carries, stated as who it
 
 Work that any one department would do for itself belongs to that responsibility. Deploying a product, backing it up, and monitoring it are parts of the product. A module, a directory, or a risk surface is not a responsibility. Most repositories carry one to four.
 
-Confirming the list is the first charter decision and its own question. Show the scan's summary with it, and ask for each responsibility's ambition in the same step, so the owner chooses a level knowing what was found. Do not put concern-level questions to the owner before the list is answered. State a serious exposure as soon as you find it rather than holding it until its turn. Order the interviews by what is at stake, with anything that spends money, acts on customers, or cannot be undone first.
+On first setup, present the scan and ask the owner to confirm the responsibility list and choose an ambition for each. On a rerun, reuse the agreed list and ambition wherever evidence supports them. In a directed interview, start with the named topic in its owning responsibility. Resolve uncertainty about which responsibility owns a concern before asking about its details. State a serious exposure as soon as you find it rather than holding it until its turn. Order the interviews by what is at stake, with anything that spends money, acts on customers, or cannot be undone first.
 
 When a change has already landed work the charter does not cover, ask whether it belongs to a recorded responsibility or is a new one the owner intends the repository to carry. How it should behave is a question for the change-scoped skills.
 
@@ -115,13 +115,13 @@ The owner chooses one level per responsibility, after seeing the scan's summary.
 | Proportionate | The 80/20 set: the few practices that prevent most of the likely trouble. |
 | Thorough | More practices are adopted, either because the work deserves expert-level attention or because it must pass substantial validation before it is approved for release. |
 
-Ambition is the only calibration. Conduct the same interview whoever the owner is; do not shorten it or widen it by guessing at their expertise. Ambition changes how many practices you recommend, never whether a serious exposure is raised. Always name anything that can spend money, leak secrets or personal data, mislead customers, or cause loss that cannot be reversed. The owner may still decline to act on it; record that like any other decision.
+Calibrate investigation depth to the stakes, project complexity and owner-selected ambition. Conduct the same interview whoever the owner is; do not shorten it or widen it by guessing at their expertise. Ambition changes how many practices you recommend, never whether a serious exposure is raised. Always name anything that can spend money, leak secrets or personal data, mislead customers, or cause loss that cannot be reversed. The owner may still decline to act on it; record that like any other decision.
 
 Give every candidate its ongoing cost alongside its benefit, recommend against practices that exceed the chosen ambition, and say when the honest recommendation is to do nothing yet.
 
 ## Examine the concerns
 
-For each responsibility, go through every concern. Bring the scan's answer to each as a finding for the owner to confirm, correct, or give a standing, and ask where the scan found nothing. They are deliberately not specific to software.
+During a full pass examine every concern for each responsibility. For a named topic follow the concerns it affects. Summarize the answers already supported by project decisions and examples. Investigate first, then interview where the evidence leaves a consequential gap or the owner wants a change.
 
 | Concern | Question |
 | --- | --- |
@@ -140,7 +140,15 @@ Translate each question into the field's own terms. For a hosted product they be
 
 One responsibility often has several parts under one concern. Give one answer that names them; a product's exposure may cover the access it holds, its backups, and what its public pages promise. Parts are not further responsibilities. Where responsibilities share an answer, such as one delivery pipeline, record it once and let the other refer to it.
 
-These concerns were revised after two trials on four repositories with the owner absent. The interview itself has not been tested.
+These concerns were revised after two trials on four repositories with the owner absent. That early evaluation covered the scan rather than the owner interview.
+
+### What would make the outcome unacceptable?
+
+Identify the consumer, the conditions that matter and a plausible failure despite a passing demo. Ask what observation would reveal that failure and why the owner would trust it. Capture hard boundaries, preferences and their relative priorities where known, choices the team can make, and decisions reserved for the owner. Keep unresolved tradeoffs visible.
+
+For user-facing software consider capacity and growth, time to first useful response and ordinary latency, security and privacy, and how someone would notice and investigate a failure. Assess each independently. A single-user service can have modest capacity needs and a demanding startup expectation. Where encryption affects latency, establish what the user should experience and what measurements the privacy boundary permits. For marketing, investigate audience and intended result, budget and spending authority, viable platforms, permitted accounts and who may publish. Consult the [component catalog](guides/README.md) and investigate other topics the project brings into scope. A private app may defer marketing until a public launch. Look for evidence that the trigger has occurred. If the audience and distribution plan are unchanged, report marketing as deferred and move on without asking the owner to confirm it again. When the trigger arrives, revisit the audience and affected product assumptions as well as marketing. Each project chooses its evidence and any targets.
+
+When an implementation disappoints, trace the expectation to its owner. For a missed rule, point to the existing decision and repair a broken discovery route. Put a newly agreed standing expectation and rationale once in its owning guide, reachable from the charter. If priorities conflict, preserve both and ask for the decision beyond delegated authority. Place feature-specific acceptance on its work item within existing write authority. An audit reports the finding and destination.
 
 ## Research the field for candidates
 
@@ -177,7 +185,7 @@ Save the table and interview state after each concern, including an open one, so
 
 ## Conduct and boundaries
 
-**Run the interview to completion.** The goal of a configuration session is a complete charter: every concern recorded for every responsibility. After the owner answers, record the answer, say in one line what was recorded, and put the next question in the same reply. Never end a turn on a confirmation or a progress note alone, and never wait to be told to continue. A turn ends in exactly one of three ways:
+**Run the interview to completion.** A full pass covers the whole charter. A directed session resolves the named topic and records outstanding work within that scope. After the owner answers, record the answer, say in one line what was recorded, and put the next question in the same reply. Never end a turn on a confirmation or a progress note alone, and never wait to be told to continue. A turn ends in exactly one of three ways:
 
 - the next question for the owner;
 - a named blocker, with what is missing and what remains;

@@ -32,3 +32,5 @@ On a resumed PR, a changed rule reopens affected conclusions even at the same co
 The first workflow to see discarded or substantially redone committed work [initiates the investigation](../clny-plan-implementation/references/decision-records.md#investigate-costly-rework). The work record lets later phases resume it and reuse the finding.
 
 [Implementation instructions](SKILL.md) · [Write the PR description](references/pr-descriptions.md) · [Independent review](../clny-review-changes/README.md)
+
+Read every new or materially changed function in full and apply the [single-level-of-abstraction and naming check](../clny-configure/references/guides/naming/guide.md#read-a-whole-function).

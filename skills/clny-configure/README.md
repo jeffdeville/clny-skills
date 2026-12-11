@@ -1,20 +1,19 @@
 # Configure a project
 
-Run `clny-configure` when a project first adopts CLNY, when its responsibilities change, or when its recorded suite version falls behind. Its lasting output is the project’s engineering map. Someone working on a Python importer, for example, should be able to find the applicable guide, local exception and verification procedure from that map.
+Run `clny-configure` to reassess a project from the top using its existing decisions. Name a concern such as “observability is poorly specified” to investigate that part of the project and interview its owner. A completed charter can still have a gap.
 
 ```mermaid
 flowchart TD
-    A[Read the project entry point and charter marker] --> B{What prompted configuration?}
-    B -->|Changed responsibilities| C[Map the work the project owns]
-    B -->|Suite upgrade| D[Check intervening release criteria]
-    D --> M[Select and verify due migration entries]
-    B -->|First setup| M
+    A[Read project entry points and charter] --> B{What did the owner request?}
+    B -->|Plain Configure| C[Reassess responsibilities and domain concerns]
+    B -->|First setup or upgrade| M[Select applicable migration entries]
     M --> C
-    B -->|Focused audit| E[Inspect the requested scope and report gaps]
-    C --> F[Reconcile existing decisions and ask the owner about open concerns]
-    F --> G[Record shared guides, local guidance, exceptions and gaps by scope]
-    G --> H[Check README and AGENTS routes, hook delivery and the author handoff]
-    H --> I[Report the map, evidence and remaining gaps]
+    B -->|Named concern| E[Investigate that topic and its user paths]
+    B -->|Audit only| J[Report scoped findings]
+    C --> F[Reuse decisions and interview on consequential gaps]
+    E --> F
+    F --> G[Record answers in owning guides and save open questions]
+    G --> H[Verify reader routes and report scoped evidence]
 ```
 
 The [two reader entry points](references/contract-and-rubric.md#readmemd-and-agentsmd) take a person from README.md to use and verification, and a contributor from AGENTS.md to ownership, invariants and checks.
@@ -25,7 +24,7 @@ The charter records interview progress per responsibility. An owner can pause an
 stateDiagram-v2
     [*] --> Pending : Owner confirms the responsibility
     Pending --> InProgress : Interview starts
-    InProgress --> Complete : Every concern has a disposition
+    InProgress --> Complete : Every concern adopted, declined or deferred
     Complete --> InProgress : Evidence reopens a concern
 ```
 

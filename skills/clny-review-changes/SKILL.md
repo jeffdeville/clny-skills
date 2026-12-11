@@ -3,7 +3,7 @@ name: clny-review-changes
 description: >-
   Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 5: after a change exists.
 metadata:
-  version: "0.10.8"
+  version: "0.10.9"
   status: draft
 ---
 
@@ -41,7 +41,7 @@ Use visible PR comment and commit counts as clues to where review has taken mult
 
 If the comparison or linked history reveals committed work discarded or substantially redone, [initiate or resume the independent investigation](../clny-plan-implementation/references/decision-records.md#investigate-costly-rework) through the existing work record. Review can be the first phase to see the rework. Preserve its existing authorization limits.
 
-For every code review, check whether [new terms](../clny-configure/references/guides/naming/guide.md#introducing-a-term) communicate a useful distinction. Read each added or changed test using the [first-time reader check](../clny-configure/references/guides/behavior-verification/guide.md#reading-a-test-for-the-first-time). When a test is hard to follow, point to the hidden condition, action or outcome and explain how a reader could misinterpret it.
+Read every new or materially changed function in full using the [whole-function abstraction and naming check](../clny-configure/references/guides/naming/guide.md#read-a-whole-function). For every code review, check whether [new terms](../clny-configure/references/guides/naming/guide.md#introducing-a-term) communicate a useful distinction. Read each added or changed test using the [first-time reader check](../clny-configure/references/guides/behavior-verification/guide.md#reading-a-test-for-the-first-time). When a test is hard to follow, point to the hidden condition, action or outcome and explain how a reader could misinterpret it.
 
 ## Judge the evidence for the promise
 
