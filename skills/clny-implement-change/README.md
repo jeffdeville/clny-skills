@@ -14,7 +14,7 @@ flowchart TD
     Q -->|Reserved decision or exhausted options| W[Present evidence, options and recommendation]
     Q -->|Demonstrated or owner-excepted| T[Check new terms and read each changed test]
     T --> O[Describe the responsibility of each touched source module]
-    O --> B[Draft PR and link diagram decisions to code or tests]
+    O --> B[Run clny-write-pr-description on the current diff and evidence]
     B --> C{Independent review}
     C -->|Routine repair| A
     C -->|Material redesign| F[Human decides before rework]
@@ -31,4 +31,4 @@ On a resumed PR, a changed rule reopens affected conclusions even at the same co
 
 The first workflow to see discarded or substantially redone committed work [initiates the investigation](../clny-plan-implementation/references/decision-records.md#investigate-costly-rework). The work record lets later phases resume it and reuse the finding.
 
-[Implementation instructions](SKILL.md) · [Write the PR description](references/pr-descriptions.md) · [Independent review](../clny-review-changes/README.md)
+[Implementation instructions](SKILL.md) · [Write the PR description](../clny-write-pr-description/README.md) · [Independent review](../clny-review-changes/README.md)

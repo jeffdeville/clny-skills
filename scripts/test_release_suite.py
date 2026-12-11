@@ -29,7 +29,7 @@ class ReleaseTests(unittest.TestCase):
         self.base = self.commit()
 
     def write_suite(self, version):
-        for skill in ["configure", "find", "implement", "plan", "requirements", "review"]:
+        for skill in ["configure", "find", "implement", "plan", "requirements", "review", "write-pr-description"]:
             path = Path(f"skills/clny-{skill}/SKILL.md")
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(f'---\nmetadata:\n  version: "{version}"\n---\n')
