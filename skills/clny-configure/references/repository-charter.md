@@ -53,13 +53,13 @@ clny_guidance:
 
 The marker and the responsibilities table live together on the engineering entry point. Merge the key into any front matter already there. Keep both off the root README, which is the repository's public page, and off the root agent instructions, which are read as instructions. When the index lives inside the root instructions, put the marker and table on a short charter document linked from them, and follow that link when reading the state. In a small repository, root README.md and AGENTS.md can link to the same charter. Keep the former focused on use and the latter on editing constraints and checks. In such a repository one short guidance document is the entry point, the charter, and the guide together.
 
-Once the owner confirms the list, write the clny_guidance mapping with the responsibilities list and every interview pending. Omit both milestone fields. Set reviewed when reconciliation of the whole charter against evidence finishes. Set version when the repository meets the applicable release criteria. Save interview progress even when neither milestone advances. The marker records provenance; the repository's guidance must remain understandable without this skill installed.
+On first setup, once the owner confirms the list, write the clny_guidance mapping with the responsibilities list and every interview pending. Omit both milestone fields. Set reviewed when reconciliation of the whole charter against evidence finishes. Set version when the repository meets the applicable release criteria. Save interview progress even when neither milestone advances. The marker records provenance; the repository's guidance must remain understandable without this skill installed.
 
 ## Scan before interviewing
 
 The scan is its own step with its own product: a skeleton that says what each part of the repository is for. Do it before the interview and write it down as you go, so that it survives a long session.
 
-**Coverage means accounting, not reading.** Every top-level area, and every part beneath it that has its own purpose, is listed and traced to the responsibility it serves, or raised with the owner because it serves none. Nothing is silently left out. Generated, vendored, and lock files are named and skipped.
+**Coverage means accounting, not reading.** On a full scan, every top-level area, and every part beneath it that has its own purpose, is listed and traced to the responsibility it serves, or raised with the owner because it serves none. In a focused interview, account for the affected areas and name the scope. Generated, vendored, and lock files are named and skipped.
 
 **Use the cheapest reliable evidence.** Agent instructions, READMEs, manifests, build and pipeline definitions, directory and file names, and a symbol index or language server where one is available will usually say what a part is for without opening its files. Shortcuts and heuristics are expected. Reading every file is not the goal and is not asked.
 
@@ -101,7 +101,7 @@ A responsibility is a business function the repository carries, stated as who it
 
 Work that any one department would do for itself belongs to that responsibility. Deploying a product, backing it up, and monitoring it are parts of the product. A module, a directory, or a risk surface is not a responsibility. Most repositories carry one to four.
 
-On first setup, confirming the list is the first charter decision and its own question. On a rerun, reuse the agreed list and ambition wherever evidence supports them. In a directed interview, start with the named topic in its owning responsibility. Show the scan's summary with it, and ask for each responsibility's ambition in the same step, so the owner chooses a level knowing what was found. Resolve uncertainty about which responsibility owns a concern before asking about its details. State a serious exposure as soon as you find it rather than holding it until its turn. Order the interviews by what is at stake, with anything that spends money, acts on customers, or cannot be undone first.
+On first setup, present the scan and ask the owner to confirm the responsibility list and choose an ambition for each. On a rerun, reuse the agreed list and ambition wherever evidence supports them. In a directed interview, start with the named topic in its owning responsibility. Resolve uncertainty about which responsibility owns a concern before asking about its details. State a serious exposure as soon as you find it rather than holding it until its turn. Order the interviews by what is at stake, with anything that spends money, acts on customers, or cannot be undone first.
 
 When a change has already landed work the charter does not cover, ask whether it belongs to a recorded responsibility or is a new one the owner intends the repository to carry. How it should behave is a question for the change-scoped skills.
 
