@@ -13,7 +13,7 @@ Never require the user to say whether this is a new setup or an update. Find the
 | No marker | Treat the charter as empty and establish it. Existing guidance is evidence, not an obstacle. |
 | Marker present without a version | First configuration is underway. Resume from the saved decisions and check the installed release criteria before recording a version. |
 | Responsibilities pending or in progress | Resume them; do not restart completed ones. |
-| Evidence shows an unrecorded or changed responsibility | Reconcile that responsibility only. |
+| Evidence shows an unrecorded or changed responsibility | During the scan, revisit that responsibility and retain supported decisions elsewhere. |
 | Complete and consistent | Scan the requested scope for omissions and changed conditions. Reuse settled decisions unless challenged by evidence, a revisit condition or the owner. |
 | Marker version older than this skill's | Read [the suite changelog](changelog.md). For each entry after the marker's version, verify its acceptance criteria alongside the full pass and reuse any overlapping evidence. Record the new version when all are met. |
 | Marker version newer than this skill's | Do not downgrade or rewrite it. Report that the installed skills are older and work within what you can read. |
@@ -57,7 +57,7 @@ On first setup, once the owner confirms the list, write the clny_guidance mappin
 
 ## Scan before interviewing
 
-The scan is its own step with its own product: a skeleton that says what each part of the repository is for. Do it before the interview and write it down as you go, so that it survives a long session.
+A full scan establishes or verifies the component map before the interview. Save new findings as you go. For a named topic follow its affected paths and reuse the existing map.
 
 **Coverage means accounting, not reading.** On a full scan, every top-level area, and every part beneath it that has its own purpose, is listed and traced to the responsibility it serves, or raised with the owner because it serves none. In a focused interview, account for the affected areas and name the scope. Generated, vendored, and lock files are named and skipped.
 
