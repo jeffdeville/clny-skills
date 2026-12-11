@@ -1,0 +1,35 @@
+# Reassessing standing project expectations
+
+December 11, 2026. Codex desktop, GPT-6 agent contexts, using candidate Configure from this PR. These were isolated project walkthroughs with coordinator-supplied, simulated owner answers. Readers received normal project entry points and feature requests without the interview transcript or expected answers. No adopting project was changed. The trials exercised skill instructions and a copied installation. They did not exercise native marketplace activation or production applications.
+
+## Investigator search
+
+At [Observatory a6a38da8](https://github.com/jeffdeville/personal-observatory/tree/a6a38da8), a fresh Configure context received “the experience of using investigator search is poorly specified.” At first-increment revision 0c4457a, it recovered the existing single-chat, provenance, pinned-read and revocation decisions, distinguished search checks from investigator answer quality and asked what experience still fell short. The trial owner specified abandonment while waiting for the encrypted worker and reserved judgment of acceptable delay. Configure added the standing trial to the disposable investigator-experience guide, limited telemetry to content-free timing and outcome, verified five expected documents from AGENTS and preserved whole-charter milestones.
+
+A separate planner asked to improve lab-history search found the fresh-worker trial, checkable first answer, privacy boundary and reserved timing decision from the resulting guide. It distinguished 18 of 18 expected retrieval hits from 20 incorrect candidates across four absent-test questions in the [original evaluation](https://github.com/jeffdeville/personal-observatory/blob/a6a38da8/proof/lab-retrieval/README.md). This establishes guidance discovery. No latency measurement or acceptable threshold came from this Configure trial.
+
+## Course assessment and interrupted upgrade
+
+A four-file synthetic course taught beginners in pairs. Its completed 0.10.6 charter referenced all operating decisions, a claim of independent skill and a successful quiz. With the plain “Configure” prompt the copied 0.10.7 skill selected only the project-expectations entry. It recovered other charter decisions and asked one question about evidence of individual performance. The fixture owner authorized an unfamiliar solo CLI exercise, a reference card, no hints, an observed run and an owner-reserved graduation decision. Configure saved it in the instructor guide. On request it stopped before verification, leaving teaching in progress, version 0.10.6 and the old review date.
+
+A fresh context received “Resume Configure,” selected the same entry, found the saved assessment once, asked zero further questions, checked both documents from README and AGENTS, and advanced the completed charter to 0.10.7. It added a return link. The installed selector separately selected only the earlier first-setup-enabled ADR entry for first setup, and nothing at equal version. These synthetic directories had no Git metadata to verify distribution or native tracing.
+
+Asked to plan a text-file parsing unit using only the finished course, a fresh planner distinguished paired practice and quiz completion from an independently observed build. It located the instructor’s choice of task and the owner’s graduation decision in the instructor guide.
+
+## Observability and a change in audience
+
+A second four-document fixture described a private workout diary for one phone behind Tailscale. Its charter reported product complete at 0.10.7. Its product guide separately accepted one concurrent user, a first-use trial and seeing the next lift before a break ends. Raw diary logs and trackers were excluded. The owner had deferred marketing until public distribution.
+
+- **Equal-version plain run.** The first session spotted that save errors were visible but the owner had never said whether this was enough. It also unnecessarily reconfirmed the marketing deferral. The charter procedure now explicitly checks for evidence that a trigger fired. A fresh session on the original fixture with that revision asked one new health question, repeated zero questions, retained the deferral and closed the interview on receiving the answer.
+- **Directed request.** With just “observability is poorly specified,” Configure recovered the privacy and save-error rules, explained the design-only evidence limit and asked what Jamie needed to distinguish. The owner chose local, content-free timing and outcome, then paused with the warm-use criterion still open. A new session accepted Jamie’s between-set judgment and expiration at workout close, completed the scoped interview and verified both guidance files from AGENTS. The review date and version stayed unchanged throughout.
+- **Public distribution.** The owner then told the original private-session agent that the App Store decision had been made. It reopened product assumptions and interviewed about marketing. The trial owner selected an offline small beta for recreational lifters, first-save, between-set and recovery observations, a five-volunteer signup goal, the owner-controlled listing and club newsletter, no ad spend and owner publication. Configure linked product and marketing guides from the charter. Both root entry points reached all three guides. This simulated pass created no listing and contacted no one.
+
+## Controls
+
+On a copy of the completed course, fresh plain Configure recovered the graduation rule, asked zero questions and made zero edits. A recursive comparison with the saved copy found no file differences. In a separate course copy, a quiz-only graduation was traced to a missed existing rule. The agent placed a new workshop-wide legibility decision in the instructor guide and a blank-line example in the parser unit’s work item. It escalated a conflict about hint-assisted graduation to the owner, recorded the resolution and verified the three documents from AGENTS. No learner records changed.
+
+The initial [course](configure-expectations-fixtures/course/README.md) and [workout diary](configure-expectations-fixtures/workout/README.md) fixtures preserve the project inputs. For the equal-version adequate control, copy the course after successful configuration. For first setup, remove its original marker. For the directed and equal-version omission trials, start on separate copies of the original workout fixture. Use a fresh planning context with only the resulting project entry points.
+
+A fresh planner assigned launch preparation found the five-signup goal, authorized channels, owner-only publication, offline evidence, local diagnosis and the outstanding signup-collection decision using the resulting project. It proposed no automatic publication or spend.
+
+On markerless course setup the installed selector dispatched only the older ADR-rationale entry, which the agent verified was inapplicable. Ordinary Configure independently found the missing demonstration of learner performance. The owner confirmed the responsibility and answered the assessment question.

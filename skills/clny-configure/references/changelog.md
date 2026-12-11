@@ -17,13 +17,19 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
-## 0.10.7 — 2026-12-11
+## 0.10.8 — 2026-12-11
 
 Blocking: no.
 
 Acceptance: No project action.
 
 Authors and reviewers check complete functions for a single level of abstraction and give ambiguous local names the domain role needed to distinguish them.
+
+## 0.10.7 — 2026-12-11
+
+Blocking: no. Plain Configure reassesses project expectations even at the current version. A named weakness starts an investigation and owner interview within that topic.
+
+Acceptance: During authorized configuration verify the [project expectations migration](../migrations/0.10.7-project-expectations.md). First setup uses the ordinary full scan. Keep the prior marker until migration, charter and release criteria are satisfied.
 
 ## 0.10.6 — 2026-12-08
 
