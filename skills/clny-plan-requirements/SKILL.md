@@ -3,7 +3,7 @@ name: clny-plan-requirements
 description: >-
   Interview the owner to establish new product requirements or resolve consequential behavior choices left by investigation. Reuse existing evidence and decisions; does not infer intent from external reports alone, establish a repository's standing responsibilities, plan implementation, or review a PR. Change workflow, step 2: after any evidence investigation and before clny-plan-implementation.
 metadata:
-  version: "0.10.6"
+  version: "0.10.8"
   status: "draft"
 ---
 
@@ -24,6 +24,8 @@ Infer the current stage and authority from the conversation. This skill owns pro
 Show a compact first plan view seeded from existing answers: who needs what, what this increment changes, its boundaries, what would demonstrate faithful delivery, and what evidence would show it helped. Expose confirmed intent, delegated choices, consequential assumptions, open decisions, and explicit deferrals. Omit empty categories. Use descriptive requirement titles; internal IDs alone are not a human view.
 
 During exploratory interviews the contract may live in chat; say where it lives. Before handing it to technical planning, consolidate it into a durable, accessible document. Use the [project's planning-record mapping](../clny-configure/references/planning-records.md) and the owner's selected destination, including an external work item or a repository document. Check whether the recipient's checkout can access it; a locally saved, ignored file is not automatically distributed. Preserve explicit read-only boundaries: if saving is not authorized, identify the narrow persistence requirement rather than quietly writing or proceeding without it. Do not claim a chat update was saved to a file. Use the compact view and update material changes rather than repeatedly printing the entire contract. Read [product contract and handoff formats](references/plan-and-handoff.md) when consolidating or preparing a handoff.
+
+Read standing expectations from the project's owning guides. In the issue or configured work record, identify the consumer, the result they can observe, the operating conditions and boundaries that matter, and observations that would support or falsify the promise. Reuse adequate criteria. Preserve accepted requirements, delegated decisions and genuine unknowns. Leave an unsupported threshold open for the owner when it would change the promise.
 
 ## Preserve the shared intent contract
 

@@ -17,6 +17,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.10.8 — 2026-12-11
+
+Blocking: no. Delivery planning identifies the consumer outcome and evidence that could overturn the starting approach. Feature implementers diagnose failed outcomes and retest within their authority. Independent review examines case provenance and operating conditions. Resuming a PR after a guidance change reopens affected conclusions across the diff, and a new head requires a fresh verdict.
+
+No project action.
+
 ## 0.10.6 — 2026-12-08
 
 Blocking: no. Plans justify ownership and revisit it before copying a pattern for another consumer. Authors and reviewers check touched source modules for accurate, distinct responsibilities in one sentence of at most 200 characters. Test modules are exempt.

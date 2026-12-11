@@ -9,7 +9,7 @@ flowchart TD
     C -->|Intent settled| D
     B -->|Yes| D[Identify affected responsibilities from the actual change]
     D --> E[Check guidance, ADRs and evidence from review rounds]
-    E --> F[Check behavior, PR claims, documentation and outstanding commitments]
+    E --> F[Trace claims to consumer results, conditions and case provenance]
     E -->|Substantial rework discovered| R[Start or resume an independent investigation]
     F --> L[Verify diagram links at the current PR head]
     L --> M[Compare source module responsibilities with each other and the code]
@@ -22,6 +22,8 @@ flowchart TD
     G -->|Evidence unavailable| I[Identify the unverified claim and its effect on readiness]
     G -->|No actionable finding| J[Report readiness for the reviewed scope and revision]
 ```
+
+A fresh reviewer judges the cumulative diff against current guidance before reconciling earlier comments. A code change needs a new verdict, and a guidance change at the same head reopens affected conclusions. Implementation picks up repairable findings within delivery authority.
 
 A feature review explains what the design costs and what a simpler choice would trade away. For large initiatives, a passing slice can advance work on the branch while readiness for main awaits review of the integrated feature.
 

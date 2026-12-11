@@ -5,7 +5,13 @@ Start with an authorized issue, plan or small direct request. Finish with eviden
 ```mermaid
 flowchart TD
     M[Pick up authorized work and check migration advice] --> A[Implement and test]
-    A --> T[Check new terms and read each changed test]
+    M -->|Updated rule or follow-up edit| U[Recover issue and PR decisions and inspect the full diff]
+    U --> A
+    A --> Q{Does the consumer succeed under agreed conditions?}
+    Q -->|In-scope failure| V[Record failure, revise approach and retest]
+    V --> A
+    Q -->|Reserved decision or exhausted options| W[Present evidence, options and recommendation]
+    Q -->|Demonstrated or owner-excepted| T[Check new terms and read each changed test]
     T --> O[Describe the responsibility of each touched source module]
     O --> B[Draft PR and link diagram decisions to code or tests]
     B --> C{Independent review}
@@ -18,6 +24,8 @@ flowchart TD
     A -->|Substantial rework discovered| R
     D -->|Substantial rework discovered| R
 ```
+
+On a resumed PR, a changed rule reopens affected conclusions even at the same code head. A later code edit needs independent review of the new head. The issue records each criterion’s evidence, exception or gap so a successor can pick up the work.
 
 The first workflow to see discarded or substantially redone committed work [initiates the investigation](../clny-plan-implementation/references/decision-records.md#investigate-costly-rework). The work record lets later phases resume it and reuse the finding.
 

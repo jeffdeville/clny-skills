@@ -3,7 +3,7 @@ name: clny-plan-implementation
 description: >-
   Use when a product contract or agreed feature direction needs a repository-grounded implementation plan with reviewable increments, bounded agent assignments, documentation responsibilities, and validation procedures. Not for the initial product interview, implementing the plan, or a general documentation overhaul. Change workflow, step 3: after requirements are established and before implementation and clny-review-changes.
 metadata:
-  version: "0.10.6"
+  version: "0.10.8"
   status: "draft"
 ---
 
@@ -78,6 +78,8 @@ Turn product acceptance into concrete validation routes using project guidance. 
 Documentation is part of each affected increment. Identify the authoritative component guides, architecture explanations, validation procedures, and navigation that may need updates. Planned behavior stays labeled proposed until implemented. Require implementers to review actual documentation impact; a no-change conclusion can be justified. Do not postpone all documentation to a final cleanup phase or mandate a new guide for every changed folder.
 
 ## Plan correction evidence and recovery
+
+In the successor's plan, give the starting approach, the material uncertainty it tests, a feasible first observation and the result that would change the approach. Match the check to the claim. For example, correct component output can still reach the consumer too late. Reserve measurements of deployed performance for promises that depend on it and operations within scope.
 
 For a confirmed defect, plan a regression check that fails on the affected baseline and passes with the fix where feasible; state limits when that comparison is unavailable. Cover the reported symptom, working controls, affected permissions and boundaries, and an integrated outcome proportional to risk. Do not manufacture an exhaustive matrix unrelated to the failure.
 

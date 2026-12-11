@@ -4,7 +4,7 @@ Use `clny-plan-requirements` when a product choice still belongs to the owner. I
 
 ```mermaid
 flowchart TD
-    A[Read the request and existing agreements] --> B[Draft the behavior and acceptance scenarios]
+    A[Read the request and existing agreements] --> B[Identify the consumer, outcome, conditions and contrary evidence]
     B --> C{What prevents handoff?}
     C -->|Answerable from evidence| D[Investigate and revise the contract]
     D --> C
