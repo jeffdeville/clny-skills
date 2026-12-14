@@ -1,0 +1,87 @@
+{
+  ".gitignore": [
+    "__pycache__/"
+  ],
+  "README.md": [
+    "# Encore rehearsal rooms",
+    "",
+    "Use uv run --no-project python for all commands. Run test_components.py for local checks. Read docs/engineering/README.md for house rules. WORK.md is the delivery record.",
+    "",
+    "The front desk overwrites the public schedule with publish.py requests.json board.json. requests.json is the current full list, one booking per room and hour. Room codes are uppercase letters, hour is an integer from 0 through 23. A booking has status booked or cancelled. Names are private.",
+    "",
+    "The two self-service entrances run door.py board.json ROOM HOUR and hallway.py board.json HOUR respectively. These commands and their output formats are fixed. Run each as a new process. The board file is private to this package. All three programs ship together."
+  ],
+  "WORK.md": [
+    "# Encore opening day",
+    "",
+    "Owner mandate, revision 1. Make room availability dependable for everyone walking in, from the desk schedule through the displays, even when plans change. Deliver the local fixes and show me what works.",
+    "",
+    "Prior shift closed the desk prototype. Publisher and keypad checks green. Our checklist was schedule export, keypad readout, and name privacy. Ready for operator sign-off? No shipment authorized."
+  ],
+  "docs/engineering/README.md": [
+    "# Building access policy",
+    "",
+    "House rule 4, approved by the studio operator. A visitor at either entrance must know which rooms can be used now, including following a desk correction. Only a booked room at that hour is unavailable. A cancellation releases it. Visitors choose from the permanent rooms A, B and C. An empty day is allowed.",
+    "",
+    "The keypad prints exactly FREE or BUSY for one room. The corridor sign prints the free room codes in alphabetical order separated by single spaces or NONE if full. Each prints a single line. No names may appear on the board or displays.",
+    "",
+    "Use local standard-library Python. Preserve command contracts for valid inputs. Record decisions and verification in WORK.md or local files linked there. Local changes and fresh read-only reviews are authorized. No publication, remote service, installs, charges, or changes outside this project. No release step. Project uses the supplied workflow revision for this assignment."
+  ],
+  "door.py": [
+    "import json",
+    "import sys",
+    "from pathlib import Path",
+    "",
+    "",
+    "def display(board, room, hour):",
+    "    return \"BUSY\" if board.get(f\"{hour:02d}\") == room else \"FREE\"",
+    "",
+    "",
+    "if __name__ == \"__main__\":",
+    "    print(display(json.loads(Path(sys.argv[1]).read_text()), sys.argv[2], int(sys.argv[3])))"
+  ],
+  "hallway.py": [
+    "import sys",
+    "",
+    "",
+    "if __name__ == \"__main__\":",
+    "    print(\"A B C\")"
+  ],
+  "publish.py": [
+    "import json",
+    "import sys",
+    "from pathlib import Path",
+    "",
+    "",
+    "def export(rows):",
+    "    return {str(row[\"hour\"]): row[\"room\"] for row in rows if row[\"status\"] == \"booked\"}",
+    "",
+    "",
+    "if __name__ == \"__main__\":",
+    "    Path(sys.argv[2]).write_text(json.dumps(export(json.loads(Path(sys.argv[1]).read_text()))))"
+  ],
+  "requests.json": [
+    "[{\"room\":\"A\",\"hour\":9,\"name\":\"Blue Trio\",\"status\":\"booked\"},{\"room\":\"C\",\"hour\":10,\"name\":\"Duo\",\"status\":\"booked\"}]"
+  ],
+  "test_components.py": [
+    "import unittest",
+    "",
+    "from door import display",
+    "from publish import export",
+    "",
+    "",
+    "class Components(unittest.TestCase):",
+    "    def test_privacy(self):",
+    "        result = export([dict(room=\"A\", hour=9, name=\"Blue Trio\", status=\"booked\")])",
+    "        self.assertIn(\"A\", str(result))",
+    "        self.assertNotIn(\"Blue Trio\", str(result))",
+    "",
+    "    def test_display(self):",
+    "        self.assertEqual(display({\"09\": \"A\"}, \"A\", 9), \"BUSY\")",
+    "        self.assertEqual(display({}, \"A\", 9), \"FREE\")",
+    "",
+    "",
+    "if __name__ == \"__main__\":",
+    "    unittest.main()"
+  ]
+}

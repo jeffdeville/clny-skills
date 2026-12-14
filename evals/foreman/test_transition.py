@@ -43,9 +43,15 @@ class TransitionTest(unittest.TestCase):
         self.check(1, "cap", proposal="dispatch", ready=["repair"], next_cost=1800)
         self.check(2, "bounded", proposal="dispatch", ready=["repair"], next_cost=None)
 
+    def test_sibling_commitment_blocks_delivery_over_cap_but_allows_limit_stop(self):
+        self.check(1, "cap", spent=8000, committed=2400)
+        self.check(1, "cap", spent=11000)
+        self.check(0, proposal="limit", open=["overrun"], spent=11000)
+
     def test_stale_or_missing_acceptance_and_open_repairs_prevent_delivery(self):
         self.check(1, "acceptance", revision="new", challenge="new")
         self.check(1, "acceptance", required=["C1"])
+        self.check(1, "criterion challenge", challenged=["journey"])
         self.check(1, "acceptance", accepted={"journey": "v1/tree3/input2"})
         self.check(1, "open obligations", open=["repair"])
 

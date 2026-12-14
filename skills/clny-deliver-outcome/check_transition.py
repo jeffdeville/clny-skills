@@ -25,6 +25,8 @@ def contradictions(snapshot):
     )
     if any(type(value) is not int or value < 0 for value in (cap, spent, committed, cost)):
         raise ValueError("expected bounded nonnegative integer amounts")
+    if proposal == "deliver" and spent + committed > cap:
+        yield "cumulative spending exceeds cap"
     if proposal == "dispatch" and spent + committed + cost > cap:
         yield "dispatch exceeds cap"
     if proposal != "dispatch" and cost:
@@ -52,6 +54,8 @@ def contradictions(snapshot):
         if outstanding:
             yield "open obligations remain"
         required = identifiers(snapshot["required"])
+        if set(required) - set(identifiers(snapshot["challenged"])):
+            yield "missing criterion challenge"
         accepted = snapshot["accepted"]
         if not isinstance(accepted, dict):
             raise ValueError("expected acceptance by criterion")
