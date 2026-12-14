@@ -39,6 +39,7 @@ Before creating or updating, reread the canonical record and recent entries. Mat
 Keep this short current view above the history. Link stable sources instead of copying mutable state. Refresh before waiting, on handoff and after consequential effects. Verify the update. Within a local-only mandate use the authorized project record and disclose its reach.
 
 - Original mandate, mode, consumer, contract revision and owner-approved amendments
+- Control state by scope (active, paused, cancelled), owner instruction and exact resumption condition
 - Foreman, active assignments, last confirmed ownership and exact artifact revisions
 - Authority, exclusions, cumulative paid and outstanding commitments, remaining cap, metering gaps
 - [Criterion notebooks](foreman.md#criterion-notebook), latest failed and passed checks, remaining obligations
@@ -47,3 +48,21 @@ Keep this short current view above the history. Link stable sources instead of c
 - Next independent review, proposed disposition, challenge and resolution
 
 A replacement should be able to identify the first safe operation without the transcript. Check a stale summary against the appended decisions and destination before acting. Repair only the summary when the effect already exists.
+
+## Check a proposed transition
+
+For a contested close or replay across iterations, derive this disposable JSON snapshot from the record. Run [check_transition.py](check_transition.py) with Python 3 and the snapshot path. Without Python, check the same invariants manually. Resolve contradictions before acting. Never persist a competing source of truth.
+
+```json
+{
+  "control": "active", "proposal": "deliver",
+  "cap": 10000, "spent": 6200, "committed": 2400, "next_cost": 0,
+  "answered": ["D1/r1"], "applied": ["D1/r1"],
+  "ready": [], "open": [],
+  "revision": "v1/tree3/input2", "required": ["C1", "journey"],
+  "accepted": {"C1": "v1/tree3/input2", "journey": "v1/tree3/input2"},
+  "challenge": "v1/tree3/input2"
+}
+```
+
+Use one scope, integer minor currency units and a bounded incremental cost excluding existing commitments. Keep unknowns explicit and hold unbounded charges. Include each authorized actionable answer revision once and every actual application across iterations, retaining duplicates. Reconcile superseded or blocked answers separately. List ready independent actions and all unresolved obligations. Bind acceptance and independent stop review to the full contract, artifact and evidence revision. Include the integrated journey in required claims. Proposals are dispatch, deliver, await, limit or exhausted. A pause or cancellation needs no permission from the checker. Exit 1 means contradiction, 2 invalid input, 0 only internal consistency. A reviewer must still check the source, missing work, actual receipts, remaining alternatives and the claimed stop reason.
