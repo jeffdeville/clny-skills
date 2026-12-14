@@ -44,9 +44,16 @@ def suite_version(revision):
         if not match:
             raise SystemExit(f"Missing numeric suite version in {entry}")
         versions.add(match[1])
-    if len(entries) != 6 or len(versions) != 1:
-        raise SystemExit("Expected six skills at one reviewed suite version")
-    return versions.pop()
+    if len(versions) != 1:
+        raise SystemExit("Expected one reviewed suite version")
+    version = versions.pop()
+    # Publication replays historical revisions using today's verifier.
+    includes_outcome = tuple(map(int, version.split("."))) >= (0, 11, 0)
+    expected_count = 7 if includes_outcome else 6
+    outcome_present = "skills/clny-deliver-outcome/SKILL.md" in entries
+    if len(entries) != expected_count or outcome_present != includes_outcome:
+        raise SystemExit(f"Expected {expected_count} skills for suite {version}")
+    return version
 
 
 @dataclass(frozen=True)

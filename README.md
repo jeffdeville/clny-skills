@@ -4,13 +4,19 @@ Portable delivery skills for Codex and Claude Code. Investigate intended behavio
 
 ## Workflows and order
 
-There are two workflows. Each skill states its workflow and position at the top.
+There are three workflows. Each skill states its workflow and position at the top.
 
 **Repository workflow.** Run Configure to reassess the project from its entry points, even with a completed charter. Name a topic to investigate and revise its standing guidance.
 
 | Skill | Responsibility |
 | --- | --- |
 | [clny-configure](skills/clny-configure/README.md) | Establish the charter of what the repository is responsible for; establish missing guidance or reconcile existing repository and inline explanations. |
+
+**Outcome workflow (experimental).** For a delegated business result spanning multiple investigations or changes, start here. This coordinator uses the existing workflows as needed.
+
+| Skill | Responsibility |
+| --- | --- |
+| [clny-deliver-outcome](skills/clny-deliver-outcome/README.md) | Choose and coordinate bounded work, check guidance before delegation, keep linked journals and evaluate the combined result. |
 
 **Change workflow.** Start at the first unresolved decision. Answer read-only questions directly. A small authorized edit with settled intent can proceed directly to implementation and proportionate verification. See the [routing guidance](skills/clny-find-requirements/references/intent-contract.md#choose-the-smallest-useful-next-step).
 
@@ -26,7 +32,7 @@ An authorized change with settled intent can start at step 4. A request for new 
 
 The [shared intent contract](skills/clny-find-requirements/references/intent-contract.md) preserves requirements, discretion, and evidence limits. Every change explicitly reviews affected documentation, including inline explanations. Required corrections accompany the change; a justified no-edit conclusion is valid.
 
-Guidance starts from a [repository charter](skills/clny-configure/references/repository-charter.md): the business functions the repository carries and the owner's recorded decisions about each, including what was declined. The guidance skill reads the charter's state from the repository instead of being told whether a setup is new, and interviews the owner only on the difference. The six skills share one version. A configured repository records the version it satisfied, and omits that version during first configuration. When the installed suite is newer, skills summarize intervening releases and offer to update the repository. When the repository is newer, they preserve its charter and suggest updating the installation. See the [suite changelog](skills/clny-configure/references/changelog.md). A practice the owner adopts but that does not yet exist is recorded as such and becomes an ordinary change request.
+Guidance starts from a [repository charter](skills/clny-configure/references/repository-charter.md): the business functions the repository carries and the owner's recorded decisions about each, including what was declined. The guidance skill reads the charter's state from the repository instead of being told whether a setup is new, and interviews the owner only on the difference. The skills share one version. A configured repository records the version it satisfied, and omits that version during first configuration. When the installed suite is newer, skills summarize intervening releases and offer to update the repository. When the repository is newer, they preserve its charter and suggest updating the installation. See the [suite changelog](skills/clny-configure/references/changelog.md). A practice the owner adopts but that does not yet exist is recorded as such and becomes an ordinary change request.
 
 Project engineering guidance owns reflection triggers and consequential project conventions. A fresh strategist compares approaches from the requirements and project guidance. The original chat reconciles that assessment with earlier suggestions and returns a decision brief, illustrating changed boundaries and consequential behavior as needed. Configure, planning acceptance, and final review of every PR check that a human can judge consequential changes and an editor can find the rules and checks that govern them. Requirements planning surfaces a materially cheaper, narrower promise for the owner to judge. For large initiatives, implementation planning sequences decisions and defaults to one draft PR with reviewable increments. Implementation handoffs require independent review of each bounded increment or PR. Large initiatives also require whole-feature review before the first main merge. Review explains feature costs and compares credible simpler approaches. Guidance revalidation examines relevant changes since the last supported assessment; use alone does not renew a rule. See the [decision-record contract](skills/clny-plan-implementation/references/decision-records.md) and [revalidation procedure](skills/clny-configure/references/project-decisions.md).
 
@@ -105,11 +111,11 @@ for skill in "$PWD"/skills/clny-*; do
 done
 ```
 
-Alternatively copy all six directories into the relevant skills directory; copied installations must be refreshed after updates. Restart the client and verify that all six names appear. In Codex invoke `$clny-find-requirements`; in Claude Code invoke `/clny-find-requirements`. Automatic selection is also allowed.
+Alternatively copy all seven directories into the relevant skills directory; copied installations must be refreshed after updates. Restart the client and verify that all seven names appear. In Codex invoke `$clny-find-requirements`; in Claude Code invoke `/clny-find-requirements`. Automatic selection is also allowed.
 
-For project-scoped use, copy all six directories into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code, following your repository's policy. Avoid duplicate installations of the same names.
+For project-scoped use, copy all seven directories into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code, following your repository's policy. Avoid duplicate installations of the same names.
 
-When upgrading a linked installation from 0.8.x, also link the new `skills/clny-implement-change` directory into each client’s skill root alongside its siblings.
+When upgrading a linked installation from before 0.11.0, rerun the link loop to add `skills/clny-deliver-outcome`. When upgrading from 0.8.x, also link the new `skills/clny-implement-change` directory into each client’s skill root alongside its siblings.
 
 To update a linked installation, run `git pull --ff-only` in this checkout and start a fresh client session. Keep the checkout at the same location or recreate its links. Each computer has its own clone and installation; no private tickets, credentials, or machine settings belong in this repo.
 

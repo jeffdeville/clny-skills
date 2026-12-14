@@ -1,6 +1,6 @@
 # Suite changelog
 
-The six clny skills share one version, carried in every skill's frontmatter. A configured repository records the version it last satisfied in its charter marker. This file ships with the installed skills so that a repository's version can be compared with the installed one.
+The clny skills share one version, carried in every skill's frontmatter. A configured repository records the version it last satisfied in its charter marker. This file ships with the installed skills so that a repository's version can be compared with the installed one.
 
 ## When versions differ
 
@@ -16,6 +16,12 @@ Compare the recorded version with the installed suite before applying migration 
 ## Writing an entry
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
+
+## 0.11.0 — 2026-12-14
+
+Blocking: no. The experimental clny-deliver-outcome workflow coordinates independent investigations and changes, checks guidance at each scope, and keeps linked journals for resumption. Existing change steps retain their authority.
+
+Acceptance: No project action. For a manual installation, link or copy the new skill alongside its siblings to try it.
 
 ## 0.10.9 — 2026-12-11
 
