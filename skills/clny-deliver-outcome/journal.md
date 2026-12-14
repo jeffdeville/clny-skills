@@ -33,3 +33,17 @@ Opening link, exact versions and conditions, actions taken, measurements with de
 Keep the next trial's plan in its **next opening**. A required tracker next action can identify the pending decision and owner. Preserve prior entries and link corrections.
 
 Before creating or updating, reread the canonical record and recent entries. Match existing children by parent and purpose, check the stable key and preserve concurrent edits. Verify writes by reading them back. After interruption or an uncertain response inspect actual artifacts, commits and external effects before retrying. Reconcile a missing parent link from the child's verified close without repeating work. If publication is unavailable or unauthorized, retain the exact proposed entry and destination in an approved durable location or return them in the handoff. Mark publication pending. Do not claim a shared checkpoint or dispatch work requiring it.
+
+## Replacement checkpoint
+
+Keep this short current view above the history. Link stable sources instead of copying mutable state. Refresh before waiting, on handoff and after consequential effects. Verify the update. Within a local-only mandate use the authorized project record and disclose its reach.
+
+- Original mandate, mode, consumer, contract revision and owner-approved amendments
+- Foreman, active assignments, last confirmed ownership and exact artifact revisions
+- Authority, exclusions, cumulative paid and outstanding commitments, remaining cap, metering gaps
+- [Criterion notebooks](foreman.md#criterion-notebook), latest failed and passed checks, remaining obligations
+- Pending decision IDs with affected criteria, applied answer revisions and supersessions
+- Operation identities, last verified effects or uncertain receipts, next executable action and owner
+- Next independent review, proposed disposition, challenge and resolution
+
+A replacement should be able to identify the first safe operation without the transcript. Check a stale summary against the appended decisions and destination before acting. Repair only the summary when the effect already exists.

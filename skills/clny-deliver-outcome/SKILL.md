@@ -13,9 +13,11 @@ metadata:
 
 ## Start or resume
 
+Act as Foreman. Apply [Foreman decisions](foreman.md) at intake, on every reply and before any proposed stop. Preserve advice-only and plan-only boundaries. Honor cancellation or pause immediately.
+
 1. Read the request, project entry points, charter, [version guidance](../clny-configure/references/changelog.md#when-versions-differ), applicable decisions and [planning records](../clny-configure/references/planning-records.md). Recover the parent, children and actual effects using the [journal](journal.md) before creating anything. Resume an open iteration at its last verified point.
 2. Establish the promised deliverable, consumer, baseline, hard constraints, preferences in conflict, decision authority, resource envelope and stop conditions. Distinguish what may be changed, tried, published, spent, deployed or merged. Use existing evidence and explicit owner choices. Recover unclear existing intent via [Find Requirements](../clny-find-requirements/SKILL.md) and settle consequential feature choices via [Plan Requirements](../clny-plan-requirements/SKILL.md). Preserve unresolved limits. Avoid a new interview for settled choices.
-3. Open the parent iteration before trials or changes. Define how each success claim can be disproved, what acceptable evidence looks like, and what would justify stopping improvement. For a broad mandate include the integrated user journey, baseline regression checks and trade-offs. A narrow comparison gets only criteria that can affect its decision.
+3. Reconstruct the promise independently and open a [notebook](foreman.md#criterion-notebook) for each material criterion. Open the parent iteration before trials or changes. Define how each success claim can be disproved, what acceptable evidence looks like, and what would justify stopping improvement. For a broad mandate include the integrated user journey, baseline regression checks and trade-offs. A narrow comparison gets only criteria that can affect its decision.
 
 ## Check guidance where it matters
 
@@ -29,7 +31,7 @@ For a material gap in standing policy, invoke [Configure](../clny-configure/SKIL
 - Give each child a linked journal, owner, bounded mandate, parent baseline and revision, inputs, guidance, exclusions, disproof test, stop rule and permitted writes. For independent edits use isolated worktrees on identified bases when supported. Delegate to separate contexts when available and permitted, otherwise run sequentially. Keep shared edits with one owner. Further subdivision needs the same checks and a strictly smaller scope.
 - Run the child procedure below. Continue other independent work when one child stalls. Collect actual results, including failed trials. Check that guidance, evidence and revisions still apply. Resolve conflicts and redo only affected checks. When evidence changes priorities, update the dependency map and mark invalidated conclusions with reasons.
 - Evaluate the combined result against the parent criteria. For delivery, exercise the actual consumer on the integrated revision under the agreed conditions. Compare before and after and obtain required whole-feature review before merge. For advice, check whether the evidence distinguishes the alternatives and state key limitations. Child completion alone closes no parent criterion.
-- Close this iteration with findings. If a worthwhile authorized attempt remains, open another iteration and choose its work there. Otherwise report the result, evidence by criterion, exceptions, remaining risks and disposition. If work needs a reserved decision, resources are exhausted or no credible remedy remains, report the specific gap and options. Never call a blocked outcome delivered.
+- Challenge any proposed stop under [the decision procedure](foreman.md#decide-whether-to-continue). Close this iteration with findings. If a worthwhile authorized attempt remains, open another iteration and choose its work there. Otherwise report the result, evidence by criterion, exceptions, remaining risks and disposition. If work needs a reserved decision, resources are exhausted or no credible remedy remains, report the specific gap and options. Never call a blocked outcome delivered.
 
 ## Run a child iteration
 

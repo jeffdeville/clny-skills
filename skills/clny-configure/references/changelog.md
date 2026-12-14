@@ -19,7 +19,7 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 ## 0.11.0 — 2026-12-14
 
-Blocking: no. The experimental clny-deliver-outcome workflow coordinates independent investigations and changes, checks guidance at each scope, and keeps linked journals for resumption. Existing change steps retain their authority.
+Blocking: no. The experimental clny-deliver-outcome workflow coordinates independent investigations and changes, checks guidance at each scope, and keeps linked journals for resumption. The Foreman records independent criterion challenges, reconciles replies against actual effects and requires independent stop review. Existing change steps retain their authority.
 
 Acceptance: No project action. For a manual installation, link or copy the new skill alongside its siblings to try it.
 

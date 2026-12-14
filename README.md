@@ -16,7 +16,7 @@ There are three workflows. Each skill states its workflow and position at the to
 
 | Skill | Responsibility |
 | --- | --- |
-| [clny-deliver-outcome](skills/clny-deliver-outcome/README.md) | Choose and coordinate bounded work, check guidance before delegation, keep linked journals and evaluate the combined result. |
+| [clny-deliver-outcome](skills/clny-deliver-outcome/README.md) | Recover delegated work, challenge each criterion, repair failures and independently verify the combined result. |
 
 **Change workflow.** Start at the first unresolved decision. Answer read-only questions directly. A small authorized edit with settled intent can proceed directly to implementation and proportionate verification. See the [routing guidance](skills/clny-find-requirements/references/intent-contract.md#choose-the-smallest-useful-next-step).
 
