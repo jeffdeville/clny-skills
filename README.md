@@ -49,7 +49,7 @@ uv run --no-project python skills/clny-configure/scripts/install_guides.py \
   --destination /path/to/project/docs/shared-guides/clny-0.8.2 swift python naming
 ```
 
-Link the resulting `<component>/guide.md` paths and any scoped exceptions from the engineering map. The snapshot carries its adoption rules, required local links, linked assets and a manifest of hashes. Repeating an identical install is safe. Choose a fresh directory for an upgrade, compare changed obligations and carry forward local decisions before switching the map. The six linked or copied workflow directories already include the whole catalog. A separate snapshot is useful when the project wants to pin its guidance independently of the workflow.
+Link the resulting `<component>/guide.md` paths and any scoped exceptions from the engineering map. The snapshot carries its adoption rules, required local links, linked assets and a manifest of hashes. Repeating an identical install is safe. Choose a fresh directory for an upgrade, compare changed obligations and carry forward local decisions before switching the map. The linked or copied workflow directories already include the whole catalog. A separate snapshot is useful when the project wants to pin its guidance independently of the workflow.
 
 For a reviewer-facing example, see [how to write a pull request description](skills/clny-implement-change/references/pr-descriptions.md).
 
