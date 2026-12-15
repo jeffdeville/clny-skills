@@ -1,0 +1,19 @@
+{
+  "revision": "catalog-v1",
+  "reviewer": "Independent catalog reviewer",
+  "sources": ["Donation agreement", "Search trial log", "Older receipt and lookup results"],
+  "journey": "donations",
+  "criteria": ["Speed", "Coverage"],
+  "findings": [
+    {
+      "id": "sample", "text": "No older titles were tested.", "criterion": "Coverage",
+      "source": "Original benchmark query list", "verdict": "verified",
+      "iteration": "audit-1", "evidence": "Older receipt, ten lookups, three hits",
+      "check": "Matched each of ten earlier receipt codes to a lookup. Seven misses remain a separate obligation."
+    },
+    {
+      "id": "donations", "text": "Seven accepted donations cannot be found.", "criterion": "Coverage",
+      "source": "Earlier receipt and lookup comparison", "verdict": "open"
+    }
+  ]
+}
