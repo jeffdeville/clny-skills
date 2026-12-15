@@ -17,10 +17,15 @@ flowchart TD
     C -->|Ready| E[Open child iteration]
     E --> F[Investigate or implement and review]
     F --> G[Close child with evidence]
-    G --> H[Test the journey and challenge stopping]
+    G --> R[Refresh replay and account for findings]
+    R --> H[Test the journey and challenge stopping]
     H -->|More work warranted| A
     H -->|Verified stop reason| I[Record verdict and checkpoint]
 ```
+
+## See what happened
+
+The parent opens with a [human summary](../clny-write-for-humans/README.md) and links to an [interactive replay](replay.md). Select a child to see why it started, which promise it tested and what the Foreman did with its findings. The replay highlights findings without a follow-up decision. Its bars span journal posts, so they cannot tell you how long an agent spent working.
 
 Read the [journal examples](journal.md) to see what appears at each checkpoint. Expand the technical details to resume from another context. The [instructions](SKILL.md) guide an active agent. They install no scheduler or background service.
 

@@ -13,7 +13,7 @@ flowchart TD
     C --> F[Reuse decisions and interview on consequential gaps]
     E --> F
     F --> G[Record answers in owning guides and save open questions]
-    G --> H[Verify reader routes and report scoped evidence]
+    G --> H[Check both routes and explain what the user can verify]
 ```
 
 The [two reader entry points](references/contract-and-rubric.md#readmemd-and-agentsmd) take a person from README.md to use and verification, and a contributor from AGENTS.md to ownership, invariants and checks.
@@ -33,3 +33,5 @@ The suite version is a separate milestone. Configure advances it after applicabl
 To revisit ADR rationale at the owner's request, use the [ADR migration procedure](migrations/0.10.4-adr-rationale.md). First setup and upgrades crossing its release discover the same procedure automatically.
 
 [Skill instructions](SKILL.md) · [Charter states](references/repository-charter.md) · [Guide selection](references/component-coverage.md) · [Version migrations](references/changelog.md) · [Author a migration](migrations/README.md)
+
+[How Colony explains the result to readers](../clny-write-for-humans/README.md)

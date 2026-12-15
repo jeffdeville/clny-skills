@@ -3,13 +3,15 @@ name: clny-deliver-outcome
 description: >-
   Coordinate a delegated business outcome across multiple investigations or changes. Use when the owner delegates choosing and pursuing the work needed for an outcome, or explicitly requests nested delivery loops. Experimental outcome workflow. Route a bounded change, review or ordinary question directly to its existing workflow.
 metadata:
-  version: "0.11.0"
+  version: "0.12.0"
   status: draft
 ---
 
 # Deliver an outcome
 
 **Where this fits.** Optional outcome workflow, coordinating the repository and change workflows. You own the business result until delivery, a justified stop or handoff. An investigation can finish with a recommendation. Choosing and implementing a solution additionally requires regression and integration evidence. Never silently expand one mandate into the other.
+
+Apply [Write for humans](../clny-write-for-humans/SKILL.md) to every reader-facing output. Lead issues and PRs with the result, a concrete example, what remains and who acts next. Keep operational details below. Make the parent understandable without opening a link.
 
 ## Start or resume
 
@@ -32,6 +34,10 @@ For a material gap in standing policy, invoke [Configure](../clny-configure/SKIL
 - Run the child procedure below. Continue other independent work when one child stalls. Collect actual results, including failed trials. Check that guidance, evidence and revisions still apply. Resolve conflicts and redo only affected checks. When evidence changes priorities, update the dependency map and mark invalidated conclusions with reasons.
 - Evaluate the combined result against the parent criteria. For delivery, exercise the actual consumer on the integrated revision under the agreed conditions. Compare before and after and obtain required whole-feature review before merge. For advice, check whether the evidence distinguishes the alternatives and state key limitations. Child completion alone closes no parent criterion.
 - Challenge any proposed stop under [the decision procedure](foreman.md#decide-whether-to-continue). Close this iteration with findings. If a worthwhile authorized attempt remains, open another iteration and choose its work there. Otherwise report the result, evidence by criterion, exceptions, remaining risks and disposition. If work needs a reserved decision, resources are exhausted or no credible remedy remains, report the specific gap and options. Never call a blocked outcome delivered.
+
+## Show the work
+
+At each parent opening, child return and parent checkpoint, refresh the [journal and replay](journal.md#keep-the-replay-current) as part of the same operation. The Foreman owns the combined view. Before declaring delivery, reconcile missing follow-up and open assignments with the original criteria, then provide the readable summary and interactive replay within existing disclosure authority. Never delay a hard stop.
 
 ## Run a child iteration
 

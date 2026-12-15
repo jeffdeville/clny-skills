@@ -3,13 +3,15 @@ name: clny-review-changes
 description: >-
   Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 5: after a change exists.
 metadata:
-  version: "0.11.0"
+  version: "0.12.0"
   status: draft
 ---
 
 # Review changes
 
 **Where this fits.** Change workflow, step 5 of 5. Before: an implemented change or PR. If its requirements are unclear, go back to `clny-find-requirements` and resume here. Findings about guidance or the charter go to `clny-configure`.
+
+Apply [Write for humans](../clny-write-for-humans/SKILL.md) before presenting or updating anything intended for people.
 
 Understand the requirement before judging whether a change satisfies it. Assess actual behavior and evidence, not only the diff's style or the author's stated solution.
 
