@@ -19,6 +19,30 @@ The standard-library command reads a Markdown journal or JSON file and replaces 
 - Exit 0 means the replay was written. With `--check`, exit 1 also writes the replay and lists open findings or review gaps. This is expected while work continues, including in this example. Old indexes still render. Missing IDs or an absent review prevent clearance.
 - Exit 2 means invalid input or a write failure. An older replay may still exist. Mark it stale, repair the source and regenerate. Respect pauses and scope. If generation or sharing is unavailable, keep the readable table and approved index in the handoff, name the missing artifact and continue permitted work.
 
+## Append a decision
+
+One Foreman owns the directory. Start when the parent opens. After each decision update the index, then append the approved explanation. Keep the directory outside the skill installation. Example commands assume the journal and script are in the current directory.
+
+```sh
+python3 replay.py index.json replay.html --history decisions --head start --record "Open the investigation" --check
+```
+
+Save the printed History head in the parent checkpoint outside the directory, including on exit 1. Set HEAD_RECEIPT to that exact hash before the next command. For the next assignment or correction replace the explanation. Include the separate review when available.
+
+```sh
+python3 replay.py index.json replay.html --history decisions --head "$HEAD_RECEIPT" --record "Reassign import after the restart test failed" --check
+```
+
+After recording the final review, refresh HEAD_RECEIPT. Verify from a fresh context without appending.
+
+```sh
+python3 replay.py index.json replay.html --history decisions --head "$HEAD_RECEIPT" --review review.json --check
+```
+
+Require this read-only check for delivery. The example without history above checks a snapshot only. Keep one complete directory per outcome. The renderer links each numbered checkpoint to the previous file’s SHA-256 and creates new files exclusively. A repeated identical decision is safe. A stale writer, changed record, missing checkpoint or disagreement with the saved receipt requires reconciliation. Recover from a known good copy or record a gap. Never start over to hide a mismatch. Keep earlier receipts when the HTML is refreshed. If rendering fails after append, use the printed receipt to retry. Use a local filesystem supporting hard links or preserve the decision in the source journal and report history verification pending.
+
+Record original public findings under stable IDs. Append a correction as a new linked finding instead of changing the old text. Preserve the earlier obligation and its disposition. For a historical import use `--at` with the original offset timestamp and identify reconstruction and missing evidence. Live capture defaults to UTC. A snapshot cannot reconstruct changes between captures. The replay contains previous disclosures too. Review every entry before sharing. This detects changes against a separately retained receipt. It cannot protect against replacement of both history and receipt, establish reviewer identity or authorize publication.
+
 ## What to record
 
 Use the [working example](example.md) as the schema. Give each iteration a stable ID from its journal key. Use the exact parent iteration ID, or null for a Foreman round. Include the role, a descriptive title, trigger, affected criteria and next decision. Use the same criterion names across rows. Name the role responsible for the next step. Link the opening, return, and relevant issue or PR by meaningful title where authorized. Local-only evidence can use an empty link list and a named journal section in the result.
