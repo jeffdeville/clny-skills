@@ -3,13 +3,15 @@ name: clny-configure
 description: >-
   Use when establishing, auditing, or maintaining a repository's guidance hierarchy, including the charter of what the repository is responsible for, its entry point, architecture rules, component guides, and validation instructions, or reconciling that guidance with a proposed or completed change. Interviews the owner about the repository's standing responsibilities. Not for interviews about a specific change, implementation task decomposition, or changing application behavior. Repository workflow: rerun across the project or investigate a named guidance gap; the change workflow reads what it maintains.
 metadata:
-  version: "0.11.0"
+  version: "0.12.0"
   status: "draft"
 ---
 
 # Configure
 
 **Where this fits.** Repository workflow, separate from the change workflow. Run it at any time to reassess the project, or name a topic to revisit with the owner. Planning and review read the guidance it maintains and send charter and guidance findings back here.
+
+Apply [Write for humans](../clny-write-for-humans/SKILL.md) before presenting or updating anything intended for people.
 
 Make repository guidance discoverable, coherent, and trustworthy for a fresh planner or implementer. Produce a maintained map of authoritative explanations, not a duplicate manual or a README in every directory.
 

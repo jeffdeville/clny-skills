@@ -20,7 +20,7 @@ flowchart TD
     S --> G
     G -->|Material issue| H[Report the scenario, consequence and evidence]
     G -->|Evidence unavailable| I[Identify the unverified claim and its effect on readiness]
-    G -->|No actionable finding| J[Report readiness for the reviewed scope and revision]
+    G -->|No actionable finding| J[Explain what users can rely on and where the evidence ends]
 ```
 
 A fresh reviewer judges the cumulative diff against current guidance before reconciling earlier comments. A code change needs a new verdict, and a guidance change at the same head reopens affected conclusions. Implementation picks up repairable findings within delivery authority.
@@ -36,3 +36,5 @@ A trace can show that the author’s session accessed a registered guide. The re
 [Skill instructions](SKILL.md) · [Guidance-read evidence](../clny-configure/references/guidance-tracing.md) · [Optional commit gate](references/local-review-gate.md) · [Recover unclear intent](../clny-find-requirements/README.md)
 
 Read every new or materially changed function in full and apply the [single-level-of-abstraction and naming check](../clny-configure/references/guides/naming/guide.md#read-a-whole-function).
+
+[How Colony explains the result to readers](../clny-write-for-humans/README.md)

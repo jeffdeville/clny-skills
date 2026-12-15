@@ -14,7 +14,7 @@ flowchart TD
     Q -->|Reserved decision or exhausted options| W[Present evidence, options and recommendation]
     Q -->|Demonstrated or owner-excepted| T[Check new terms and read each changed test]
     T --> O[Describe the responsibility of each touched source module]
-    O --> B[Draft PR and link diagram decisions to code or tests]
+    O --> B[Lead with the user result and link decisions to code]
     B --> C{Independent review}
     C -->|Routine repair| A
     C -->|Material redesign| F[Human decides before rework]
@@ -34,3 +34,5 @@ The first workflow to see discarded or substantially redone committed work [init
 [Implementation instructions](SKILL.md) · [Write the PR description](references/pr-descriptions.md) · [Independent review](../clny-review-changes/README.md)
 
 Read every new or materially changed function in full and apply the [single-level-of-abstraction and naming check](../clny-configure/references/guides/naming/guide.md#read-a-whole-function).
+
+[How Colony explains the result to readers](../clny-write-for-humans/README.md)

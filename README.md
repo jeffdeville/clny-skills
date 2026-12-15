@@ -4,7 +4,13 @@ Portable delivery skills for Codex and Claude Code. Investigate intended behavio
 
 ## Workflows and order
 
-There are three workflows. Each skill states its workflow and position at the top.
+Three delivery workflows share a writing step. You can also use it on its own.
+
+| Skill | When to use it |
+| --- | --- |
+| [clny-write-for-humans](skills/clny-write-for-humans/README.md) | Before sharing anything a person will read. Lead with the outcome, show a concrete example and explain what remains open. In issues and PRs put agent details second. Keep README and AGENTS separate. |
+
+Try “Use clny-write-for-humans to rewrite this issue so a maintainer can decide what to do without opening its links.”
 
 **Repository workflow.** Run Configure to reassess the project from its entry points, even with a completed charter. Name a topic to investigate and revise its standing guidance.
 
@@ -16,7 +22,7 @@ There are three workflows. Each skill states its workflow and position at the to
 
 | Skill | Responsibility |
 | --- | --- |
-| [clny-deliver-outcome](skills/clny-deliver-outcome/README.md) | Recover delegated work, challenge each criterion, repair failures and independently verify the combined result. |
+| [clny-deliver-outcome](skills/clny-deliver-outcome/README.md) | Trace who did what, why each investigation started, what it found and which findings still need action. Challenge each criterion and verify the combined result. |
 
 **Change workflow.** Start at the first unresolved decision. Answer read-only questions directly. A small authorized edit with settled intent can proceed directly to implementation and proportionate verification. See the [routing guidance](skills/clny-find-requirements/references/intent-contract.md#choose-the-smallest-useful-next-step).
 
@@ -111,11 +117,11 @@ for skill in "$PWD"/skills/clny-*; do
 done
 ```
 
-Alternatively copy all seven directories into the relevant skills directory; copied installations must be refreshed after updates. Restart the client and verify that all seven names appear. In Codex invoke `$clny-find-requirements`; in Claude Code invoke `/clny-find-requirements`. Automatic selection is also allowed.
+Alternatively copy all eight directories into the relevant skills directory; copied installations must be refreshed after updates. Restart the client and verify that all eight names appear. In Codex invoke `$clny-find-requirements`; in Claude Code invoke `/clny-find-requirements`. Automatic selection is also allowed.
 
-For project-scoped use, copy all seven directories into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code, following your repository's policy. Avoid duplicate installations of the same names.
+For project-scoped use, copy all eight directories into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code, following your repository's policy. Avoid duplicate installations of the same names.
 
-When upgrading a linked installation from before 0.11.0, rerun the link loop to add `skills/clny-deliver-outcome`. When upgrading from 0.8.x, also link the new `skills/clny-implement-change` directory into each client’s skill root alongside its siblings.
+For linked upgrades, rerun the link loop to pick up missing directories, including `skills/clny-deliver-outcome` and `skills/clny-write-for-humans`. When upgrading from 0.8.x, also link the new `skills/clny-implement-change` directory into each client’s skill root alongside its siblings.
 
 To update a linked installation, run `git pull --ff-only` in this checkout and start a fresh client session. Keep the checkout at the same location or recreate its links. Each computer has its own clone and installation; no private tickets, credentials, or machine settings belong in this repo.
 

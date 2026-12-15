@@ -17,6 +17,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.12.0 — 2026-12-15
+
+Blocking: no. The shared clny-write-for-humans skill revises documents on demand and puts the human explanation first in issues and pull requests. The Foreman derives an offline replay from the journal index and checks for findings missing follow-up. The journal remains authoritative. Existing approval and publication boundaries stay in force.
+
+Acceptance: No project action. For manual installations, link or copy the new skill alongside its siblings.
+
 ## 0.11.0 — 2026-12-14
 
 Blocking: no. The experimental clny-deliver-outcome workflow coordinates independent investigations and changes, checks guidance at each scope, and keeps linked journals for resumption. The Foreman records independent criterion challenges, reconciles replies against actual effects and requires independent stop review. Existing change steps retain their authority.
