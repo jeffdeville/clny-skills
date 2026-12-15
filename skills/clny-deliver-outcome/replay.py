@@ -224,6 +224,10 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--check", action="store_true", help="fail after rendering on outstanding obligations")
     parser.add_argument("--review", type=Path, help="separate independent source inventory (JSON)")
+    parser.add_argument("--history", type=Path, help="dedicated decision directory")
+    parser.add_argument("--head", help="previous receipt SHA-256, or start for a new run")
+    parser.add_argument("--record", help="append a checkpoint explaining this decision")
+    parser.add_argument("--at", help="original ISO posting time for historical imports")
     args = parser.parse_args()
     try:
         if args.output.suffix.lower() != ".html" or args.output.resolve() in (
@@ -234,6 +238,19 @@ def main():
         if args.review and args.review.resolve() in (args.output.resolve(), args.journal.resolve()):
             raise ValueError("keep review separate from journal and output")
         assess(data, json.loads(args.review.read_text(encoding="utf-8")) if args.review else None)
+        if args.history:
+            from decision_history import checkpoint
+
+            if args.history.resolve() in args.output.resolve().parents:
+                raise ValueError("keep replay output outside the decision directory")
+            if args.at and not args.record:
+                raise ValueError("--at requires --record")
+            reason = nonempty(args.record) if args.record is not None else None
+            at = timestamp(args.at) if args.at is not None else None
+            data = checkpoint(args.history, nonempty(args.head), reason, at, data)
+            print("History head", data["head"], flush=True)
+        elif any(value is not None for value in (args.head, args.record, args.at)):
+            raise ValueError("history options require --history")
         render(data, args.output)
     except (ValueError, KeyError, TypeError, AttributeError, OSError, OverflowError) as error:
         parser.error(str(error))

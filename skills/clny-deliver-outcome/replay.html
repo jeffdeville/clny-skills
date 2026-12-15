@@ -69,6 +69,14 @@ footer{margin-top:13px;color:#52656b;font-size:.84rem}
 .Unresolved,.Reopened,.Omitted{background:#ffe5df;color:#8c2d16}
 .Blocked{background:#eee5ff;color:#512987}
 #issues{color:#8c2d16}
+#history{background:white;border-radius:10px;padding:14px 18px;margin:16px 0}
+#history summary{cursor:pointer;font-weight:650}
+#history details{padding:9px 0;border-top:1px solid #d3dbd9}
+#history details summary{font-size:.95rem}
+#history small,.trail small{display:block;margin:5px 0}
+#history p{border-left:3px solid #a3cbc5;padding-left:10px}
+#history .move{border-color:#bc5b26}
+.trail{margin:6px 0 12px;border-left:2px solid #a3cbc5;padding-left:10px}
 </style>
 </head>
 <body>
@@ -76,6 +84,9 @@ footer{margin-top:13px;color:#52656b;font-size:.84rem}
 <h1></h1><p id="summary"></p>
 <div id="states"></div><strong id="status"></strong><ul id="issues"></ul>
 <small id="audit"></small></header>
+<details id="history" hidden><summary id="historyTitle"></summary>
+<small>Checkpoint times in UTC. Expand a decision to see what changed.</small>
+<div id="decisions"></div></details>
 <nav aria-label="Replay controls">
 <button id="timeline">Timeline</button><button id="ledger">Ledger</button>
 <button id="gaps"></button>
@@ -126,6 +137,37 @@ toggle.textContent = gaps + (gaps === 1 ? ' finding' : ' findings') + ' open'
 toggle.dataset.count = gaps
 toggle.disabled = !gaps
 
+const trail = new Map()
+function describe(event) {
+  const from = event.prior && event.prior !== event.owner ? ' · from ' + event.assignedFrom : ''
+  const to = event.owner ? ' · ' + event.assignedTo : ''
+  const state = event.state && event.state !== event.kind ? ' · ' + event.state : ''
+  return event.kind + from + to + state
+}
+if (data.history) {
+  byId('history').hidden = false
+  let moves = 0
+  data.history.forEach((step,i) => {
+    const entry = add(byId('decisions'),'details')
+    add(entry,'summary', (i+1) + ' · ' + step.reason)
+    add(entry,'small',stamp(step.at) + ' UTC')
+    for (const event of step.events) {
+      if (event.kind === 'Reassigned') moves++
+      const line = add(entry,'p',null,event.kind === 'Reassigned' ? 'move' : '')
+      add(line,'strong',event.finding ? describe(event) : event.kind + ' · ' + event.origin)
+      add(line,'span',' — ' + event.text)
+      for (const value of [event.decision,event.evidence,event.check]) {
+        if (value) add(line,'small',value)
+      }
+      if (event.finding) {
+        if (!trail.has(event.finding)) trail.set(event.finding,[])
+        trail.get(event.finding).push([step,event])
+      }
+    }
+  })
+  byId('historyTitle').textContent = 'Decision history · ' + data.history.length + ' checkpoints · ' + moves + ' reassignments'
+  add(byId('decisions'),'small','History receipt · ' + data.head)
+}
 function inspect(item) {
   const panel = byId('detail')
   panel.replaceChildren()
@@ -154,6 +196,14 @@ function inspect(item) {
     if (finding.reason) add(block,'small','Decision · ' + finding.reason).style.display = 'block'
     for (const [key,label] of Object.entries({source:'Source',evidence:'Returned evidence',check:'Independent check',authority:'Authority'})) {
       if (finding[key]) add(block,'small',label + ' · ' + finding[key]).style.display = 'block'
+    }
+    if (trail.has(finding.id)) {
+      const route = add(panel,'details',null,'trail')
+      add(route,'summary','Assignment and review history')
+      for (const [step,event] of trail.get(finding.id)) {
+        add(route,'small',stamp(step.at) + ' UTC · ' + describe(event))
+        add(route,'div',step.reason)
+      }
     }
     if (index.has(finding.action)) jump(index.get(finding.action),'Follow-up')
   }

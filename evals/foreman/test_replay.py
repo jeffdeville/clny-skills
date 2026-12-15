@@ -20,7 +20,7 @@ class Replay(unittest.TestCase):
         self.review = json.loads((SKILL / "example-review.json").read_text())
         self.rows = self.data["iterations"]
 
-    def render(self, expected, *, markdown=False):
+    def render(self, expected, *, markdown=False, options=()):
         path = self.example
         if not markdown:
             path = self.output.with_suffix(".json")
@@ -31,11 +31,77 @@ class Replay(unittest.TestCase):
             review.write_text(json.dumps(self.review))
             extra = ["--review", str(review)]
         result = subprocess.run(
-            [sys.executable, str(SKILL / "replay.py"), str(path), str(self.output), "--check", *extra],
+            [sys.executable, str(SKILL / "replay.py"), str(path), str(self.output), "--check", *extra, *options],
             capture_output=True, text=True,
         )
         self.assertEqual(result.returncode, expected, result.stderr)
         return result.stdout
+
+    def checkpoint(self, head, reason=None, expected=1):
+        options = ["--history", self.output.with_name("history"), "--head", head]
+        if reason:
+            options.extend(["--record", reason])
+        result = self.render(expected, options=options)
+        if expected != 2:
+            return result.splitlines()[0].split()[-1]
+
+    def test_assignment_history_survives_reassignment_and_review(self):
+        self.review = None
+        head = self.checkpoint("start", "First assignment")
+        self.assertEqual(head, self.checkpoint("start", "First assignment"))
+        first = self.output.with_name("history") / "00000001.json"
+        saved = first.read_bytes()
+        self.rows.append(dict(self.rows[-1], id="retry", title="Repair import", findings=[],
+                              start=self.rows[-1]["end"]))
+        del self.rows[-2]["repairs"]
+        self.rows[1]["findings"][0]["action"] = "retry"
+        self.rows[-2].update(title="Renamed", role="Next team")
+        new = self.checkpoint(head, "Recheck against older donations")
+        self.assertNotEqual(head, new)
+        self.assertEqual(first.read_bytes(), saved)
+        self.assertEqual(new, self.checkpoint(new))
+        data = json.loads(self.output.read_text().split('id="data">')[1].split("</script>")[0])
+        self.assertEqual(len(data["history"]), 2)
+        move, = [e for e in data["history"][1]["events"] if e["kind"] == "Reassigned"]
+        self.assertEqual((move["prior"], move["owner"]), ("audit-1", "retry"))
+        self.assertIn("Catalog reviewer", move["assignedFrom"])
+        self.assertNotIn("Renamed", move["assignedFrom"])
+        self.rows[-2]["findings"].clear()
+        self.checkpoint(new, "Drop original issue", 2)
+
+    def test_edits_truncation_and_stale_writers_fail_closed(self):
+        first = self.checkpoint("start", "Trial")
+        self.data["summary"] = "Revised account"
+        self.checkpoint(first, expected=2)
+        last = self.checkpoint(first, "Clarification")
+        self.checkpoint(first, "Competing writer", 2)
+        directory = self.output.with_name("history")
+        a, b = sorted(directory.iterdir())
+        raw = a.read_bytes()
+        a.write_bytes(raw + b" ")
+        self.checkpoint(last, expected=2)
+        a.write_bytes(raw)
+        b.unlink()
+        self.checkpoint(last, "Attempted extension", 2)
+        self.assertFalse(b.exists())
+
+    def test_review_and_reopening_are_distinct_decisions(self):
+        self.close()
+        head = self.checkpoint("start", "Accepted after review", 0)
+        self.review["findings"][0].update(verdict="reopened", check="Retest older donations")
+        head = self.checkpoint(head, "Reopened on conflicting evidence")
+        self.assertIn('"kind": "Reopened"', self.output.read_text())
+        self.checkpoint(head)
+
+    def test_preserve_omitted_issue_and_explicit_posting_time(self):
+        omitted = self.rows[-1]["findings"].pop()
+        head = self.checkpoint("start", "Inventory")
+        self.render(2, options=["--history", self.output.with_name("history"), "--head", head,
+                                "--record", "Inventory", "--at", "2020-01-01T00:00:00Z"])
+        self.rows[-1]["findings"].append(dict(omitted, text="Unrelated finding"))
+        self.checkpoint(head, "Replaced", 2)
+        self.rows[-1]["findings"] = [omitted]
+        self.checkpoint(head, "Restored original")
 
     def test_material_finding_needs_its_own_decision(self):
         self.assertIn("Seven accepted", self.render(1, markdown=True))
