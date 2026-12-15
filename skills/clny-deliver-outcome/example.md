@@ -12,6 +12,7 @@ Readers can find recent books faster. Earlier donations are still missing. The F
 
 ```clny-replay
 {
+  "revision": "catalog-v1",
   "title": "Can readers find every donation?",
   "summary": "The new catalog is faster, but seven older titles disappeared. No one owns the repair yet.",
   "iterations": [
@@ -31,7 +32,7 @@ Readers can find recent books faster. Earlier donations are still missing. The F
       "result": "Median wait fell from four seconds to one. All ten searches used recent titles.",
       "next": "The catalog reviewer will check older donations.",
       "evidence": [],
-      "findings": [{"text": "No older titles were tested.", "criterion": "Coverage", "action": "audit-1"}]
+      "findings": [{"id": "sample", "text": "No older titles were tested.", "criterion": "Coverage", "action": "audit-1"}]
     },
     {
       "id": "audit-1", "parent": "catalog-1", "role": "Catalog reviewer",
@@ -41,7 +42,8 @@ Readers can find recent books faster. Earlier donations are still missing. The F
       "result": "Only three of ten titles appeared.",
       "next": "The Foreman owes a decision on the missing books.",
       "evidence": [],
-      "findings": [{"text": "Seven accepted donations cannot be found."}]
+      "repairs": [{"id": "sample", "evidence": "Older receipt, ten lookups, three hits"}],
+      "findings": [{"id": "donations", "text": "Seven accepted donations cannot be found."}]
     }
   ]
 }

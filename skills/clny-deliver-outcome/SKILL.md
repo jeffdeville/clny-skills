@@ -37,7 +37,7 @@ For a material gap in standing policy, invoke [Configure](../clny-configure/SKIL
 
 ## Show the work
 
-At each parent opening, child return and parent checkpoint, refresh the [journal and replay](journal.md#keep-the-replay-current) as part of the same operation. The Foreman owns the combined view. Before declaring delivery, reconcile missing follow-up and open assignments with the original criteria, then provide the readable summary and interactive replay within existing disclosure authority. Never delay a hard stop.
+At each parent opening, child return and parent checkpoint, refresh the [journal and replay](journal.md#keep-the-replay-current) as part of the same operation. The Foreman owns the combined view. Before declaring delivery, require the [independent source comparison](replay.md#independent-source-comparison) and a passing replay check alongside the stop review. Reopen missing or unsupported obligations. Then provide the readable summary and interactive replay within existing disclosure authority. Never delay a hard stop.
 
 ## Run a child iteration
 

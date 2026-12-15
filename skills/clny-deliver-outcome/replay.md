@@ -1,6 +1,6 @@
 # Read a delivery replay
 
-Open the HTML beside the parent journal in a browser. Choose a bar to see what prompted the work, who owned it, what came back and what happened next. Use the ledger to read the same work in order. Select findings without follow-up to see which decisions the Foreman still owes.
+Open the HTML beside the parent journal in a browser. Choose a bar to see what prompted the work, who owned it, what came back and what happened next. Use the ledger to read the same work in order. Select open findings to see which decisions, repairs and checks the Foreman still owes.
 
 For example, a team can make a library search faster and still leave older books invisible. In this [sample journal](example.md) the first finding leads to a test. The second comes back without an assignment or a decision. Follow that finding before accepting the project.
 
@@ -11,12 +11,12 @@ The Foreman maintains one current `clny-replay` JSON block in the agent section 
 From this skill directory, substitute the approved paths for this example.
 
 ```sh
-python3 replay.py example.md catalog.html --check
+python3 replay.py example.md catalog.html --review example-review.json --check
 ```
 
 The standard-library command reads a Markdown journal or JSON file and replaces the HTML atomically. Use a dedicated destination. No server, third-party scripts or network access are needed to view the result. Following an evidence link opens its external destination. A GitHub issue can link to a downloadable file in a draft branch. Confirm access and tell readers to download and open it. The opening summary must still stand alone.
 
-- Exit 0 means the replay was written. With `--check`, exit 1 also writes the replay and lists returned findings lacking a decision. Reconcile them before declaring completion.
+- Exit 0 means the replay was written. With `--check`, exit 1 also writes the replay and lists open findings or review gaps. This is expected while work continues, including in this example. Old indexes still render. Missing IDs or an absent review prevent clearance.
 - Exit 2 means invalid input or a write failure. An older replay may still exist. Mark it stale, repair the source and regenerate. Respect pauses and scope. If generation or sharing is unavailable, keep the readable table and approved index in the handoff, name the missing artifact and continue permitted work.
 
 ## What to record
@@ -25,12 +25,20 @@ Use the [working example](example.md) as the schema. Give each iteration a stabl
 
 Use posted ISO timestamps with offsets. A single post can have identical start and end. Use null for both end and result while open. When posting times tie, list parents before children and findings before follow-ups. Times describe the record. Never infer execution, inactivity or parallelism from the bars. For historical gaps, identify the missing evidence in the summary. Omit undated work from the chart and retain it in the human account.
 
-Every returned decision, defect, omission or other material finding gets its own text. If a row covers multiple criteria, include a matching `criterion` per finding. Only report findings on returned iterations. For each, record one of these outcomes.
+Give the journal a `revision` identifying the contract, product and evidence under review. Keep the source posts and previous snapshots. Give each material obligation a stable `id`, `text` and affected `criterion` on its returning iteration. Put ordinary positive observations in results. Include a check of the integrated journey even in a defect-free run. Split distinct problems. Reuse IDs on retry and preserve failed attempts in the journal.
 
-| Record | Meaning |
+| What happened | What to record |
 | --- | --- |
-| `action` with another iteration ID | The Foreman actually assigned work. Follow the link to see the responsible role and outcome. |
-| `reason` with a decision and supporting evidence | Review resolved it, the owner explicitly changed scope or an evidenced limit prevents action. Keep blocked criteria open. |
-| Neither | The finding still needs a decision. A proposed experiment in prose does not count as an assignment. |
+| Problem discovered | Leave the finding open. Give it an owner in the next decision. |
+| Repair assigned | Set `action` to a later iteration sharing the criterion. Record an interim return if needed. |
+| Work returned | In that iteration’s `repairs` array give the finding ID and `evidence` naming the actual check, location and result. Same-round work uses the original iteration without an action. Retain only the current receipt in the index. |
+| Scope changed | Give the source finding a `reason` instead of an action. Only a reviewed limitation can clear it. |
 
-An action must refer to real follow-up sharing a criterion. If work begins before a child's final return, record the interim return as its own iteration. When a single finding needs several assignments, record each obligation separately. Keep open assignments in the checkpoint. A recorded assignment does not prove a repair. A zero count cannot detect omitted findings, judge explanations or certify delivery. Reconcile the replay against the original promise and independent evidence.
+## Independent source comparison
+
+1. A fresh stop reviewer first reconstructs required journeys from the mandate. Use a source-only copy that omits embedded replay blocks, links to derived reports, summaries and proposed verdicts. Keep the original records intact. Before seeing the Foreman's index, inventory each obligation from those journeys, original journals, child returns, failures and amendments. Preserve this first inventory outside the Foreman's write scope. Missing acquisition, a failed scale case and a repair that failed again each matter even when a summary claims success.
+2. Reveal the index. Match by meaning, then align stable IDs, exact text and criterion. Retain omitted items with their own IDs. Never copy the index as the inventory. The reviewer owns a separate [review file](example-review.json) naming the same revision, reviewer, source records, all criteria and findings with source locations. Set the review’s `journey` to the ID of the integrated consumer check. It must be verified for delivery. Confirm its substance independently even if the ID matches.
+3. Use `open` for outstanding work. For `verified`, match the returned `iteration` and exact `evidence` and describe the independent observation in `check`. For `blocked` or `reopened`, explain who must act or what failed in `check`. For `limitation`, match the exact reason in `decision`, cite the specific mandate or amendment in `authority` and explain in `check` why it permits the exception. A pending choice or unmet requirement stays open.
+4. On a proposed close, record actual returns including the parent review, then run the command above with both files. Reconcile every discrepancy against originals, preserve the review and open another round for outstanding work. Refresh on changes. Never rewrite independent evidence to obtain a pass. Carry open IDs into the transition snapshot. Require both this check and the separate stopping rules for delivery. If unavailable, mark verification pending. Respect pauses, cancellations and hard limits immediately.
+
+The command checks consistency. A reviewer must establish provenance, adequate evidence, actual authority and coverage. Software cannot see a defect omitted from both records or authenticate reviewer independence.

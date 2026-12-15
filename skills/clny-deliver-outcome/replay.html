@@ -62,11 +62,20 @@ footer{margin-top:13px;color:#52656b;font-size:.84rem}
   .axis,.row{grid-template-columns:49% 1fr;gap:8px}
   #range{font-size:11px}
 }
+#states{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}
+.badge{padding:4px 10px;border-radius:6px;background:#e8ebed;color:#374954;font-weight:650;font-size:.85rem}
+.Verified{background:#d6f5e7;color:#05513b}
+.Assigned,.Implemented{background:#fff1be;color:#684800}
+.Unresolved,.Reopened,.Omitted{background:#ffe5df;color:#8c2d16}
+.Blocked{background:#eee5ff;color:#512987}
+#issues{color:#8c2d16}
 </style>
 </head>
 <body>
 <header><div class="brand">Colony &nbsp; / &nbsp; Foreman replay</div>
-<h1></h1><p id="summary"></p></header>
+<h1></h1><p id="summary"></p>
+<div id="states"></div><strong id="status"></strong><ul id="issues"></ul>
+<small id="audit"></small></header>
 <nav aria-label="Replay controls">
 <button id="timeline">Timeline</button><button id="ledger">Ledger</button>
 <button id="gaps"></button>
@@ -75,7 +84,7 @@ footer{margin-top:13px;color:#52656b;font-size:.84rem}
 <section aria-label="Iterations">
 <div class="axis"><small id="count"></small><div id="range"></div></div>
 <div id="rows"></div>
-<footer>Times are journal posts in UTC. Bars span opening to return. Dots mark one timestamp. Missing follow-up means the journal shows neither an assignment nor a decision for a finding. Overlap alone cannot establish concurrent work. Use ↑ and ↓ on a row to explore.</footer>
+<footer>Times are journal posts in UTC. Bars span opening to return. Dots mark one timestamp. Open findings include work waiting for independent verification. Review issues are shown above the timeline. Overlap alone cannot establish concurrent work. Use ↑ and ↓ on a row to explore.</footer>
 </section>
 <article id="detail" aria-live="polite" aria-label="Selected iteration"></article>
 </main>
@@ -104,8 +113,16 @@ const position = time => last === first ? 50 : 100 * (Date.parse(time)-first)/(l
 document.title = data.title + ' · Colony replay'
 document.querySelector('h1').textContent = data.title
 byId('summary').textContent = data.summary
+const findings = items.flatMap(i => i.findings)
+for (const state of ['Verified','Assigned','Implemented','Unresolved','Omitted','Reopened','Blocked','Accepted limitation']) {
+  const total = findings.filter(f => f.state === state).length
+  if (total) add(byId('states'),'span',total + ' ' + state,'badge ' + state)
+}
+byId('status').textContent = gaps + ' open findings · ' + data.issues.length + ' review issues'
+for (const issue of data.issues) add(byId('issues'),'li',issue)
+if (data.reviewer) byId('audit').textContent = 'Reviewed by ' + data.reviewer + ' · Sources · ' + data.sources.join(' · ')
 const toggle = byId('gaps')
-toggle.textContent = gaps + (gaps === 1 ? ' finding' : ' findings') + ' missing follow-up'
+toggle.textContent = gaps + (gaps === 1 ? ' finding' : ' findings') + ' open'
 toggle.dataset.count = gaps
 toggle.disabled = !gaps
 
@@ -131,9 +148,13 @@ function inspect(item) {
   add(panel,'p',item.result || 'No return recorded yet.')
   for (const finding of item.findings) {
     const block = add(panel,'p',null,finding.gap ? 'warning' : '')
-    if (finding.gap) add(block,'b','Missing follow-up')
+    add(block,'span',finding.state,'badge ' + finding.state)
+    if (finding.id) add(block,'strong',' ' + finding.id + ' · ')
     block.append(finding.criterion + ' · ' + finding.text)
     if (finding.reason) add(block,'small','Decision · ' + finding.reason).style.display = 'block'
+    for (const [key,label] of Object.entries({source:'Source',evidence:'Returned evidence',check:'Independent check',authority:'Authority'})) {
+      if (finding[key]) add(block,'small',label + ' · ' + finding[key]).style.display = 'block'
+    }
     if (index.has(finding.action)) jump(index.get(finding.action),'Follow-up')
   }
   add(panel,'h3','What happened next?')
@@ -175,7 +196,7 @@ function render(focus = false) {
     const label = add(row,'span',null,'label')
     add(label,'small',item.role)
     label.append(item.title)
-    if (count) add(label,'strong',count + ' missing follow-up')
+    if (count) add(label,'strong',count + ' open')
     if (ledger) add(row,'span',item.result || 'Awaiting return','note')
     else {
       const track = add(row,'span',null,'track')

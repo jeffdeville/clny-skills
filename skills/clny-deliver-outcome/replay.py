@@ -51,6 +51,7 @@ def iteration(row):
         raise ValueError("name at least one affected criterion")
     item["evidence"] = [evidence_link(link) for link in array(row["evidence"])]
     item["findings"] = array(row["findings"])
+    item["repairs"] = row.get("repairs", [])
     return item
 
 
@@ -75,7 +76,104 @@ def reconcile(finding, source, by_id):
             raise ValueError(f"invalid follow-up assignment {action}")
         if criterion not in target["criteria"]:
             raise ValueError(f"follow-up {action} does not address {criterion}")
-    return dict(text=text, criterion=criterion, action=action, reason=reason, gap=action is None and reason is None)
+    return dict(text=text, criterion=criterion, action=action, reason=reason, gap=True,
+                id=nonempty(finding["id"]) if "id" in finding else None,
+                state="Assigned" if action else "Unresolved")
+
+
+def indexed(records):
+    result = {}
+    for record in array(records):
+        key = nonempty(record["id"])
+        if key in result:
+            raise ValueError(f"duplicate finding ID {key}")
+        result[key] = record
+    return result
+
+
+def assess(data, review):
+    """Match the separate source inventory to the exact problem and returned work."""
+    issues = data["issues"] = []
+    rows = data["iterations"]
+    by_id = {row["id"]: row for row in rows}
+    findings = {}
+    returns = {}
+    for row in rows:
+        if not row["end"]:
+            issues.append("Open iteration · " + row["title"])
+        for f in row["findings"]:
+            key = f["id"]
+            if key is None:
+                issues.append("Missing stable ID · " + f["text"])
+                continue
+            if key in findings:
+                raise ValueError(f"duplicate finding ID {key}")
+            findings[key] = row, f
+        for key, receipt in indexed(row.pop("repairs")).items():
+            if key in returns or not row["end"]:
+                raise ValueError(f"duplicate or unfinished repair {key}")
+            returns[key] = row, nonempty(receipt["evidence"])
+    inventory = {}
+    if review is None:
+        issues.append("Independent source inventory required")
+    else:
+        data["reviewer"] = nonempty(review["reviewer"])
+        data["sources"] = [nonempty(s) for s in array(review["sources"])]
+        if not data["sources"]:
+            raise ValueError("name the original records examined")
+        criteria = {c for row in rows for c in row["criteria"]}
+        if set(map(nonempty, array(review["criteria"]))) != criteria:
+            issues.append("Review and journal disagree on criteria")
+        if nonempty(review["revision"]) != data["revision"]:
+            issues.append("Stale review · repeat on current revision")
+        else:
+            inventory = indexed(review["findings"])
+    for key, (row, f) in findings.items():
+        target, evidence = returns.pop(key, (None, None))
+        if target:
+            if target is not by_id[f["action"] or row["id"]] or f["reason"]:
+                raise ValueError(f"wrong repair owner for {key}")
+            f.update(state="Implemented", evidence=evidence)
+        item = inventory.pop(key, None)
+        if not item:
+            if review:
+                issues.append(f"Missing independent assessment · {key}")
+            continue
+        if any(nonempty(item[k]) != f[k] for k in ("text", "criterion")):
+            issues.append(f"Source mismatch · {key} · {item['text']}")
+            continue
+        f["source"] = nonempty(item["source"])
+        verdict = item["verdict"]
+        if verdict == "verified":
+            if not target or item.get("iteration") != target["id"] or item.get("evidence") != evidence:
+                issues.append(f"Missing or changed repair · {key}")
+                continue
+            f.update(state="Verified", check=nonempty(item["check"]), gap=False)
+        elif verdict == "limitation":
+            if not f["reason"] or item.get("decision") != f["reason"]:
+                issues.append(f"Missing or changed scope decision · {key}")
+                continue
+            f.update(state="Accepted limitation", authority=nonempty(item["authority"]),
+                     check=nonempty(item["check"]), gap=False)
+        elif verdict in ("blocked", "reopened"):
+            f.update(state=verdict.capitalize(), check=nonempty(item["check"]))
+        elif verdict != "open":
+            raise ValueError(f"unknown verdict for {key}")
+    journey = review.get("journey") if review else None
+    if not journey or journey not in findings or findings[journey][1]["state"] != "Verified":
+        issues.append("Independent verification of the integrated journey required")
+    for key, item in inventory.items():
+        source = nonempty(item["source"])
+        criterion = nonempty(item["criterion"])
+        parent = next((r for r in rows if criterion in r["criteria"] and not r["parent"]), rows[0])
+        parent["findings"].append(dict(id=key, criterion=criterion, text=nonempty(item["text"]),
+                                       state="Omitted", source=source, gap=True,
+                                       check=item.get("check"), reason=None, action=None))
+        issues.append(f"Omitted finding · {key} · {source}")
+    for key in returns:
+        issues.append(f"Repair without finding · {key}")
+    if not findings:
+        issues.append("No identified findings · record the integrated journey check")
 
 
 def prepare(journal):
@@ -96,7 +194,7 @@ def prepare(journal):
             if finding["action"] and order[finding["action"]] <= order[row["id"]]:
                 raise ValueError("record the finding before its follow-up")
     return dict(title=nonempty(journal["title"]), summary=nonempty(journal["summary"]),
-                iterations=items)
+                iterations=items, revision=nonempty(journal["revision"]) if "revision" in journal else None)
 
 
 def read_journal(path):
@@ -124,7 +222,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("journal", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--check", action="store_true", help="fail after rendering if follow-up is missing")
+    parser.add_argument("--check", action="store_true", help="fail after rendering on outstanding obligations")
+    parser.add_argument("--review", type=Path, help="separate independent source inventory (JSON)")
     args = parser.parse_args()
     try:
         if args.output.suffix.lower() != ".html" or args.output.resolve() in (
@@ -132,17 +231,22 @@ def main():
         ):
             raise ValueError("use a separate HTML destination")
         data = read_journal(args.journal)
+        if args.review and args.review.resolve() in (args.output.resolve(), args.journal.resolve()):
+            raise ValueError("keep review separate from journal and output")
+        assess(data, json.loads(args.review.read_text(encoding="utf-8")) if args.review else None)
         render(data, args.output)
     except (ValueError, KeyError, TypeError, AttributeError, OSError, OverflowError) as error:
         parser.error(str(error))
+    for issue in data["issues"]:
+        print(issue)
     gaps = 0
     for row in data["iterations"]:
         for finding in row["findings"]:
             if finding["gap"]:
                 gaps += 1
-                print(f"Missing follow-up in {row['title']}: {finding['text']}")
-    print(f"{len(data['iterations'])} iterations, {gaps} findings without follow-up")
-    return int(args.check and gaps > 0)
+                print(f"{finding['state']} in {row['title']}: {finding['text']}")
+    print(f"{len(data['iterations'])} iterations, {gaps} open findings, {len(data['issues'])} review issues")
+    return int(args.check and bool(gaps or data["issues"]))
 
 
 if __name__ == "__main__":
