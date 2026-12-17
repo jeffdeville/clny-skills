@@ -26,6 +26,8 @@ A rejected alternative leaves a failed claim open. Turn each material gap or wor
 
 ## Recover on every wake
 
+For an authorized local records directory, follow the [recovery procedure](recovery.md) on each wake. Read the verified inventory before selecting work. Compare it with the latest instructions, live assignments and destination receipts. Resolve a known worker through the host only when available and permitted. Otherwise prepare a fresh context only for a verified open assignment. Keep role history with the Foreman. For adopted runs generate the minimal brief, claim against its head, then hand off only after that claim succeeds. A wake with a pending claim reconciles it and never relaunches it.
+
 Use the [checkpoint](journal.md#replacement-checkpoint) on a reply, resumed session, compacted history or replacement. Read the latest record and actual effects before taking over. Confirm the active writer, outstanding workers and authority. Resolve a stale assignment against current work and the record owner before replacing it. If ownership is ambiguous, restrict the affected work to inspection. Never let two coordinators issue the same action.
 
 Before any dispatch check the recorded control state, scope and release condition against the latest owner direction. On pause or cancellation stop affected work immediately. Preserve that instruction in the checkpoint only where still authorized. If writes are forbidden use the original instruction as the handoff. Never resume cancelled work without a new mandate. Questions, answers to other decisions, duplicate wakes and elapsed time alone cannot lift a hold. Verify any explicit release condition. If control state is uncertain hold affected work.
