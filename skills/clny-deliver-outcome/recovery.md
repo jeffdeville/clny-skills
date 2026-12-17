@@ -6,6 +6,8 @@ The [helper](recover.py) reconstructs assignments and builds briefings when invo
 
 ## Inspect on every wake
 
+Check the [work map status](work-map.md#generate-and-recover) alongside the journal. After successful verification and within local write authority, refresh a stale map or report the specific problem. A missing map changes no claim, receipt or owner decision.
+
 Use a dedicated local run directory authorized for inspection. It contains `records/` and, if present, `SHA256SUMS` listing approved files relative to that directory. Check the manifest's scope first. The helper reads and verifies every listed file. In `records/` it expects [index.json and decisions/](replay.md#append-a-decision), optional review.json and costs.md, and checkpoint.md with a separate line `History head <64 lowercase hex digits>` for each original receipt. The last such line must match the original history. Keep prompts, private traces, secrets and unapproved files out of the run.
 
 From the skill directory set RECORDS to that records folder. Run the first command before taking over. Use the second for a particular role as needed.

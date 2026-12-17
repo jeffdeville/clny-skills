@@ -90,6 +90,11 @@ def changes(previous, current):
             event["assignedTo"] = label(rows[event["owner"]])
         if event.get("prior"):
             event["assignedFrom"] = label(old_rows[event["prior"]])
+    if previous.get("work_map") != current.get("work_map"):
+        if "work_map" in previous and "work_map" not in current:
+            raise ValueError("retain recorded work map information")
+        events.append(dict(kind="Work map revised", origin="Foreman",
+                           text="Updated the local work map for this checkpoint."))
     return events
 
 
@@ -131,4 +136,8 @@ def timeline_for(chain, head):
         timeline.append(dict(at=entry["at"], reason=entry["reason"],
                              events=changes(previous, current)))
         previous = current
-    return dict(previous, history=timeline, head=head)
+    result = dict(previous, history=timeline, head=head)
+    if "work_map" in previous:
+        import work_map
+        result["_map_stale"] = sorted(work_map.outdated(chain))
+    return result

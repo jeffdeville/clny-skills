@@ -11,6 +11,7 @@ import tempfile
 
 import decision_history as history
 import replay
+import work_map
 
 
 def require(ok, message):
@@ -377,6 +378,7 @@ def recover(args):
         snapshot = (chain + entries)[args.through - 1]["snapshot"]
         return dict(report, mode="historical", through=args.through, **inventory(root, snapshot, args.role))
     if not entries and not args.write:
+        require(not args.refresh_map, "use replay.py for an original journal")
         require(args.brief is None, "no verified operations in legacy history")
         return dict(
             report,
@@ -420,7 +422,7 @@ def recover(args):
                 "preserve existing operation identity",
             )
     statuses = classify(root, snapshot, policy, effects)
-    if not args.write and (root / ".recovery-writer").exists():
+    if not (args.write or args.refresh_map) and (root / ".recovery-writer").exists():
         raise ValueError("writer present or interrupted, reconcile before takeover")
     if args.brief is not None:
         require(statuses.get(args.brief) == "eligible", "no eligible briefing")
@@ -434,9 +436,24 @@ def recover(args):
             holds=policy["holds"],
             dispatch=False,
         )
+    def map_status(receipt, *, inspect=False):
+        try:
+            protected = {p for task in policy["operations"].values() for p in task["sources"]}
+            protected.update(p for op in effects.values() for p in op.get("return", {}))
+            if args.finish:
+                protected.update(event["proof"])
+            return work_map.refresh(snapshot, head=receipt, policy=policy, root=root, protected=protected,
+                                    stale=work_map.outdated(chain + entries), inspect=inspect)
+        except Exception as exc:
+            return dict(status="unavailable", error=str(exc), head=receipt)
+
+    if args.refresh_map:
+        require(args.owner == policy["owner"] and args.head == head, "refresh requires current owner and receipt")
+        return dict(report, work_map=map_status(head))
     if not args.write:
         return dict(
             report,
+            work_map=map_status(head, inspect=True),
             mode="review",
             run=policy["run"],
             owner=policy["owner"],
@@ -472,7 +489,8 @@ def recover(args):
     )
     new_head = publish(root, entry, len(entries))
     save_head(root, new_head)
-    return dict(head=new_head, event=event, dispatch=False)
+    entries.append(entry)
+    return dict(head=new_head, event=event, dispatch=False, work_map=map_status(new_head))
 
 
 def main():
@@ -497,6 +515,7 @@ def main():
         "--finish", nargs=2, metavar=("OP", "RECEIPT"), help="link a verified local effect receipt"
     )
     group.add_argument("--confirm", metavar="HEAD", help="repair one lost receipt after inspection")
+    group.add_argument("--refresh-map", action="store_true", help="repair this run’s map without a decision")
     args = parser.parse_args()
     args.write = any(
         [args.adopt, args.record is not None, args.claim is not None, args.finish, args.confirm is not None]
@@ -515,6 +534,9 @@ def main():
             "choose only one report",
         )
         require(args.handoff_from is None or args.record is not None, "handoff requires --record")
+        if args.refresh_map:
+            require(args.head and args.owner and not (args.check or args.html or args.basis or args.role
+                    or args.through is not None or args.brief is not None), "refresh requires owner and head")
         if args.check:
             require(
                 not (
@@ -526,7 +548,7 @@ def main():
                 ),
                 "--check expects an inspection",
             )
-        if args.write:
+        if args.write or args.refresh_map:
             require(
                 not args.html
                 and not args.basis

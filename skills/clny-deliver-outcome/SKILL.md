@@ -3,7 +3,7 @@ name: clny-deliver-outcome
 description: >-
   Coordinate a delegated business outcome across multiple investigations or changes. Use when the owner delegates choosing and pursuing the work needed for an outcome, or explicitly requests nested delivery loops. Experimental outcome workflow. Route a bounded change, review or ordinary question directly to its existing workflow.
 metadata:
-  version: "0.13.0"
+  version: "0.14.0"
   status: draft
 ---
 
@@ -38,6 +38,10 @@ For a material gap in standing policy, invoke [Configure](../clny-configure/SKIL
 - Challenge any proposed stop under [the decision procedure](foreman.md#decide-whether-to-continue). Close this iteration with findings. If a worthwhile authorized attempt remains, open another iteration and choose its work there. Otherwise report the result, evidence by criterion, exceptions, remaining risks and disposition. If work needs a reserved decision, resources are exhausted or no credible remedy remains, report the specific gap and options. Never call a blocked outcome delivered.
 
 ## Show the work
+
+Capture the [work map](work-map.md) as part of the same journal. At opening assign stable branch and step IDs, reason, responsibilities and disclosed context. Ask for one return containing the result, example, open limit, a conditional explanation of how the mechanism works and concrete change entries. On receipt reconcile the exact assignments, causal links, decisions and evidence. Keep each indicator tied to its own explanation or source. Reuse unchanged accounts. Update affected summaries and existing dependencies only. Give an independent reviewer the approved source records before the map and have them check coverage both ways.
+
+For local runs, inspect the automatic work-map status at each checkpoint and on resumption. Resolve stale or ungrouped entries, or explicitly report what is missing. Keep the map beside the replay within disclosure authority. Never repeat an action to rebuild its view.
 
 At each parent opening, child return and parent checkpoint, append the decision and save its receipt in the [journal and replay](journal.md#keep-the-replay-current) as part of the same operation. The Foreman owns the combined view. Before declaring delivery, verify the recorded history against the separate latest receipt and require the [independent source comparison](replay.md#independent-source-comparison) and a passing replay check alongside the stop review. Reopen missing or unsupported obligations. Then provide the readable summary and interactive replay within existing disclosure authority. Never delay a hard stop.
 
