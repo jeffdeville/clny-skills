@@ -207,14 +207,18 @@ def read_journal(path):
     return prepare(json.loads(data))
 
 
-def render(data, destination):
+def html_for(data):
     template = Path(__file__).with_name("replay.html").read_text(encoding="utf-8")
     payload = json.dumps(data).replace("<", "\\u003c")
     if template.count("__REPLAY_DATA__") != 1:
         raise ValueError("missing or ambiguous data slot")
+    return template.replace("__REPLAY_DATA__", payload)
+
+
+def render(data, destination):
     with tempfile.TemporaryDirectory(dir=destination.parent) as directory:
         artifact = Path(directory) / "index.html"
-        artifact.write_text(template.replace("__REPLAY_DATA__", payload), encoding="utf-8")
+        artifact.write_text(html_for(data), encoding="utf-8")
         artifact.replace(destination)
 
 

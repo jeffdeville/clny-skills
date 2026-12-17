@@ -21,6 +21,8 @@ The standard-library command reads a Markdown journal or JSON file and replaces 
 
 ## Append a decision
 
+Use these commands for the original format. If `decisions/v2` exists, switch to [recovery and replay](recovery.md) for the combined history. Keep the original directory intact.
+
 One Foreman owns the directory. Start when the parent opens. After each decision update the index, then append the approved explanation. Keep the directory outside the skill installation. Example commands assume the journal and script are in the current directory.
 
 ```sh

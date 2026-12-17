@@ -8,10 +8,10 @@ from pathlib import Path
 import tempfile
 
 
-def read_chain(folder):
+def read_chain(folder, *, anchor="start", successor=None):
     chain = []
-    head = "start"
-    for number, path in enumerate(sorted(folder.iterdir()), 1):
+    head = anchor
+    for number, path in enumerate(sorted(p for p in folder.iterdir() if p != successor), 1):
         if path.name != f"{number:08}.json" or path.is_symlink() or not path.is_file():
             raise ValueError(f"expected checkpoint {number} in dedicated history directory")
         raw = path.read_bytes()
@@ -93,9 +93,13 @@ def changes(previous, current):
     return events
 
 
-def checkpoint(folder, expected, reason, at, snapshot):
+def require_ids(snapshot):
     if any(not f["id"] for r in snapshot["iterations"] for f in r["findings"]):
         raise ValueError("assign stable finding IDs before starting history")
+
+
+def checkpoint(folder, expected, reason, at, snapshot):
+    require_ids(snapshot)
     if reason and expected == "start":
         folder.mkdir(exist_ok=True)
     chain, head = read_chain(folder)
@@ -115,6 +119,10 @@ def checkpoint(folder, expected, reason, at, snapshot):
         entry = dict(previous=head, reason=reason, at=at, snapshot=snapshot)
         head = publish(folder, len(chain) + 1, entry)
         chain.append(entry)
+    return timeline_for(chain, head)
+
+
+def timeline_for(chain, head):
     # Derive both the current view and the visible changes from committed records.
     timeline = []
     previous = {"iterations": []}
