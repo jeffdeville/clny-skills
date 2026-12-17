@@ -1,5 +1,7 @@
 # Read a delivery replay
 
+The local [work map](work-map.md) groups the same checkpoint by question. A recorded checkpoint refreshes both views. Use the original replay for chronological review. Local map annotations stay out of its HTML.
+
 Open the HTML beside the parent journal in a browser. Choose a bar to see what prompted the work, who owned it, what came back and what happened next. Use the ledger to read the same work in order. Select open findings to see which decisions, repairs and checks the Foreman still owes.
 
 For example, a team can make a library search faster and still leave older books invisible. In this [sample journal](example.md) the first finding leads to a test. The second comes back without an assignment or a decision. Follow that finding before accepting the project.

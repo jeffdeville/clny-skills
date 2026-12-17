@@ -17,6 +17,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.14.0 — 2026-12-17
+
+Blocking: no. Local outcome checkpoints generate a per-run work map. A card links each indicator to an explanation and the assignment behind it.
+
+Acceptance: No project action. Existing histories retain their receipts. Use one local directory per run. Before adding annotations to an existing journal, retire earlier writers and rehearse the [map update](../../clny-deliver-outcome/work-map.md#generate-and-recover) on a copy. Older tools can discard the new fields.
+
 ## 0.13.0 — 2026-12-16
 
 Blocking: no. On resumption the Foreman checks a local decision history and reconstructs assignments. An owner can opt into a linked journal that records claims and verified returns. A pending claim requires reconciliation before another attempt on the same assignment.

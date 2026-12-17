@@ -3,11 +3,13 @@ name: clny-implement-change
 description: >-
   Implement an authorized change or slice, verify its outcome, prepare its PR, obtain independent review, and reconcile its tracking records. Use for direct edits with settled intent or a handoff from implementation planning. Change workflow, step 4.
 metadata:
-  version: "0.13.0"
+  version: "0.14.0"
   status: draft
 ---
 
 # Implement a change
+
+For a [delegated outcome](../clny-deliver-outcome/work-map.md), use the existing return. Return each changed mechanism and its before and after behavior with the relevant full revisions. Use the local inventory where applicable. Explain each tool, boundary and decision change separately.
 
 **Where this fits.** Change workflow, step 4 of 5. Start from the request, issue or accepted plan. A small, clear edit can start here directly. A request to review an existing change goes straight to `clny-review-changes`.
 

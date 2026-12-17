@@ -3,11 +3,13 @@ name: clny-write-for-humans
 description: >-
   Draft, rewrite or review material for people. Use on demand or before presenting a human-facing answer, issue, pull request, comment, README, research report, decision or handoff. Explain the outcome and its limits in plain language. Keep operational details recoverable.
 metadata:
-  version: "0.13.0"
+  version: "0.14.0"
   status: draft
 ---
 
 # Write for humans
+
+For a [delegated outcome](../clny-deliver-outcome/work-map.md), use the existing return. Write the reason, change, concrete example and remaining limit once. Explain how the mechanism works when it affects the reader’s understanding. Name each changed tool and both sides of each trade-off.
 
 **Where this fits.** Shared writing step in every workflow, also usable on its own. Apply it directly whenever someone will read the result. Keep a small answer small. Do not start another delivery loop.
 

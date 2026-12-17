@@ -8,6 +8,8 @@ Publish an opening and closing entry for **each iteration at both levels**. Use 
 
 ## Keep the replay current
 
+For each new local outcome start the [work map](work-map.md) in this journal. Assign one directory per run. The Foreman reconciles each child’s proposed explanation alongside the existing findings. The map follows the same decision chain. Keep shared publications separate from local annotations.
+
 Maintain the [replay index](replay.md) in the parent agent section or its linked durable record. For each iteration record its parent, role, trigger, affected criteria, posted times, return, findings, decision, resulting assignments and evidence. At each return compare with the child's journal. Carry failures and bypassed prerequisites back to the parent even when the child succeeded. Name every unowned obligation explicitly.
 
 For a local run keep the index in `records/index.json`, the independent review when present in `records/review.json`, and the printed History head in `records/checkpoint.md`. Follow [local recovery](recovery.md) on every wake. After explicit adoption use its version 2 commands for **all** subsequent decisions and replay. The following renderer commands apply to the original format only.

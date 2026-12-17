@@ -3,11 +3,13 @@ name: clny-review-changes
 description: >-
   Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 5: after a change exists.
 metadata:
-  version: "0.13.0"
+  version: "0.14.0"
   status: draft
 ---
 
 # Review changes
+
+For a [delegated outcome](../clny-deliver-outcome/work-map.md), use the existing return. Inventory the original sources before opening the proposed map. Check each consequential claim, status, handoff and revision both ways, including missing work. Verify every displayed marker has its own explanation or evidence link.
 
 **Where this fits.** Change workflow, step 5 of 5. Before: an implemented change or PR. If its requirements are unclear, go back to `clny-find-requirements` and resume here. Findings about guidance or the charter go to `clny-configure`.
 

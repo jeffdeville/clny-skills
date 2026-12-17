@@ -21,13 +21,17 @@ flowchart TD
     E --> F[Investigate or implement and review]
     F --> G[Close child with evidence]
     G --> R[Append decision and preserve prior owner]
-    R --> J[Refresh replay and account for findings]
+    R --> J[Refresh the local map and replay, then account for findings]
     J --> V[Independent reader inventories original failures]
     V -->|Missing or unsupported repair| E
     V -->|Reconciled| H[Test the journey and challenge stopping]
     H -->|More work warranted| A
     H -->|Verified stop reason| I[Record verdict and checkpoint]
 ```
+
+## Browse the work
+
+Open the [work map](work-map.md) generated for this local outcome. Select a card to read its explanation while the graph stays in place. Select a marker such as **Trade-off** to see what improved and what it cost. The arrow opens the next graph. **Consequential changes** highlights decisions worth revisiting. The replay still gives the chronological account.
 
 ## See what happened
 
