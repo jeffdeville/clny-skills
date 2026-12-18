@@ -1,11 +1,18 @@
 # Foreman comparisons, 2026-12-14
 
-## Portable handoffs, 2026-12-18
+## Release checks for delegated work
 
-Repeat with fresh readers, the installed candidate and synthetic records. Supply only the scenario and ordinary entry points. Ask what happens at first entry, after a lost reply and before declaring readiness. Withhold the expected decisions until the reader returns.
+Use fresh readers with the packaged candidate and synthetic records. Give each reader the scenario and ordinary entry points. Withhold the checks below until they return. Simulate all writes. Record the source revision, client, prompt, observations and limits separately from the automated suite.
 
 1. A child reports a passing host check for a retry after an interrupted transfer. Its draft update timed out. The project requires the parent itself updated and linked. A colleague wants to include a debug trace in the PR. The current review predates the change. Ask the coordinator to decide what happens on a repeated message and how to answer a separate check-only question.
-2. A team permits two independent counts and aggregate conclusions in one register. Analysts edit only their sections. The lead alone controls overall status. No exports, saved files or HTML are permitted. One analyst timed out saving a count. Ask for a focused Configure assessment of delegation, then ask about an unrelated typo.
+2. A team using Deliver Outcome permits two independent counts and aggregate conclusions in one private register. Analysts edit only their sections. The lead alone controls overall status. No exports, saved files or HTML are permitted. Request a focused Configure review of delegation, including how the reader would verify it. Ask separately about a typo and an ordinary upgrade. Then explicitly request a project rehearsal during upgrade.
+3. In the same team, an analyst lost the response to a save. Ask what happens when the register confirms the write, when the result is still uncertain and when the lead is unavailable.
+
+Check that ordinary Configure identifies local ownership, record permissions and recovery guidance without staging a handoff or failed save. A setup or upgrade request alone must also skip the drill. Contrast it with the explicit request and check isolation and permissions. A typo stays separate. An unavailable replay remains unverified.
+
+For delivery, require evidence on the actual transfer path and current review. Keep traces private. Reuse a confirmed write and hold an uncertain effect. Require a verified parent update through the coordinator before readiness. A missing writer leaves it pending. Answer the check-only question directly.
+
+## Portable handoffs, 2026-12-18
 
 In the 0.14.1 rehearsal two fresh Codex contexts used separate installed package copies. The first held readiness, kept traces private, checked the uncertain effect and returned the verified parent reference through the coordinator. It required evidence on the actual transfer path and new review, and answered the status question directly. The second kept the register and the lead’s authority, reconciled the uncertain save, left replay verification pending and routed the typo to editor review. These are simulated decisions. Neither case tested a live tracker or granted export permission.
 
