@@ -3,13 +3,15 @@ name: clny-plan-implementation
 description: >-
   Use when a product contract or agreed feature direction needs a repository-grounded implementation plan with reviewable increments, bounded agent assignments, documentation responsibilities, and validation procedures. Not for the initial product interview, implementing the plan, or a general documentation overhaul. Change workflow, step 3: after requirements are established and before implementation and clny-review-changes.
 metadata:
-  version: "0.11.0"
+  version: "0.12.0"
   status: "draft"
 ---
 
 # Plan implementation
 
 **Where this fits.** Change workflow, step 3 of 5. Before: established requirements, from `clny-plan-requirements`, `clny-find-requirements`, or an adequate existing document. Next: `clny-implement-change`, then `clny-review-changes` for each increment.
+
+Apply [Write for humans](../clny-write-for-humans/SKILL.md) before presenting or updating anything intended for people.
 
 Turn a versioned product contract and repository engineering guidance into a canonical delivery plan a fresh implementer can use. Settle ordinary technical decisions through evidence. Preserve product commitments and delegated discretion. Specify enough to coordinate outcomes, boundaries, interfaces, and verification without prescribing every coding move.
 

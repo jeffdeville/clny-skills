@@ -16,7 +16,7 @@ flowchart TD
     C -->|Feasibility may overturn the promise| F[Scope a bounded investigation]
     F --> J[Hand off the investigation with its limits]
     C -->|Essential evidence inaccessible| G[Identify the blocker and complete independent work]
-    C -->|Product decisions settled| H[Check the contract from the next reader's perspective]
+    C -->|Product decisions settled| H[Explain the agreement with a concrete example]
     H --> I[Send objectives and binding constraints to implementation planning]
 ```
 
@@ -35,3 +35,5 @@ stateDiagram-v2
 ```
 
 [Skill instructions](SKILL.md) · [Shared intent contract](../clny-find-requirements/references/intent-contract.md) · [Implementation planning](../clny-plan-implementation/README.md)
+
+[How Colony explains the result to readers](../clny-write-for-humans/README.md)

@@ -13,7 +13,7 @@ flowchart TD
     C --> D[Record an independent assessment]
     D --> E[Original chat compares findings with earlier proposals]
     E --> F{Does a material tradeoff need the owner?}
-    F -->|Yes| G[Discuss the decision brief]
+    F -->|Yes| G[Explain the options and their costs to the owner]
     G --> H[Settle the plan]
     F -->|No| H
     H --> I[Save starting approach, first check and reason to revise]
@@ -31,3 +31,5 @@ When the owner changed an agreed requirement, the planner [traces dependencies o
 For a writer and a downstream reader that change together, the plan identifies which must ship first, what evidence demonstrates compatibility and who checks the combined outcome. The handoff distinguishes an increment someone can start now from one waiting on a decision.
 
 [Skill instructions](SKILL.md) · [Implementing the change](../clny-implement-change/SKILL.md) · [Plan and assignment criteria](references/plan-and-assignments.md) · [Decision records](references/decision-records.md) · [Independent review](../clny-review-changes/README.md)
+
+[How Colony explains the result to readers](../clny-write-for-humans/README.md)
