@@ -1,0 +1,95 @@
+/* Keep the work map and its evidence readable in a single phone-width column. */
+:root {
+  --ink: #192e2c;
+  --soft: #53635f;
+  --line: #d5dcd2;
+  --paper: #f8f7f1;
+  --teal: #006459;
+  --mint: #deefe6;
+  --rust: #96441c;
+  background: var(--paper);
+  color: var(--ink);
+  font: 100%/1.52 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+* { box-sizing: border-box; }
+body { margin: auto; max-width: 46rem; padding: 0 clamp(1rem, 4vw, 2rem) 3rem; }
+h1 { font: 500 clamp(2rem, 6vw, 3rem)/1.08 Georgia, serif; letter-spacing: -.03em; margin: .6rem 0 1rem; }
+h2 { font-size: 1.25rem; letter-spacing: -.02em; margin: 1.6rem 0 .5rem; }
+h3, p { margin: .4rem 0 .8rem; }
+h3 { font-size: 1rem; }
+p { white-space: pre-line; }
+a { color: var(--teal); text-underline-offset: .2em; }
+button, select, textarea {
+  font: inherit;
+  min-height: 46px;
+  color: inherit;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  padding: .6rem .8rem;
+}
+select, textarea { width: 100%; min-width: 0; }
+button, select, summary, label:has(input) { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--rust); outline-offset: 2px; }
+.bar, .tools, nav, .choices { display: flex; align-items: center; gap: .6rem; }
+.bar { padding: 1.25rem 0; }
+.bar svg, #refresh { color: var(--teal); }
+.bar strong { font-size: 1.1rem; letter-spacing: .06em; }
+.kicker { font-weight: 700; color: var(--teal); text-transform: uppercase; letter-spacing: .09em; font-size: .75rem; }
+.bar .kicker { margin-left: auto; }
+#refresh { display: grid; place-items: center; }
+#status, .meta, footer { color: var(--soft); font-size: .875rem; }
+#status { margin-bottom: 1.5rem; }
+.warn { background: #fae8d8; color: var(--rust); padding: .7rem 1rem; border-radius: .65rem; }
+nav { gap: 0; background: #e8ebe3; border-radius: 2rem; padding: 4px; margin: 1.5rem 0; }
+nav a { text-align: center; padding: .75rem 0; flex: 1; font-weight: 600; font-size: .9rem; text-decoration: none; }
+nav [aria-current] { background: var(--teal); color: white; border-radius: 2rem; }
+ol { list-style: none; padding: 0; }
+li { position: relative; padding: 0 0 1rem 2.9rem; }
+li:not(:last-child)::before { content: ""; position: absolute; left: 1rem; top: 2rem; height: 100%; border-left: 2px solid #bbcfc4; }
+.card, details {
+  display: block;
+  background: #fffefa;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: .9rem 1rem;
+  margin-bottom: .75rem;
+}
+.card { text-decoration: none; color: inherit; margin: 0; box-shadow: 0 3px 6px #153d3006; }
+.card:hover, button:hover, details[open] { border-color: var(--teal); }
+.number {
+  position: absolute;
+  left: 0;
+  top: 1rem;
+  display: grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 50%;
+  background: var(--mint);
+  color: var(--teal);
+  font: 600 .875rem ui-monospace, monospace;
+}
+.recent .number { background: var(--teal); color: white; }
+.card strong { display: block; margin: .4rem 0; font-size: 1.1rem; line-height: 1.3; }
+.card strong::after { content: " ›"; color: var(--teal); }
+.card p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: .95rem; margin-bottom: .3rem; }
+.pending { color: var(--rust); }
+#back, .source { display: block; padding: .65rem 0; min-height: 46px; }
+summary { font-weight: 600; padding: .75rem 0; }
+details { padding-block: .2rem; }
+details[open] { padding-bottom: .85rem; }
+code { display: block; font-size: .85rem; color: var(--soft); }
+.choices { flex-wrap: wrap; gap: 0 1rem; }
+.choices label { padding: .75rem 0; }
+input { accent-color: var(--teal); }
+textarea { margin: .4rem 0; }
+#copy { background: var(--teal); color: white; font-weight: 600; width: 100%; }
+#notice { color: var(--teal); font-weight: 600; }
+footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+@media (max-width: 23rem) {
+  .bar { gap: .35rem; font-size: .9rem; }
+  .bar .kicker { font-size: .65rem; }
+  .card { padding: .75rem; }
+}
