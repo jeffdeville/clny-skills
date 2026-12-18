@@ -350,6 +350,202 @@ class Phone(unittest.TestCase):
             mobile.registry.register(self.root, self.first)
         self.assertEqual(json.loads(self.request())["head"], self.head)
 
+    def external(self, name="Case notes"):
+        parent = self.project / name
+        parent.mkdir()
+        with patch.object(tempfile, "tempdir", str(parent)):
+            maps.WorkMap.setUp(self)
+        self.server.aliases = {}
+        self.assertNotIn(
+            self.root, [run.root for run in mobile.registry.catalog().values()]
+        )
+
+    def register_command(self, grant=None):
+        return [
+            sys.executable,
+            "-B",
+            str(maps.recovery.SKILL / "mobile_registry.py"),
+            "register",
+            "--project",
+            str(self.project),
+            "--records",
+            str(self.root),
+            "--head",
+            self.head,
+            "--grant",
+            grant or self.runs.name,
+        ]
+
+    def test_web_service_receives_original_and_adopted_checkpoints(self):
+        self.external()
+        self.inspect()
+        with (
+            mobile.mobile_registration.listener(),
+            patch.object(
+                mobile.registry, "bind_pointer", wraps=mobile.registry.bind_pointer
+            ) as receive,
+        ):
+            with patch.dict(
+                os.environ, CLNY_MOBILE_GRANT=self.configure("status")["grant"]
+            ):
+                self.record()
+            self.assertEqual(receive.call_count, 1)
+            self.assertEqual(receive.call_args.kwargs["records"], str(self.root))
+            self.assertNotIn("title", receive.call_args.kwargs)
+            (pointer,) = [
+                r for r in mobile.registry.catalog().values() if r.root == self.root
+            ]
+            self.adopt()
+            self.assertEqual(receive.call_count, 2)
+            self.assertEqual(receive.call_args.kwargs["head"], self.head)
+            self.assertEqual(
+                json.loads(self.request("/api/runs/" + pointer.id))["head"], self.head
+            )
+            self.inspect()
+            self.assertEqual(receive.call_count, 2)
+            self.request("/v1/runs", method="POST", status=501)
+
+    def test_explicit_existing_pointer_never_copies_or_changes_the_journal(self):
+        import shutil
+
+        self.external()
+        before = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+        with mobile.mobile_registration.listener():
+            command = self.register_command()
+            run = json.loads(subprocess.check_output(command))["mobile"]
+            self.assertEqual(
+                json.loads(subprocess.check_output(command))["mobile"], run
+            )
+            self.assertEqual(
+                before, {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+            )
+            self.assertEqual(len(list(self.runs.iterdir())), 1)
+            self.assertNotIn(str(self.root).encode(), self.request("/api/runs"))
+            self.assertEqual(
+                json.loads(self.request("/api/runs/" + run))["head"], self.head
+            )
+        with mobile.mobile_registration.listener():
+            self.record()
+            self.assertEqual(mobile.registry.catalog()[run].receipt, self.head)
+            self.assertNotEqual(
+                subprocess.run(command, capture_output=True).returncode, 0
+            )
+            original = self.root.rename(self.root.with_name("moved"))
+            self.root.symlink_to(original, target_is_directory=True)
+            self.request("/api/runs/" + run, status=503)
+            self.root.unlink()
+            shutil.copytree(original, self.root)
+            self.request("/api/runs/" + run, status=503)
+            self.assertNotEqual(
+                subprocess.run(self.register_command(), capture_output=True).returncode,
+                0,
+            )
+
+    def test_registration_rejects_the_wrong_grant_and_concurrent_project_rebinding(
+        self,
+    ):
+        self.external()
+        other = self.project / "other"
+        other.mkdir()
+        wrong = self.configure("enable", other)["grant"]
+        with mobile.mobile_registration.listener():
+            self.assertNotEqual(
+                subprocess.run(
+                    self.register_command(wrong), capture_output=True
+                ).returncode,
+                0,
+            )
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                replies = list(
+                    pool.map(
+                        lambda _: json.loads(
+                            subprocess.check_output(self.register_command())
+                        )["mobile"],
+                        range(2),
+                    )
+                )
+            self.assertEqual(replies[0], replies[1])
+            with self.assertRaises(ValueError):
+                mobile.registry.publish_pointer(self.root, other, wrong, self.head)
+            self.assertEqual(len(mobile.registry.catalog()), 2)
+            self.assertEqual(
+                mobile.registry.catalog()[replies[0]].project, self.runs.name
+            )
+
+    def test_lost_acknowledgement_reuses_commit_but_rejection_stays_private(self):
+        self.external()
+
+        def lose(request):
+            mobile.registry.bind_pointer(**request)
+            raise TimeoutError()
+
+        with patch.object(mobile.mobile_registration, "post", side_effect=lose):
+            run = mobile.registry.publish_pointer(
+                self.root, self.project, self.runs.name, self.head
+            )
+        self.assertEqual(mobile.registry.catalog()[run].receipt, self.head)
+        self.assertEqual(len(mobile.registry.catalog()), 2)
+        with patch.object(
+            mobile.mobile_registration, "post", side_effect=ValueError("rejected")
+        ):
+            with self.assertRaises(ValueError):
+                mobile.registry.publish_pointer(
+                    self.root, self.project, self.runs.name, self.head
+                )
+        self.assertEqual(len(mobile.registry.catalog()), 2)
+
+    def test_private_http_rejects_invalid_requests_and_retired_locations(self):
+        old = self.root
+        grant = self.runs.name
+        self.configure("disable")
+        fresh = self.configure("enable")["grant"]
+        with mobile.mobile_registration.listener():
+            client = mobile.mobile_registration.Connection("localhost", timeout=2)
+            for body, headers in [
+                (b"{}", {}),
+                (b"", {"Content-Length": "33000"}),
+                (b"{}", {"Origin": "https://example.org"}),
+            ]:
+                client.request(
+                    "POST",
+                    "/v1/runs",
+                    body,
+                    {"Content-Type": "application/json", **headers},
+                )
+                self.assertEqual(client.getresponse().status, 400)
+                client.close()
+            for key in (grant, fresh):
+                with self.assertRaises(ValueError):
+                    mobile.registry.publish_pointer(old, self.project, key, self.head)
+            self.assertFalse(mobile.registry.catalog())
+
+    def test_external_checkpoint_joins_a_running_viewer(self):
+        self.server.aliases = {}
+        base = self.project / "research notes"
+        base.mkdir()
+        with (
+            patch.object(tempfile, "tempdir", str(base)),
+            patch.dict(os.environ, CLNY_MOBILE_GRANT=self.runs.name),
+        ):
+            maps.WorkMap.setUp(self)
+            runs = json.loads(self.request("/api/runs"))["runs"]
+            self.assertEqual(len(runs), 2)
+            self.assertNotIn(str(base), json.dumps(runs))
+            (pointer,) = [
+                r for r in mobile.registry.catalog().values() if r.root == self.root
+            ]
+            url = "/api/runs/" + pointer.id
+            self.assertEqual(json.loads(self.request(url))["head"], self.head)
+            self.adopt()
+            self.change("--record", "Another checkpoint")
+            self.assertEqual(json.loads(self.request(url))["head"], self.head)
+            self.assertEqual(len(mobile.registry.catalog()), 2)
+            self.configure("disable")
+            self.request(url, status=404)
+            self.configure("enable")
+            self.change("--record", "The grant was retired")
+            self.assertFalse(mobile.registry.catalog())
+
     def test_inflight_hide_drops_metadata_and_rejects_detail(self):
         read = mobile.read_map
 

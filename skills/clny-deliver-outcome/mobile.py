@@ -13,6 +13,7 @@ from threading import Thread
 from urllib.parse import urlsplit
 
 import mobile_registry as registry
+import mobile_registration
 import recover
 
 
@@ -312,7 +313,7 @@ def serve(cli, port, runs, *, expected_identity=None):
         raise ValueError(
             "Service account or address changed. Check authorization before reinstalling."
         )
-    with LocalServer(runs, host, login) as server:
+    with LocalServer(runs, host, login) as server, mobile_registration.listener():
         backend = f"http://127.0.0.1:{server.server_port}"
         # The proxy owns a foreground Serve session. Stop it before releasing
         # the local port, including when the parent receives SIGTERM.

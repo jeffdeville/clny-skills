@@ -17,6 +17,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.17.0 — 2026-12-18
+
+Blocking: no. Deliver Outcome can register a local journal wherever its project keeps it. A private registration service adds the run to the phone viewer and follows subsequent checkpoints without copying the journal.
+
+Acceptance: No project migration. Existing managed runs and links keep working. Upgrade the viewer and checkpoint tools together. Reinstall any macOS login service to refresh its copy. Check the [project permission and journal location](../../clny-deliver-outcome/mobile.md#register-a-journal-in-place), verify a checkpoint on the phone and check that disabling the project withdraws its links. Existing private journals stay private unless deliberately enrolled.
+
 ## 0.16.0 — 2026-12-18
 
 Blocking: no. Configure controls which projects appear on this machine’s private Tailscale home screen. Deliver Outcome automatically registers eligible new runs at a checkpoint. Readers can follow reports to evidence and prepare questions to paste into chat.

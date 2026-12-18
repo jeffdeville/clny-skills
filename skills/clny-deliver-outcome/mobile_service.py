@@ -16,6 +16,7 @@ CLIENT = "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
 FILES = (
     "mobile.py",
     "mobile_registry.py",
+    "mobile_registration.py",
     "mobile.html",
     "mobile.js",
     "mobile.css",
