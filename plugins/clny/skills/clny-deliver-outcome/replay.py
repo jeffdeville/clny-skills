@@ -1,6 +1,7 @@
 """Validate a Foreman's journal index and render a self-contained decision replay."""
 
 import argparse
+import work_map
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -193,8 +194,11 @@ def prepare(journal):
         for finding in row["findings"]:
             if finding["action"] and order[finding["action"]] <= order[row["id"]]:
                 raise ValueError("record the finding before its follow-up")
-    return dict(title=nonempty(journal["title"]), summary=nonempty(journal["summary"]),
+    result = dict(title=nonempty(journal["title"]), summary=nonempty(journal["summary"]),
                 iterations=items, revision=nonempty(journal["revision"]) if "revision" in journal else None)
+    if "work_map" in journal:
+        result["work_map"] = work_map.validate(journal["work_map"], items)
+    return result
 
 
 def read_journal(path):
@@ -207,14 +211,18 @@ def read_journal(path):
     return prepare(json.loads(data))
 
 
-def render(data, destination):
+def html_for(data):
     template = Path(__file__).with_name("replay.html").read_text(encoding="utf-8")
-    payload = json.dumps(data).replace("<", "\\u003c")
+    payload = json.dumps({k: v for k, v in data.items() if k not in ("work_map", "_map_stale")}).replace("<", "\\u003c")
     if template.count("__REPLAY_DATA__") != 1:
         raise ValueError("missing or ambiguous data slot")
+    return template.replace("__REPLAY_DATA__", payload)
+
+
+def render(data, destination):
     with tempfile.TemporaryDirectory(dir=destination.parent) as directory:
         artifact = Path(directory) / "index.html"
-        artifact.write_text(template.replace("__REPLAY_DATA__", payload), encoding="utf-8")
+        artifact.write_text(html_for(data), encoding="utf-8")
         artifact.replace(destination)
 
 
@@ -228,12 +236,17 @@ def main():
     parser.add_argument("--head", help="previous receipt SHA-256, or start for a new run")
     parser.add_argument("--record", help="append a checkpoint explaining this decision")
     parser.add_argument("--at", help="original ISO posting time for historical imports")
+    parser.add_argument("--refresh-map", action="store_true", help="rebuild the map without appending history")
     args = parser.parse_args()
     try:
         if args.output.suffix.lower() != ".html" or args.output.resolve() in (
             args.journal.resolve(), Path(__file__).with_name("replay.html").resolve()
         ):
             raise ValueError("use a separate HTML destination")
+        if args.refresh_map and not args.history:
+            raise ValueError("refresh requires verified history")
+        if args.history and args.output.resolve() == args.history.resolve().parent / work_map.FILE:
+            raise ValueError("keep map and replay outputs separate")
         data = read_journal(args.journal)
         if args.review and args.review.resolve() in (args.output.resolve(), args.journal.resolve()):
             raise ValueError("keep review separate from journal and output")
@@ -249,6 +262,10 @@ def main():
             at = timestamp(args.at) if args.at is not None else None
             data = checkpoint(args.history, nonempty(args.head), reason, at, data)
             print("History head", data["head"], flush=True)
+            if reason or args.refresh_map:
+                result = work_map.refresh(data, root=args.history.resolve().parent, head=data["head"],
+                                          stale=data.pop("_map_stale", []))
+                print("Work map", json.dumps(result))
         elif any(value is not None for value in (args.head, args.record, args.at)):
             raise ValueError("history options require --history")
         render(data, args.output)

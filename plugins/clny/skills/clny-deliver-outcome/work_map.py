@@ -1,0 +1,450 @@
+"""Validate the Foreman's per-run explanations and derive a local, read-only graph from a verified checkpoint."""
+
+from copy import deepcopy
+from graphlib import TopologicalSorter
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+from urllib.parse import urlsplit
+
+FILE = "work-map.html"
+MARK = "<!doctype html>\n<!-- Colony work map v1 -->\n"
+KINDS = ("Commit", "ADR", "Boundary", "Tool", "Strategy", "Trade-off")
+STORY = "why what how example open reviewed"
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError("work map: " + message)
+
+
+def text(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def fields(record, *, required, optional=""):
+    keys = set(required.split())
+    require(
+        isinstance(record, dict)
+        and keys <= record.keys() <= keys | set(optional.split()),
+        "expected " + required + " with optional " + optional,
+    )
+
+
+def items(value):
+    require(isinstance(value, list), "expected a list")
+    return value
+
+
+def strings(value):
+    values = items(value)
+    require(
+        all(map(text, values)) and len(values) == len(set(values)),
+        "invalid or repeated item",
+    )
+    return values
+
+
+def graph(nodes, *, branches=None):
+    lookup = {}
+    for node in items(nodes):
+        fields(
+            node,
+            required="id title" + (" branch members" if branches is not None else ""),
+            optional="after informed_by "
+            + STORY
+            + (" changes handoffs significance" if branches is not None else ""),
+        )
+        key = node["id"]
+        require(
+            text(key) and key not in lookup and not key.startswith("~"),
+            "invalid or repeated group",
+        )
+        for field in ("title " + STORY + " significance").split():
+            require(field not in node or text(node[field]), "invalid " + field)
+        if branches is not None:
+            require(node["branch"] in branches, "unknown branch")
+        lookup[key] = node
+    edges = {
+        k: strings(v.get("after", [])) + strings(v.get("informed_by", []))
+        for k, v in lookup.items()
+    }
+    for key, refs in edges.items():
+        for ref in refs:
+            require(
+                ref in lookup
+                and lookup[key].get("branch") == lookup[ref].get("branch"),
+                "use branch links for cross-branch dependencies",
+            )
+    TopologicalSorter(edges).prepare()
+    return lookup
+
+
+def source(path):
+    require(
+        text(path) and not any(ord(c) < 32 or c == "\\" for c in path), "invalid source"
+    )
+    parts = urlsplit(path)
+    if parts.scheme:
+        require(
+            path.startswith("https://") and parts.hostname and parts.username is None,
+            "expected HTTPS",
+        )
+    else:
+        require(
+            re.fullmatch(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*", path)
+            and not {".", ".."}.intersection(path.split("/")),
+            "expected a relative report path",
+        )
+
+
+def check_change(change, members):
+    fields(change, required="kind text by", optional="ref status source files")
+    kind = change["kind"]
+    require(
+        kind in KINDS and text(change["text"]) and change["by"] in members,
+        "each indicator needs an explanation and a member",
+    )
+    if "source" in change:
+        source(change["source"])
+    if kind in ("Commit", "ADR"):
+        require(text(change.get("ref")), "missing revision or decision reference")
+    if kind == "Commit":
+        require(
+            re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", change["ref"]),
+            "expected full commit ID",
+        )
+    if kind == "ADR":
+        require(text(change.get("status")), "missing decision status")
+    for key in ("ref", "status"):
+        require(key not in change or text(change[key]), "invalid " + key)
+    strings(change.get("files", []))
+
+
+def validate(spec, iterations):
+    """Keep the recorded representation unchanged. Missing map fields in older journals stay absent."""
+    fields(
+        spec,
+        required="version",
+        optional="branches steps roles sources withheld overview",
+    )
+    require(type(spec["version"]) is int and spec["version"] == 1, "unknown schema")
+    ids = {row["id"] for row in iterations}
+    require(
+        set(strings(spec.get("withheld", []))) <= ids, "unknown withheld assignment"
+    )
+    for key in ("roles", "sources", "overview"):
+        require(isinstance(spec.get(key, {}), dict), "invalid " + key)
+    for key, value in spec.get("overview", {}).items():
+        require(key in STORY.split() and text(value), "invalid overview")
+    for path, digest in spec.get("sources", {}).items():
+        source(path)
+        require(
+            path != FILE
+            and not path.startswith("https:")
+            and text(digest)
+            and re.fullmatch("[a-f0-9]{64}", digest),
+            "expected local source with SHA-256",
+        )
+    for actor, role in spec.get("roles", {}).items():
+        fields(role, required="job", optional="context")
+        require(
+            actor in ids and all(map(text, role.values())), "invalid responsibility"
+        )
+    branches = graph(spec.get("branches", []))
+    steps = graph(spec.get("steps", []), branches=branches)
+    assigned = set()
+    for step in steps.values():
+        members = set(strings(step["members"]))
+        require(
+            members and members <= ids and not assigned & members,
+            "missing, unknown or repeated membership",
+        )
+        assigned.update(members)
+        handoffs = {key: [] for key in members}
+        for link in items(step.get("handoffs", [])):
+            fields(link, required="from to text")
+            require(
+                link["from"] in members
+                and link["to"] in members
+                and text(link["text"]),
+                "invalid handoff",
+            )
+            handoffs[link["to"]].append(link["from"])
+        TopologicalSorter(handoffs).prepare()
+        for change in items(step.get("changes", [])):
+            check_change(change, members)
+            path = change.get("source")
+            require(
+                not path
+                or path.startswith("https:")
+                or path in spec.get("sources", {}),
+                "unbound local evidence " + str(path),
+            )
+    return spec
+
+
+def outdated(chain):
+    """Changed assignments need fresh synthesis. A correction may explicitly reaffirm unchanged words."""
+    stale = set()
+    previous = {}
+    for entry in chain:
+        current = entry["snapshot"]
+        before = previous.get("work_map", {})
+        after = current.get("work_map", {})
+        if before and after:
+            old = {row["id"]: row for row in previous["iterations"]}
+            changed = {r["id"] for r in current["iterations"] if old.get(r["id"]) != r}
+            prior = {s["id"]: s for s in before.get("steps", [])}
+            for step in after.get("steps", []):
+                key = step["id"]
+                if prior.get(key) != step:
+                    stale.discard(key)
+                elif changed.intersection(step["members"]):
+                    stale.add(key)
+        previous = current
+    return stale
+
+
+def changed_reports(root, bindings):
+    changed = set()
+    for name, expected in bindings.items():
+        path = root / name
+        try:
+            if (
+                path.resolve() != path
+                or sha256(path.read_bytes()).hexdigest() != expected
+            ):
+                changed.add(name)
+        except (OSError, RuntimeError):
+            changed.add(name)
+    return changed
+
+
+def propagate(nodes, keys):
+    nodes_by_id = {node["id"]: node for node in nodes}
+    for key in TopologicalSorter(
+        {n["id"]: n.get("after", []) for n in nodes}
+    ).static_order():
+        if keys.intersection(nodes_by_id[key].get("after", [])):
+            keys.add(key)
+    return keys
+
+
+def downstream(steps, branches, keys):
+    affected = propagate(steps, keys)
+    affected_branches = {s["branch"] for s in steps if s["id"] in affected}
+    propagate(branches, affected_branches)
+    dependent = {
+        b["id"] for b in branches if affected_branches.intersection(b.get("after", []))
+    }
+    return affected | {s["id"] for s in steps if s["branch"] in dependent}
+
+
+def restricted(policy, rows, declared, steps, branches):
+    """Keep operation holds, including dependent operations, separate from journal findings."""
+    held = declared | set(policy.get("holds", []))
+    tasks = policy.get("operations", {})
+    blocked = set()
+    while True:
+        count = len(blocked), len(held)
+        for row in rows:
+            if row["parent"] in held:
+                held.add(row["id"])
+        locked = downstream(
+            steps, branches, {s["id"] for s in steps if held.intersection(s["members"])}
+        )
+        for step in steps:
+            if step["id"] in locked:
+                held.update(step["members"])
+        for op, task in tasks.items():
+            if (
+                op in held
+                or task["assignment"] in held
+                or task["state"] != "ready"
+                or (blocked | held).intersection(task["depends_on"])
+            ):
+                blocked.add(op)
+                held.add(task["assignment"])
+        if (len(blocked), len(held)) == count:
+            return locked, held
+
+
+def visible_finding(finding, hidden):
+    # Replay attaches the repair and reviewer evidence to the original finding.
+    # Keep the obligation and its status even when its follow-up is status only.
+    if finding.get("action") not in hidden:
+        return finding
+    return {
+        key: finding[key]
+        for key in ("id", "text", "criterion", "action", "state", "gap")
+    }
+
+
+def project(snapshot, *, head, root, policy, stale):
+    spec = snapshot.get("work_map", {})
+    rows = snapshot["iterations"]
+    declared = set(spec.get("withheld", []))
+    steps = deepcopy(spec.get("steps", []))
+    branches = deepcopy(spec.get("branches", []))
+    assigned = {key for step in steps for key in step["members"]}
+    roots = [r["id"] for r in rows if not r["parent"] and r["id"] not in assigned]
+    missing = [
+        row for row in rows if row["id"] not in assigned and row["id"] not in roots
+    ]
+    if missing or not branches:
+        branches.append(dict(id="~pending", title="Needs grouping"))
+        for i, row in enumerate(missing):
+            steps.append(
+                dict(
+                    id=f"~{i}",
+                    branch="~pending",
+                    title=row["title"],
+                    members=[row["id"]],
+                )
+            )
+    blocked, held = restricted(policy, rows, declared, steps, branches)
+    references = {
+        s["id"]: {c.get("source") for c in s.get("changes", [])} for s in steps
+    }
+    used = {p for key, paths in references.items() if key not in blocked for p in paths}
+    drift = changed_reports(
+        root, {k: v for k, v in spec.get("sources", {}).items() if k in used}
+    )
+    stale = downstream(
+        steps,
+        branches,
+        set(stale) | {k for k, paths in references.items() if drift & paths},
+    )
+    hidden = held.intersection(row["id"] for row in rows)
+    affected = set()
+    warnings = []
+    if missing:
+        warnings.append(f"{len(missing)} assignments need grouping")
+    for i, step in enumerate(steps):
+        key = step["id"]
+        if key in blocked or key in stale:
+            affected.add(step["branch"])
+            hidden.update(step["members"])
+            status = "Held" if key in blocked else "Review required"
+            steps[i] = dict(
+                id=key,
+                title=status,
+                branch=step["branch"],
+                members=step["members"],
+                status=status,
+            )
+            if key not in blocked:
+                warnings.append(f"{key} needs review")
+            continue
+        kinds = {change["kind"] for change in step.get("changes", [])}
+        if "how" not in step and (step.get("significance") or kinds - {"Commit"}):
+            warnings.append(f"{key} needs a mechanism explanation")
+        if not key.startswith("~") and not all(
+            step.get(k) for k in ("why", "what", "example", "open")
+        ):
+            warnings.append(f"{key} has an incomplete summary")
+    # A dependent branch can already contain a summary before its first assignment.
+    propagate(branches, affected)
+    for branch in branches:
+        if branch["id"] in affected:
+            branch["title"] = "Restricted branch"
+            for k in STORY.split():
+                branch.pop(k, None)
+    visible = []
+    for row in rows:
+        key = row["id"]
+        if key in hidden:
+            visible.append(
+                dict(id=key, title="Status only", parent=row["parent"], hidden=True)
+            )
+            continue
+        item = {
+            k: row[k]
+            for k in (
+                "id",
+                "parent",
+                "role",
+                "title",
+                "trigger",
+                "result",
+                "end",
+                "next",
+                "evidence",
+            )
+        }
+        item["findings"] = [visible_finding(f, hidden) for f in row["findings"]]
+        item.update(spec.get("roles", {}).get(key, {}))
+        visible.append(item)
+    return dict(
+        head=head,
+        roots=roots,
+        title="Work map" if hidden else snapshot["title"],
+        summary="" if hidden else snapshot["summary"],
+        overview={} if hidden else spec.get("overview", {}),
+        branches=branches,
+        steps=steps,
+        rows=visible,
+        warnings=warnings,
+        issues=len(snapshot["issues"]),
+        gaps=sum(f["gap"] for r in rows for f in r["findings"]),
+    )
+
+
+def render(data):
+    template = Path(__file__).with_name("map_template.html").read_text(encoding="utf-8")
+    require(
+        template.startswith(MARK) and template.count("__DATA__") == 1, "bad template"
+    )
+    script = Path(__file__).with_name("work_map.js").read_text(encoding="utf-8")
+    require(template.count("__MAP_SCRIPT__") == 1, "bad script slot")
+    return template.replace("__MAP_SCRIPT__", script).replace(
+        "__DATA__", json.dumps(data, sort_keys=True).replace("<", "\\u003c")
+    )
+
+
+def refresh(
+    snapshot, *, root, head, policy=None, stale=(), protected=(), inspect=False
+):
+    """A projection failure never undoes a successful receipt or authorizes repeating the operation."""
+    try:
+        path = root / FILE
+        require(
+            FILE not in protected and not path.is_symlink(),
+            "reserved map destination in use",
+        )
+        manifest = root.parent / "SHA256SUMS"
+        if manifest.exists():
+            require(
+                not any(
+                    line.split(maxsplit=1)[-1] == root.name + "/" + FILE
+                    for line in manifest.read_text().splitlines()
+                ),
+                "pinned map destination",
+            )
+        if path.exists():
+            require(
+                path.is_file() and path.read_bytes()[: len(MARK)] == MARK.encode(),
+                "preserve existing " + FILE,
+            )
+        data = project(snapshot, head=head, root=root, policy=policy or {}, stale=stale)
+        encoded = render(data).encode()
+        same = path.exists() and path.read_bytes() == encoded
+        if not same and not inspect:
+            with tempfile.TemporaryDirectory(dir=root) as tmp:
+                output = Path(tmp) / FILE
+                output.write_bytes(encoded)
+                if path.exists():
+                    output.replace(path)
+                else:
+                    os.link(output, path)
+        return dict(
+            status="stale" if inspect and not same else "current",
+            warnings=len(data["warnings"]),
+            head=head,
+        )
+    except Exception as exc:
+        return dict(status="unavailable", error=str(exc), head=head)

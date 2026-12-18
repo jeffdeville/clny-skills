@@ -13,10 +13,16 @@ flowchart TD
     C --> F[Reuse decisions and interview on consequential gaps]
     E --> F
     F --> G[Record answers in owning guides and save open questions]
-    G --> H[Check both routes and explain what the user can verify]
+    G --> D[Check guidance and applicable delegation rules]
+    D --> H{Explicit rehearsal request during setup or upgrade?}
+    H -->|Yes| R[Walk through the agreed project task in isolation]
+    H -->|No| V[Verify both entry points and report gaps]
+    R --> V
 ```
 
 The [two reader entry points](references/contract-and-rubric.md#readmemd-and-agentsmd) take a person from README.md to use and verification, and a contributor from AGENTS.md to ownership, invariants and checks.
+
+For [delegated work](references/contract-and-rubric.md#check-delegated-work), Configure checks who can act, where evidence belongs and how to confirm an uncertain update. Existing guidance can answer all three. If you want to [rehearse a project task](references/contract-and-rubric.md#requested-project-rehearsal), ask explicitly during setup or upgrade. Routine work continues without a drill.
 
 The charter records interview progress per responsibility. An owner can pause and resume. A deferred concern has a recorded disposition and can coexist with a complete interview. An open concern keeps the interview in progress.
 

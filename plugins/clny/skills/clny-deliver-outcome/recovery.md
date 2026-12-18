@@ -1,0 +1,95 @@
+# Resume from local records
+
+On every wake the Foreman checks the journal before selecting work. If a reviewer returned a result yesterday, reuse that evidence. If an import may have completed just before a crash, look for its receipt. Leave that operation on hold until the result is known.
+
+The [helper](recover.py) reconstructs assignments and builds briefings when invoked. It cannot restore a conversation, identify a running process from a role name, start workers, spend money or establish authority. A host must invoke the skill. Follow [Foreman decisions](foreman.md#recover-on-every-wake) for live ownership, pauses, delegated scope and actual effects.
+
+## Inspect on every wake
+
+Check the [work map status](work-map.md#generate-and-recover) alongside the journal. After successful verification and within local write authority, refresh a stale map or report the specific problem. A missing map changes no claim, receipt or owner decision.
+
+Use a dedicated local run directory authorized for inspection. It contains `records/` and, if present, `SHA256SUMS` listing approved files relative to that directory. Check the manifest's scope first. The helper reads and verifies every listed file. In `records/` it expects [index.json and decisions/](replay.md#append-a-decision), optional review.json and costs.md, and checkpoint.md with a separate line `History head <64 lowercase hex digits>` for each original receipt. The last such line must match the original history. Keep prompts, private traces, secrets and unapproved files out of the run.
+
+From the skill directory set RECORDS to that records folder. Run the first command before taking over. Use the second for a particular role as needed.
+
+```sh
+uv run --offline --no-project python -B recover.py "$RECORDS" --check
+uv run --offline --no-project python -B recover.py "$RECORDS" --role "Catalog reviewer"
+```
+
+- Compare the head with the independently retained handoff and pass it as `--head "$HEAD_RECEIPT"` when available. Compare assignments, worker status, constraints and remaining budget with the actual sources. A matching hash alone grants no permission.
+- Read `open`, the roles' closed and unresolved assignments, review gaps and any pending claims. Role history is for the Foreman only. Local hints point to possible reports in the current folder. Verify each before use. Add `--through 7` without `--check` to inspect decision seven in a verified chain. The head and basis still describe the current run.
+- Exit 1 with `--check` flags review issues, findings with gaps or pending claims. Exit 0 does not establish completion. Exit 2 calls for reconciliation. Preserve the last good copy. For a journal in another format, follow the [manual checkpoint](journal.md#replacement-checkpoint). Never work around a failed check by treating an adopted run as an older format.
+- Original journals open in inspection mode with unknown authority. Continue their existing [recording procedure](replay.md#append-a-decision) where authorized. Only the optional adoption below enables claims. For adopted journals use the following steps.
+
+## Resume an adopted run
+
+1. Check current owner instructions and worker availability. A pending claim requires reconciliation even if the worker is gone. Locate its actual effect by run, operation, assignment and attempt. Never issue the same action on a second wake. A changed return file calls for investigation. Preserve the original evidence.
+2. For an eligible operation, review the brief locally. Confirm the mandate includes scope, return criteria and approved evidence. Use its head in the claim. Only the single successful claimant may then hand this brief to the authorized worker. Recheck new instructions and source hashes before acting. If the original worker is unavailable, use a fresh context only after resolving any possible concurrent activity. Keep unrelated history out of that context.
+
+```sh
+uv run --offline --no-project python -B recover.py "$RECORDS" --brief read
+uv run --offline --no-project python -B recover.py "$RECORDS" --owner "$OWNER" --head "$HEAD_RECEIPT" --claim read
+```
+
+3. Save the returned head outside the history on every successful write and refresh HEAD_RECEIPT. Verify the actual return independently. Prepare a local acknowledgement like this in `records/ack.json`, replacing the placeholder with the SHA-256 of the observed output. Paths are relative to records. Keep distinct evidence and acknowledgement paths per operation and preserve them.
+
+```json
+{
+  "run": "catalog", "operation": "read", "assignment": "catalog-1",
+  "attempt": "read-1", "verified_by": "coordinator",
+  "evidence": {"report.md": "<sha256>"}
+}
+```
+
+```sh
+uv run --offline --no-project python -B recover.py "$RECORDS" --owner "$OWNER" --head "$HEAD_RECEIPT" --finish read ack.json
+```
+
+A return documents a verified effect. Update the journal separately for acceptance, review and remaining findings. If proof is absent, preserve the claim and report the uncertainty. The helper never repeats an uncertain action. Operations with external effects still need destination receipts or destination-enforced idempotency.
+
+## Opt in on a copy
+
+Get explicit owner approval. Stop all older writers and verify they have stopped. Rehearse on an isolated copy and retain the original with its independent receipt. Use a local filesystem with exclusive creation, hard links and atomic rename. Inspect the copy first. Do not start migration with unresolved ownership or unaccounted effects.
+
+Create `records/control.json` from current owner decisions. Substitute the entire `basis` object from the verified inspection and actual identifiers. This example assumes an open iteration called catalog-1.
+
+```json
+{
+  "version": 2, "run": "catalog", "owner": "coordinator", "state": "active",
+  "basis": {}, "remaining_cents": 1000,
+  "holds": ["archive"], "restrictions": ["Local reading only", "No publication"],
+  "operations": {
+    "read": {
+      "assignment": "catalog-1", "attempt": "read-1", "role": "Catalog reviewer",
+      "mandate": "Check the approved catalog and return a count with its evidence.",
+      "state": "ready", "depends_on": [], "cost_cents": 0,
+      "sources": {"catalog.md": "<sha256>"}
+    }
+  }
+}
+```
+
+Use stable operation keys. Record all holds by assignment or operation ID, dependencies by operation key and approved input files by relative path and SHA-256. Include every applicable exclusion in restrictions. The helper checks declared relationships only. It cannot infer missing dependencies, interpret prose, verify the budget ledger or authenticate an owner. If uncertain, pause the run or omit unapproved operations. Only active runs with known nonnegative balances and ready, zero-cost tasks can produce briefs. Each assignment and attempt pair is unique.
+
+```sh
+uv run --offline --no-project python -B recover.py "$RECORDS" --owner "$OWNER" --head "$HEAD_RECEIPT" --adopt
+```
+
+This creates `decisions/v2/` linked to the original head. Earlier entries keep their bytes. The older writer rejects the new directory. Retain the original History head lines in checkpoint.md. Keep the latest successor receipt in `records/recovery.head` and independently in the handoff. If reverting before any new effect, retain the rehearsal as evidence and resume the untouched original only after reconciling ownership. After new effects, carry those forward and reconcile them before any rollback. Never erase the successor to resume an older writer.
+
+## Record and verify changes
+
+Apply pauses immediately. For each authorized decision edit the journal and review as needed, inspect `--basis`, compare every change including pins, checkpoint and costs, then update control.json. Only use `--record` after verifying the changed inputs and authority. Preserve claimed identities. For a verified transfer set the new owner and include `--handoff-from "$PRIOR_OWNER"` on that record. A transfer retains outstanding claims.
+
+```sh
+uv run --offline --no-project python -B recover.py "$RECORDS" --basis
+uv run --offline --no-project python -B recover.py "$RECORDS" --owner "$OWNER" --head "$HEAD_RECEIPT" --record "Record catalog review"
+# Refresh HEAD_RECEIPT from that result before verifying.
+uv run --offline --no-project python -B recover.py "$RECORDS" --head "$HEAD_RECEIPT" --check
+uv run --offline --no-project python -B recover.py "$RECORDS" --head "$HEAD_RECEIPT" --html > replay.new.html
+```
+
+Verify the new HTML before replacing the old replay. It includes earlier journal content and event reasons. Review audience and sharing permissions. The machine record also contains the control snapshots. Keep it local.
+
+An interrupted writer may leave `.recovery-writer`. Confirm shutdown and reconcile the directory, actual effects and independent receipts before manually retiring a stale lock. If exactly one valid successor was written before its receipt was saved, inspect that entry and verify its hash and previous head independently. With the recorded owner, use `--head "$PREVIOUS" --owner "$OWNER" --confirm "$SUCCESSOR"` to repair only that receipt. Reinspect any newer holds or changed inputs. For larger discrepancies stop affected work and recover from an independently verified copy.
