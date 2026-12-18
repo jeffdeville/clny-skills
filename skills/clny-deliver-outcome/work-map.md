@@ -6,6 +6,8 @@ Open `records/work-map.html` beside the replay. Select a card to browse its expl
 
 ## Follow an update
 
+With [project tracking](tracking.md), open **Project records** in the overview to find an issue and follow its linked blocks. Select a block or assignment to compare the last recorded owner, priority, criteria, publication status and PR revisions with its journal and commits. Check the timestamp against live records before acting. A matching head shows a mapped commit only. Withheld assignments suppress the tracker panel for the run.
+
 When reporting progress, use the visible assignment and block IDs from the last verified map. Include the checkpoint and the link from **Link from a work log** when the audience has local access. For example, [open the map](#generate-and-recover) and use `work-map.html#assignment=index-1` or `work-map.html#block=titles` beside it. Percent-encode the ID. Never publish local paths in a shared tracker. For other audiences use their permitted record. When work is still unrecorded, say so.
 
 **Activity log** separates open work, dated returns and later corrections. Follow a report to its block or select **View in activity log** on an assignment. Tied latest visible reports share the highlight. Open assignments can be paused. Do not infer live execution from a journal, a pending claim or a recent commit. A link opens the current file. Compare the reported receipt before interpreting a later view.

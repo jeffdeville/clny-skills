@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 import tempfile
 
+import tracking
+
 
 def read_chain(folder, *, anchor="start", successor=None):
     chain = []
@@ -93,6 +95,7 @@ def changes(previous, current):
     if previous.get("work_map") != current.get("work_map"):
         if "work_map" in previous and "work_map" not in current:
             raise ValueError("retain recorded work map information")
+        tracking.preserve(previous.get("work_map", {}), current["work_map"])
         updated = {s["id"]: s for s in current["work_map"].get("steps", [])}
         prior = {s["id"]: s for s in previous.get("work_map", {}).get("steps", [])}
         for key, step in updated.items():

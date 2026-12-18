@@ -45,6 +45,19 @@ const data = {
   issues: 0,
   gaps: 0,
   roots: ["root"],
+  tracking: {
+    checked: end,
+    parent: "catalog",
+    items: {
+      catalog: {
+        title: "<desk>", priority: "Normal", owner: "Desk", state: "active", revision: "r1",
+        criteria: "edition-1", approval: "scope-v1", url: "https://example.org/issues/6",
+        pulls: [{ url: "https://example.org/pull/7", head: commit, base: "f".repeat(40), state: "open" }],
+      },
+    },
+    bindings: { [block]: "catalog" },
+    pending: { catalog: "private-key" },
+  },
   branches: [
     { id: "books", title: "Donations" },
     { id: "~pending", title: "Needs grouping" },
@@ -98,6 +111,11 @@ const actOn = (action) => click('[data-act^="' + action + '/"]');
 assert.deepEqual(errors, []);
 assert.match(find("aside").textContent, /Check title search/);
 assert.match(find("#activity").textContent, /2026-02-03/);
+assert(find('aside a[href="https://example.org/issues/6"]'));
+assert(find('aside a[href="https://example.org/pull/7"]'));
+assert.match(find("aside").textContent, /Head in linked work/);
+assert.match(find("aside").textContent, /Publication pending/);
+assert(!find("aside desk"));
 actOn("ask");
 find("#question").value = "Can I trust the receipts? + / 0";
 find("#question").dispatchEvent(new window.Event("input"));
@@ -108,6 +126,8 @@ for (const text of [
   data.head,
   commit,
   "Slow lookup",
+  "https://example.org/issues/6",
+  "edition-1",
   "No writes",
   "unavailable evidence",
 ]) {

@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 import test_work_map as maps
+import test_tracking
 from test_recovery import SKILL
 import unittest
 
@@ -140,6 +141,32 @@ class Integration(unittest.TestCase):
         self.policy["basis"] = self.inspect("--basis")["basis"]
         self.save()
         self.change("--record", "Updated handoff")
+
+    def test_project_changes_block_integration_and_invalidate_review(self):
+        self.prepare_branch()
+        self.live = self.root.parent / "tracker.json"
+        self.project = self.journal["work_map"]["tracking"] = test_tracking.project()
+        item = self.project["items"]["search"]
+        pull = dict(url="https://example.org/pull/7", head=self.tip, base=self.base, state="open")
+        item["pulls"].append(pull)
+        self.checkpoint_changes()
+
+        def preview():
+            return self.preview(self.tip, *test_tracking.Tracking.observe(self))
+
+        self.assertIn("Reconcile current project records", self.preview(self.tip)["stops"])
+        self.decide("approve", proposal=preview()["proposal"])
+        self.assertEqual(preview()["stops"], ["Resolve or independently verify outstanding findings"])
+        item["revision"] = "r2"
+        self.checkpoint_changes()
+        self.assertEqual(preview()["stops"], ["Resolve or independently verify outstanding findings"])
+        item["approval"] = "mandate-2"
+        self.assertIn("Reconcile current project records", preview()["stops"])
+        self.checkpoint_changes()
+        self.assertFalse(self.read()["decisions"][-1]["current"])
+        pull["head"] = self.extra
+        self.checkpoint_changes()
+        self.assertIn("Verify open review and exact revisions for speed", preview()["stops"])
 
     def test_mixed_branch_shows_extra_work_and_shared_ownership_without_implicit_approval(
         self,

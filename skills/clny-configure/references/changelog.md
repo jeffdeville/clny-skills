@@ -21,7 +21,9 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 Blocking: no. The local work map highlights recent reports, links assignments to their blocks and prepares questions with source references. Review an exact Git proposal and competing branches before deciding. Record result and code decisions separately from delegated merge authority.
 
-Acceptance: No project action. Existing journals remain readable. Refresh maps from verified receipts. Before adding block decisions, retire older writers and keep a compatible reader and the prior receipts. Preserve project permissions and pins. Automated execution needs an explicitly authorized project destination with conditional integration and receipt lookup. Review remains usable without it.
+Configure now identifies where work and decisions live, which milestones to publish and how to retain execution records. Deliver Outcome checks those sources on resume. Local maps can link project snapshots to assignments and PRs.
+
+Acceptance: For delegated work verify the project's tracking, publication, recovery and retention rules on configuration or upgrade. Existing journals remain readable. Refresh maps from verified receipts. Before adding block decisions, retire older writers and keep a compatible reader and the prior receipts. Preserve project permissions and pins. Automated execution needs an explicitly authorized project destination with conditional integration and receipt lookup. Review remains usable without it.
 
 ## 0.14.1 — 2026-12-18
 

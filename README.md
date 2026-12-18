@@ -59,6 +59,8 @@ Link the resulting `<component>/guide.md` paths and any scoped exceptions from t
 
 For a reviewer-facing example, see [how to write a pull request description](skills/clny-implement-change/references/pr-descriptions.md).
 
+[Deliver Outcome](skills/clny-deliver-outcome/tracking.md) connects the project's existing issue or work record to local assignments and Git evidence. The coordinator checks current decisions before resuming and publishes the agreed milestones. The journal retains individual trials under project rules.
+
 Configure records the project's [planning and ADR mapping](skills/clny-configure/references/planning-records.md). A new contributor can resume tracked work from an issue, Jira key or repository record with its agreed acceptance baseline. An operator migrating an existing Colony installation can follow the [cutover and rollback guide](docs/merger-migration.md).
 
 ## Install on each computer

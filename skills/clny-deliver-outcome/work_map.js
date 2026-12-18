@@ -507,6 +507,7 @@ function reviewPrompt(n, kind, question) {
   const context = {
     receipt: D.head,
     checkpoint: D.at,
+    project: projectRecords(step),
     proposal: D.preview?.change.selected.includes(step.id) ? D.preview.proposal : undefined,
     branch: identify(branches.get(step.branch)),
     block: identify(step),
@@ -537,6 +538,43 @@ function reviewPrompt(n, kind, question) {
     "Flag unavailable evidence, stale scope, contradictory findings and any missing rationale. Explain what remains unknown. Never infer private reasoning.",
     "Answer only. No writes, execution of proposed changes, network requests, dispatch, acceptance, approval, revocation or other side effects. Request separate confirmation before any change.",
   ].join("\n\n");
+}
+function projectRecords(n) {
+  const t = D.tracking;
+  if (!t) return;
+  const step = authoredStep(n);
+  if (!step && n !== overview && !(n.level === "row" && D.roots.includes(n.id))) return;
+  const keys = step ? new Set([t.bindings[step.id], t.parent]) : Object.keys(t.items);
+  return {
+    checked: t.checked,
+    records: Array.from(keys, (id) => ({
+      id,
+      ...t.items[id],
+      pending: Object.hasOwn(t.pending, id),
+    })),
+  };
+}
+function trackerPanel(n) {
+  const project = projectRecords(n);
+  if (!project) return "";
+  let out = "<h3>Project records</h3><small>As of " + esc(project.checked) + "</small>";
+  for (const item of project.records) {
+    const name = item.title + " · " + item.id;
+    const blocks = D.steps.filter((s) => D.tracking.bindings[s.id] === item.id);
+    out += "<p><strong>" + (item.url ? link(item.url, name) : esc(name)) + "</strong><br>" +
+      esc([item.state, item.priority, item.owner].join(" · ")) +
+      (item.pending ? "<br>Publication pending" : "") +
+      "<br>Revision " + esc(item.revision) + " · Criteria " + esc(item.criteria) +
+      "<br>Authority reference · " + esc(item.approval) + "</p>";
+    if (blocks.length) out += "<p>" + blocks.map((s) => workLink(s, s.title)).join(" · ") + "</p>";
+    for (const pr of item.pulls) {
+      const matched = blocks.some((s) => s.changes.some((c) => c.kind === "Commit" && c.ref === pr.head));
+      out += "<p>" + link(pr.url, "PR · " + pr.state) + "<br>" +
+        esc(pr.head.slice(0, 12) + " → " + pr.base.slice(0, 12)) +
+        (matched ? " · Head in linked work" : " · Head not mapped here") + "</p>";
+    }
+  }
+  return out;
 }
 function inspector(n) {
   const preview = n !== current();
@@ -571,7 +609,7 @@ function inspector(n) {
       D.gaps +
       " open findings</small>";
   }
-  out += logLinks(n);
+  out += logLinks(n) + trackerPanel(n);
   if (n.level === "step" && authoredStep(n)) out += reviewPanel(n);
   out += indicators(n);
   if (n.level === "row") out += person(n);

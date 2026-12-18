@@ -11,6 +11,8 @@ import re
 import tempfile
 from urllib.parse import urlsplit
 
+import tracking
+
 FILE = "work-map.html"
 MARK = "<!doctype html>\n<!-- Colony work map v1 -->\n"
 KINDS = ("Commit", "ADR", "Boundary", "Tool", "Strategy", "Trade-off")
@@ -130,7 +132,7 @@ def validate(spec, iterations):
     fields(
         spec,
         required="version",
-        optional="branches steps roles sources withheld overview",
+        optional="branches steps roles sources withheld overview tracking",
     )
     require(type(spec["version"]) is int and spec["version"] == 1, "unknown schema")
     ids = {row["id"] for row in iterations}
@@ -157,6 +159,8 @@ def validate(spec, iterations):
         )
     branches = graph(spec.get("branches", []))
     steps = graph(spec.get("steps", []), branches=branches)
+    if "tracking" in spec:
+        tracking.validate(spec["tracking"], steps)
     assigned = set()
     decisions = set()
     for step in steps.values():
@@ -211,11 +215,13 @@ def account(step):
     return {k: v for k, v in step.items() if k != "decisions"}
 
 
-def block_scope(step, rows, revision, sources):
+def block_scope(step, rows, revision, sources, tracker):
     # A new checkpoint alone must not invalidate a decision. A changed account must.
     reports = {c["source"]: sources[c["source"]] for c in step.get("changes", [])
                if c.get("source") in sources}
     payload = [revision, account(step), [rows[k] for k in step["members"]], reports]
+    if tracker:
+        payload.append(tracking.scope(tracker, step["id"]))
     return sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
@@ -427,7 +433,7 @@ def project(snapshot, *, head, root, policy, stale, at=None, updates=()):
         item.update(spec.get("roles", {}).get(key, {}))
         visible.append(item)
     by_id = {r["id"]: r for r in visible}
-    scopes = {s["id"]: block_scope(s, by_id, snapshot.get("revision"), spec.get("sources", {}))
+    scopes = {s["id"]: block_scope(s, by_id, snapshot.get("revision"), spec.get("sources", {}), spec.get("tracking"))
               for s in steps if not s.get("status") and not s["id"].startswith("~")}
     for step in steps:
         decisions = step.get("decisions", [])
@@ -438,6 +444,7 @@ def project(snapshot, *, head, root, policy, stale, at=None, updates=()):
     return dict(
         head=head,
         scopes=scopes,
+        **({"tracking": spec["tracking"]} if not hidden and "tracking" in spec else {}),
         at=at,
         revisions=[c for c in updates if c["id"] in by_id and c["id"] not in hidden],
         roots=roots,

@@ -6,6 +6,8 @@ The project owns the decision record, who may decide, integration rules and dest
 
 ## Establish the block
 
+Use [current project records](tracking.md) before relying on a decision. On enrolled runs pass `--tracker "$OBSERVATION"` with the current receipt on inspect, preview and execute. An affected hold stops integration. When reviews are listed for a selected item (otherwise its parent), an open review must match both revisions. Verify destination, branches, checks and actual authority separately. A new criteria or mandate reference changes the block scope. A read timestamp or record revision alone does not. Check changed text for material decisions even when the references still match.
+
 Follow the project's disclosure rules and [recovery procedure](recovery.md). Verify the independent receipt, run, working tree, current writer and latest owner instruction. Use the installed skill directory for these commands. Use a complete local Git repository, with separate permission to inspect the requested history and paths. An inspection never authorizes publishing the result.
 
 ```sh

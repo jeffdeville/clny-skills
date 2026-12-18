@@ -128,6 +128,21 @@ def proposal(args, view, revision, policy):
         mapped=mapped,
     )
     report = summarize(blocks, owners, selected, git)
+    if set(view.get("tracker_blocks", [])).intersection(blocks):
+        report["stops"].append("Reconcile current project records")
+    if "tracker_blocks" in view:
+        tracker = view.get("tracking")
+        if not tracker:
+            report["stops"].append("Verify restricted project records separately")
+        else:
+            for key in selected:
+                item = tracker["items"][tracker["bindings"][key]]
+                pulls = item["pulls"] or tracker["items"][tracker["parent"]]["pulls"]
+                if pulls and not any(
+                    pr["head"] == args.head and pr["base"] == args.base and pr["state"] == "open"
+                    for pr in pulls
+                ):
+                    report["stops"].append("Verify open review and exact revisions for " + key)
     change = dict(
         run=policy.get("run"),
         revision=revision,
@@ -266,7 +281,7 @@ def execute(args, report, policy, effects):
     # atomically, including revocations, current references and the combined tree.
     with recover.writer(args.records):
         fresh, revision, current, claims = recover.review_view(
-            args.records, args.receipt, locked=True
+            args.records, args.receipt, locked=True, tracker=args.tracker
         )
         check_claim(args, claims)
         require(
@@ -301,6 +316,7 @@ def arguments():
             continue
         cmd.add_argument("records", type=Path)
         cmd.add_argument("--receipt", required=True)
+        cmd.add_argument("--tracker", type=Path, help="fresh authorized project observation")
         cmd.add_argument("--block", required=True, action="append")
         if action == "inspect":
             continue
@@ -327,7 +343,7 @@ def arguments():
 def run(args):
     if args.action == "status":
         return status(args.adapter, args.proposal)
-    view, revision, policy, effects = recover.review_view(args.records, args.receipt)
+    view, revision, policy, effects = recover.review_view(args.records, args.receipt, tracker=args.tracker)
     if args.action == "inspect":
         require(len(args.block) == 1, "inspect one block")
         blocks, _ = overview(view, args.block)
