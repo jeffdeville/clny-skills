@@ -67,7 +67,8 @@ class Phone(unittest.TestCase):
                     str(project or self.project),
                     "--name",
                     "Library",
-                ]
+                ],
+                stderr=subprocess.PIPE,
             )
         )
 
@@ -324,6 +325,25 @@ class Phone(unittest.TestCase):
         moved.rename(first)
         self.assertTrue(self.configure("status", second)["visible"])
         self.assertFalse(self.configure("status", first)["visible"])
+
+    def test_alternate_directory_name_cannot_duplicate_or_misreport_a_grant(self):
+        original = self.project / "Books"
+        alternate = self.project / "books"
+        original.mkdir()
+        self.configure("enable", original)
+        # Exercise case folding where available and a rename on case-sensitive volumes.
+        if not alternate.exists():
+            original.rename(alternate)
+        for action in ("disable", "status", "enable"):
+            with self.subTest(action=action):
+                with self.assertRaises(subprocess.CalledProcessError) as caught:
+                    self.configure(action, alternate)
+                self.assertIn(str(original).encode(), caught.exception.stderr)
+        if not original.exists():
+            alternate.rename(original)
+        self.assertTrue(self.configure("status", original)["visible"])
+        self.configure("disable", original)
+        self.assertFalse(self.configure("status", alternate)["visible"])
 
     def test_delayed_registration_cannot_supersede_newer_receipt(self):
         with self.assertRaises(ValueError):

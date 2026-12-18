@@ -91,19 +91,26 @@ def configure(action, project, name=None):
     with database(write=action != "status", create=action == "enable") as db:
         if db is None:
             return dict(visible=False)
-        if action == "disable":
-            if (
-                project.resolve() != project
-                and not db.execute(
-                    "SELECT id FROM projects WHERE project=?", (str(project),)
-                ).fetchone()
-            ):
-                raise ValueError("Use the original canonical project path")
-            db.execute("DELETE FROM projects WHERE project=?", (str(project),))
-            return dict(visible=False)
         row = db.execute(
             "SELECT * FROM projects WHERE project=?", (str(project),)
         ).fetchone()
+        # Filesystems can accept two spellings that SQLite treats as distinct.
+        # Never let a second name hide a live permission or create a duplicate.
+        if not row:
+            if project.resolve() != project:
+                raise ValueError("Use the original canonical project path")
+            if project.exists():
+                other = db.execute(
+                    "SELECT project FROM projects WHERE location=?",
+                    (directory(project),),
+                ).fetchone()
+                if other:
+                    raise ValueError(
+                        "Use the original configured path: " + other["project"]
+                    )
+        if action == "disable":
+            db.execute("DELETE FROM projects WHERE project=?", (str(project),))
+            return dict(visible=False)
         if action == "enable":
             if not name or not name.strip():
                 raise ValueError("Choose a phone-safe project name")

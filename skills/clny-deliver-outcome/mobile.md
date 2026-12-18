@@ -12,7 +12,7 @@ Under **Ask about this work**, edit a question or choose a review. Check the inc
 
 Ask Configure to enable, rename, check or hide a specific project on this machine. Each checkout starts hidden. Only enable after confirming the owner permits the displayed name, all visible record content and links, the audience and local retention. Keep work out of this location if its rules require a private register, prohibit HTML or prevent disclosure to the phone.
 
-For Configure, set `DELIVERY` to the installed directory containing [mobile_registry.py](mobile_registry.py) and `PROJECT` to the original absolute canonical checkout path. Use `pwd -P` in that directory. Read the current setting first. On explicit opt-in run the second command with the approved name and verify with the first command again. Enabling the same directory updates its name without duplicating the project.
+For Configure, set `DELIVERY` to the installed directory containing [mobile_registry.py](mobile_registry.py) and `PROJECT` to the original absolute canonical checkout path. Use `pwd -P` in that directory. Preserve the exact spelling, including capitalization. If the same directory appears under another name, use the original path reported by Configure to check or revoke its setting. Read the current setting first. On explicit opt-in run the second command with the approved name and verify with the first command again. Enabling the same directory updates its name without duplicating the project.
 
 ```sh
 uv run --offline --no-project python -B "$DELIVERY/mobile_registry.py" status --project "$PROJECT"
