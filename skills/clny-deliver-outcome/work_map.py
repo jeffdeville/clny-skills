@@ -347,6 +347,8 @@ def project(snapshot, *, head, root, policy, stale):
             step.get(k) for k in ("why", "what", "example", "open")
         ):
             warnings.append(f"{key} has an incomplete summary")
+    # A dependent branch can already contain a summary before its first assignment.
+    propagate(branches, affected)
     for branch in branches:
         if branch["id"] in affected:
             branch["title"] = "Restricted branch"
