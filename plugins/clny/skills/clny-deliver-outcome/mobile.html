@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f7f1">
+  <title>CLNY work map</title>
+  <link rel="stylesheet" href="/mobile.css">
+  <script defer src="/mobile.js"></script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <svg aria-hidden="true" viewBox="0 0 34 34" width="34" height="34" fill="currentColor">
+        <path d="M17 0l7 4v8l-7 4-7-4V4zM8 15l7 4v8l-7 4-7-4v-8z"/>
+        <path d="M26 15l7 4v8l-7 4-7-4v-8z" fill="#cc723a"/>
+      </svg>
+      <strong>CLNY</strong> <a class="home" href="#">Work maps</a>
+      <span class="kicker">Read only</span>
+    </div>
+    <div class="tools">
+      <select id="run" aria-label="Switch project or run" disabled></select>
+      <button id="refresh" aria-label="Refresh" title="Refresh">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+  <p id="status" role="status">Checking available runs…</p>
+  <noscript>Enable JavaScript to read the work map.</noscript>
+  <main id="view"></main>
+  <footer>Journal snapshot only. Open work may be paused. Confirm current permissions and evidence before acting.</footer>
+</body>
+</html>

@@ -4,7 +4,11 @@ Open `records/work-map.html` beside the replay. Select a card to browse its expl
 
 **Consequential changes** highlights steps whose authors explain why they matter. The dropdown finds individual kinds of change, including routine commits. A branch can have two commits for one decision. The indicators count distinct revision and decision IDs and the sidebar retains each description, including amendments.
 
+For phone access over Tailscale, see the [private work map viewer](mobile.md). It reads the verified local journal and provides a touch-friendly list of blocks.
+
 ## Follow an update
+
+When the next step needs the owner's answer, set the optional boolean `work_map.awaiting_input` to `true` at that checkpoint. Record the question in the permitted account. Clear the flag at the next checkpoint after the answer. The phone uses this signal to distinguish waiting from ordinary open work. A pause alone gives no such signal.
 
 With [project tracking](tracking.md), open **Project records** in the overview to find an issue and follow its linked blocks. Select a block or assignment to compare the last recorded owner, priority, criteria, publication status and PR revisions with its journal and commits. Check the timestamp against live records before acting. A matching head shows a mapped commit only. Withheld assignments suppress the tracker panel for the run.
 
