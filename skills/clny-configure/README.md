@@ -13,10 +13,15 @@ flowchart TD
     C --> F[Reuse decisions and interview on consequential gaps]
     E --> F
     F --> G[Record answers in owning guides and save open questions]
-    G --> H[Check both routes and explain what the user can verify]
+    G --> D{Delegation in scope?}
+    D -->|Yes| R[Rehearse a handoff and interrupted save]
+    D -->|No| H[Check both routes and explain what the user can verify]
+    R --> H
 ```
 
 The [two reader entry points](references/contract-and-rubric.md#readmemd-and-agentsmd) take a person from README.md to use and verification, and a contributor from AGENTS.md to ownership, invariants and checks.
+
+Where you use Deliver Outcome, a reader [rehearses a handoff](references/contract-and-rubric.md#rehearse-delegated-work) and checks what happens after a lost reply. Existing instructions can suffice. Revisit only missing standing decisions and record verification limits.
 
 The charter records interview progress per responsibility. An owner can pause and resume. A deferred concern has a recorded disposition and can coexist with a complete interview. An open concern keeps the interview in progress.
 

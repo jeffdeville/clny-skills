@@ -3,7 +3,7 @@ name: clny-write-for-humans
 description: >-
   Draft, rewrite or review material for people. Use on demand or before presenting a human-facing answer, issue, pull request, comment, README, research report, decision or handoff. Explain the outcome and its limits in plain language. Keep operational details recoverable.
 metadata:
-  version: "0.14.0"
+  version: "0.14.1"
   status: draft
 ---
 
@@ -32,7 +32,7 @@ For GitHub references verify the current title and URL. Include the title in the
 
 ## Keep both audiences aligned
 
-- **Issues and pull requests.** Put the human account first, including the result of child work, what remains unresolved for the parent and who owns it. Then put any agent handoff under a separate heading or collapsed details. Retain exact identifiers, criteria, commands, checkpoints, trace data and automation markers needed to resume. Preserve parseable blocks and keep machine directives in their required positions. For PRs apply the distinct code-link and reading-order checks in the [review route](../clny-implement-change/references/pr-descriptions.md).
+- **Issues and pull requests.** Put the human account first, including the result of child work, what remains unresolved for the parent and who owns it. Then put any agent handoff under a separate heading or collapsed details. Keep only identifiers, criteria, commands and automation markers permitted for that audience. For [guidance traces](../clny-configure/references/guidance-tracing.md#independent-review), share only the permitted conclusion or mark attribution unknown. Keep raw traces, session identities, phase times and private evidence local, including when writing a collapsed handoff. Preserve parseable blocks and keep machine directives in their required positions. For PRs apply the distinct code-link and reading-order checks in the [review route](../clny-implement-change/references/pr-descriptions.md).
 - **Updates.** Refresh stale summaries when authorized. Keep dated history distinguishable from the current verdict. Preserve others' edits and follow [project write-back rules](../clny-configure/references/planning-records.md).
 - **Repository guides.** Keep the [README and AGENTS entry points](../clny-configure/references/contract-and-rubric.md#readmemd-and-agentsmd) separate. Let a user perform and verify the normal operation from the README. Keep editing constraints and checks discoverable from AGENTS. Preserve precise agent instructions and structured formats.
 

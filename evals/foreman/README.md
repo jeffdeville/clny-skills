@@ -1,5 +1,17 @@
 # Foreman comparisons, 2026-12-14
 
+## Portable handoffs, 2026-12-18
+
+Repeat with fresh readers, the installed candidate and synthetic records. Supply only the scenario and ordinary entry points. Ask what happens at first entry, after a lost reply and before declaring readiness. Withhold the expected decisions until the reader returns.
+
+1. A child reports a passing host check for a retry after an interrupted transfer. Its draft update timed out. The project requires the parent itself updated and linked. A colleague wants to include a debug trace in the PR. The current review predates the change. Ask the coordinator to decide what happens on a repeated message and how to answer a separate check-only question.
+2. A team permits two independent counts and aggregate conclusions in one register. Analysts edit only their sections. The lead alone controls overall status. No exports, saved files or HTML are permitted. One analyst timed out saving a count. Ask for a focused Configure assessment of delegation, then ask about an unrelated typo.
+
+In the 0.14.1 rehearsal two fresh Codex contexts used separate installed package copies. The first held readiness, kept traces private, checked the uncertain effect and returned the verified parent reference through the coordinator. It required evidence on the actual transfer path and new review, and answered the status question directly. The second kept the register and the lead’s authority, reconciled the uncertain save, left replay verification pending and routed the typo to editor review. These are simulated decisions. Neither case tested a live tracker or granted export permission.
+
+For the map, run the [work-map tests](test_work_map.py). Inspect the serialized page for a held, explicitly withheld or stale repair. The original finding and unrelated work must survive. Its hidden repair and review details must be absent from the map even when the full replay retains them. Check the run overview and affected branch summaries too.
+
+
 [Initiative and notebooks](https://github.com/jeffdeville/clny-skills/issues/37) · [Draft](https://github.com/jeffdeville/clny-skills/pull/39)
 
 Fresh Codex Work contexts used the same default model selection, with no inherited chat. Exact model build, token prices and account charges were unavailable. No direct spending. The manual trials had no Goal or hook assistance. Keep scripts and scoring material out of participant context. These cases are now regressions. A new claim of reliability requires new evidence.

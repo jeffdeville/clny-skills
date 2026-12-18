@@ -214,6 +214,86 @@ class WorkMap(unittest.TestCase):
         self.assertNotIn("Development catalog only", self.page.read_text())
         self.assertNotIn("Seven accepted donations", self.page.read_text())
 
+    def test_withheld_repair_keeps_the_obligation_without_disclosing_the_return(self):
+        self.journal["work_map"] = {
+            "version": 1,
+            "branches": [
+                dict(id="public", title="Visible branch"),
+                dict(id="audit", title="Private heading", what="Private summary"),
+            ],
+            "steps": [
+                dict(id="speed", title="Lookup", branch="public", members=["index-1"]),
+                dict(id="check", title="Review", branch="audit", members=["audit-1"]),
+            ],
+            "overview": {"what": "Private overview"},
+        }
+        original, repair = self.journal["iterations"][1:]
+        repair["repairs"][0]["evidence"] = "Private receipt"
+        self.record_original()
+        self.assertIn("Private receipt", self.page.read_text())
+        self.journal["work_map"]["withheld"] = ["audit-1"]
+        self.record_original("Withhold the return")
+        self.assertNotIn("Private", self.page.read_text())
+        self.assertIn("Private receipt", self.report.read_text())
+        finding = self.view()["rows"][1]["findings"][0]
+        self.assertEqual(finding["text"], original["findings"][0]["text"])
+        self.assertEqual(finding["state"], "Implemented")
+        self.assertTrue(finding["gap"])
+        self.assertEqual(finding["action"], "audit-1")
+        self.assertEqual(self.view()["branches"][0]["title"], "Visible branch")
+
+        review = json.loads((recovery.SKILL / "example-review.json").read_text())
+        review["findings"][0].update(
+            source="Private source", evidence="Private receipt", check="Private verification"
+        )
+        path = self.root / "review.json"
+        path.write_text(json.dumps(review))
+        self.replay.extend(["--review", str(path)])
+        # The finding's new verdict changes its originating row. Reaffirm its public summary.
+        self.journal["work_map"]["steps"][0]["reviewed"] = "Lookup still applies"
+        self.record_original("Verify the hidden return")
+        self.assertEqual(self.view()["rows"][1]["findings"][0]["state"], "Verified")
+        self.assertNotIn("Private", self.page.read_text())
+        self.assertIn("Private verification", self.report.read_text())
+
+    def test_held_repair_in_shared_branch_keeps_independent_work_visible(self):
+        self.journal["work_map"] = {
+            "version": 1,
+            "branches": [dict(id="books", title="Combined results", why="Shared description")],
+            "steps": [
+                dict(id="search", title="Visible search", branch="books", members=["index-1"]),
+                dict(id="review", title="Audit", branch="books", members=["audit-1"]),
+            ],
+        }
+        self.record_original()
+        self.policy["holds"] = ["audit-1"]
+        self.adopt()
+        self.assertIn("Visible search", self.page.read_text())
+        self.assertNotIn("Combined results", self.page.read_text())
+        self.assertNotIn("Shared description", self.page.read_text())
+        self.assertNotIn("Older receipt, ten lookups", self.page.read_text())
+
+    def test_stale_repair_does_not_export_old_evidence_through_original_finding(self):
+        self.journal["work_map"] = {
+            "version": 1,
+            "branches": [dict(id="books", title="Results")],
+            "steps": [dict(id="review", branch="books", title="Audit", members=["audit-1"])],
+        }
+        self.record_original()
+        self.journal["iterations"][2]["result"] = "Rechecking"
+        self.record_original("Reopen audit")
+        self.assertEqual(self.view()["steps"][0]["status"], "Review required")
+        self.assertNotIn("Older receipt, ten lookups", self.page.read_text())
+
+    def test_withheld_ungrouped_root_hides_run_title_and_overview(self):
+        self.journal["title"] = "Private title"
+        self.journal["work_map"] = {
+            "version": 1, "withheld": ["catalog-1"], "overview": {"how": "Private detail"}
+        }
+        self.record_original()
+        self.assertTrue(all(row.get("hidden") for row in self.view()["rows"]))
+        self.assertNotIn("Private", self.page.read_text())
+
     def test_changed_evidence_invalidates_only_affected_material(self):
         spec = self.journal["work_map"] = catalog()
         spec["sources"] = {"result.md": recovery.sha(self.outcome)}
