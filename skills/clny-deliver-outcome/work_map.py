@@ -273,6 +273,17 @@ def restricted(policy, rows, declared, steps, branches):
             return locked, held
 
 
+def visible_finding(finding, hidden):
+    # Replay attaches the repair and reviewer evidence to the original finding.
+    # Keep the obligation and its status even when its follow-up is status only.
+    if finding.get("action") not in hidden:
+        return finding
+    return {
+        key: finding[key]
+        for key in ("id", "text", "criterion", "action", "state", "gap")
+    }
+
+
 def project(snapshot, *, head, root, policy, stale):
     spec = snapshot.get("work_map", {})
     rows = snapshot["iterations"]
@@ -308,7 +319,7 @@ def project(snapshot, *, head, root, policy, stale):
         branches,
         set(stale) | {k for k, paths in references.items() if drift & paths},
     )
-    hidden = set(held)
+    hidden = held.intersection(row["id"] for row in rows)
     affected = set()
     warnings = []
     if missing:
@@ -316,8 +327,7 @@ def project(snapshot, *, head, root, policy, stale):
     for i, step in enumerate(steps):
         key = step["id"]
         if key in blocked or key in stale:
-            if not set(step["members"]) <= declared:
-                affected.add(step["branch"])
+            affected.add(step["branch"])
             hidden.update(step["members"])
             status = "Held" if key in blocked else "Review required"
             steps[i] = dict(
@@ -339,6 +349,7 @@ def project(snapshot, *, head, root, policy, stale):
             warnings.append(f"{key} has an incomplete summary")
     for branch in branches:
         if branch["id"] in affected:
+            branch["title"] = "Restricted branch"
             for k in STORY.split():
                 branch.pop(k, None)
     visible = []
@@ -360,18 +371,18 @@ def project(snapshot, *, head, root, policy, stale):
                 "result",
                 "end",
                 "next",
-                "findings",
                 "evidence",
             )
         }
+        item["findings"] = [visible_finding(f, hidden) for f in row["findings"]]
         item.update(spec.get("roles", {}).get(key, {}))
         visible.append(item)
     return dict(
         head=head,
         roots=roots,
-        title=snapshot["title"],
-        summary=snapshot["summary"] if not affected and not hidden else "",
-        overview=spec.get("overview", {}) if not affected else {},
+        title="Work map" if hidden else snapshot["title"],
+        summary="" if hidden else snapshot["summary"],
+        overview={} if hidden else spec.get("overview", {}),
         branches=branches,
         steps=steps,
         rows=visible,

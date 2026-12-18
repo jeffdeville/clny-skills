@@ -3,7 +3,7 @@ name: clny-configure
 description: >-
   Use when establishing, auditing, or maintaining a repository's guidance hierarchy, including the charter of what the repository is responsible for, its entry point, architecture rules, component guides, and validation instructions, or reconciling that guidance with a proposed or completed change. Interviews the owner about the repository's standing responsibilities. Not for interviews about a specific change, implementation task decomposition, or changing application behavior. Repository workflow: rerun across the project or investigate a named guidance gap; the change workflow reads what it maintains.
 metadata:
-  version: "0.14.0"
+  version: "0.14.1"
   status: "draft"
 ---
 
@@ -87,6 +87,6 @@ At apparent interview completion, apply the [deliverables and acceptance criteri
 
 When independent review is warranted, ask a fresh reviewer to compare the scoped guidance with the owner's answers and repository evidence. Focus on consequential omissions, unsupported approvals, and decisions whose meaning changed. Resolve findings against those sources and identify self-review when independence was unavailable.
 
-A reader rehearsal is optional. Use it when a changed route or decision could materially affect a contributor. Select a real recent or upcoming task and establish the expected decision and evidence before giving the reader the root document and task. Record what they actually found. File count alone says little about the value of this exercise.
+Where the project uses delegated outcomes and that responsibility is in scope, [rehearse one handoff](references/contract-and-rubric.md#rehearse-delegated-work) as part of the existing reader check. Other reader rehearsals are optional. Use one when a changed route or decision could materially affect a contributor. Select a real recent or upcoming task and establish the expected decision and evidence before giving the reader the root document and task. Record what they actually found. File count alone says little about the value of this exercise.
 
 Return the canonical entry point, the charter state with any responsibilities not yet complete and concerns still open, what was established or changed, material discrepancies, validation performed, and remaining gaps. For an audit, return a prioritized set of corrections with locations. For implementation planning, provide applicable source links and documentation/validation obligations; the planner owns delivery increments and assignments. Routine implementers can apply the same maintenance rubric without a separate curation pass.

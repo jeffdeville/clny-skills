@@ -64,6 +64,12 @@ uv run --offline --no-project python -B map_changes.py "$REPOSITORY" \
 
 Use full revisions on one first-parent line. Compare the commit list with actual edits and the approved scope before adding entries. Verify file lists and ownership, especially across merges. A matching path is a prompt to inspect a diff. Read the ADR status and describe the changed behavior explicitly. Account for excluded revisions in the return. Treat changed paths as potentially private. The command never infers decisions or writes the journal.
 
+## What status only protects
+
+A held, withheld or stale assignment keeps its status in the local map. If a visible finding points to that assignment, the map retains the original obligation, link and state but omits the repair evidence and review details, including in the embedded data. It also hides the run overview and affected branch summaries and replaces their titles. Independent work stays visible.
+
+The journal, previous copies and chronological replay retain their evidence. Use audience-safe IDs and text from the first checkpoint. Review free text and links on visible work for copied details. Before using a map made by an older version, refresh from its verified receipt using the procedure below. A refresh cannot retract earlier disclosures.
+
 ## Generate and recover
 
 A [recorded replay](replay.md) refreshes the local map beside the history directory after the checkpoint. On an [adopted run](recovery.md), the Foreman’s successful adoption, record, claim and finish commands refresh it after saving the new receipt. Check the returned map status separately. `current` means the view matches the checkpoint. Check warnings, unreviewed work and evidence gaps separately. `stale` means regeneration is needed. `unavailable` leaves the earlier file alone. Never repeat a claim or import to repair a map.

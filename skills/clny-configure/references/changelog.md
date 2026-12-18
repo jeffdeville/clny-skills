@@ -17,6 +17,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.14.1 — 2026-12-18
+
+Blocking: no. Work maps omit evidence copied from status-only returns. Shared handoffs use permitted conclusions. Delegated changes wait for required parent confirmation. Configure rehearses delegation where used.
+
+Acceptance: No project action. Before relying on a previously generated map, [refresh it against the verified receipt](../../clny-deliver-outcome/work-map.md#generate-and-recover). Review prior copies separately. Existing journals and chronological replays retain their contents. Keep current project pins and permissions.
+
 ## 0.14.0 — 2026-12-17
 
 Blocking: no. Local outcome checkpoints generate a per-run work map. A card links each indicator to an explanation and the assignment behind it.

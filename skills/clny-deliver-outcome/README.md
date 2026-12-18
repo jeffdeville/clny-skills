@@ -20,7 +20,8 @@ flowchart TD
     C -->|Ready| E[Open child iteration]
     E --> F[Investigate or implement and review]
     F --> G[Close child with evidence]
-    G --> R[Append decision and preserve prior owner]
+    G --> T[Coordinator verifies any required parent update before readiness]
+    T --> R[Append decision and preserve prior owner]
     R --> J[Refresh the local map and replay, then account for findings]
     J --> V[Independent reader inventories original failures]
     V -->|Missing or unsupported repair| E
@@ -32,6 +33,8 @@ flowchart TD
 ## Browse the work
 
 Open the [work map](work-map.md) generated for this local outcome. Select a card to read its explanation while the graph stays in place. Select a marker such as **Trade-off** to see what improved and what it cost. The arrow opens the next graph. **Consequential changes** highlights decisions worth revisiting. The replay still gives the chronological account.
+
+[Status-only assignments](work-map.md#what-status-only-protects) keep their repair details out of the map, including when another card links to them. The full replay retains its original evidence. Check the intended audience before recording or sharing either view.
 
 ## See what happened
 

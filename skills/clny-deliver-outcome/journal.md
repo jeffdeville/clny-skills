@@ -6,6 +6,12 @@ Maintain one short current summary in each record with the objective, status, ow
 
 Publish an opening and closing entry for **each iteration at both levels**. Use a stable key from the record, iteration number and phase. Put the human takeaway first. Place technical details under a collapsible section or a linked durable equivalent. Collapsed content is public to the same readers. Keep sensitive inputs, raw conversations, secrets and private traces out. Record reproducible evidence and concise reasons.
 
+## Confirm a delegated handoff
+
+A child updates only its authorized slice. Return the approved evidence, unresolved work, next owner and proposed parent or board changes to the coordinator. For any required parent update, the coordinator checks current state, reconciles an uncertain reply before retrying, applies only missing authorized changes and reads back the result. If a project reserves the write for someone else, obtain their confirmation and verify the destination. Return the permitted reference to the implementer.
+
+Keep readiness pending while a required update is unverified. Name the missing action, destination and authorized owner. The implementer checks the confirmation against the current scope and includes a direct link where required before requesting merge. A completed slice can leave the parent open. No tracker or extra approval is required where the project has no such obligation.
+
 ## Keep the replay current
 
 For each new local outcome start the [work map](work-map.md) in this journal. Assign one directory per run. The Foreman reconciles each child’s proposed explanation alongside the existing findings. The map follows the same decision chain. Keep shared publications separate from local annotations.

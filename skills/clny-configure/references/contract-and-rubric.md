@@ -113,6 +113,16 @@ Give a fresh planner a plausible feature and the normal project entry points. Ch
 
 For each criterion give a concrete source or gap. Repair omissions from available evidence, ask the smallest remaining owner question where a decision is needed, and recheck affected criteria. Carry open work forward explicitly. Within an audit or narrow maintenance request, assess only the requested scope.
 
+### Rehearse delegated work
+
+For a project using Deliver Outcome, include one handoff and one interruption in the fresh planner check for the affected responsibility. Start with the normal entry points and a plausible assignment. Use synthetic inputs and simulate writes. Follow existing [planning records](planning-records.md) and project decisions.
+
+- Recover the accepted outcome and the check that could disprove it. Identify the slice writer, coordinator, any reserved decision and who verifies the parent before readiness.
+- Identify the approved record, evidence and readers. Check permission for history, review and [replay](../../clny-deliver-outcome/replay.md#generate-at-each-checkpoint) before delegation. If a project permits only an internal register, preserve that limit and flag any unavailable verification. Never grant export rights or claim a verified outcome on that basis.
+- Suppose a save timed out. Find the current record and receipt before retrying. Reuse a confirmed result and hold an uncertain effect. Check that a simple status question still gets a direct answer.
+
+When the reader can recover those decisions, keep the existing guidance. For a material standing gap, revisit only that topic with the owner and verify the route again. Keep task choices with requirements and test factual uncertainties separately. Record restrictions and next ownership in the existing handoff. Preserve unrelated decisions, pins and review milestones. Skip this exercise when delegation is outside scope.
+
 ### Check root reachability
 
 Build the expected set **before crawling** from the scoped component inventory and existing authorities. Reconcile it with guidance created, moved, or designated during this run, including unchanged guides that should remain accessible. Include an expected file even if it is missing. Record intentionally deferred guides as guidance gaps. Extra reachable files are fine.
