@@ -19,13 +19,45 @@ uv run --offline --no-project python -B "$DELIVERY/mobile_registry.py" status --
 uv run --offline --no-project python -B "$DELIVERY/mobile_registry.py" enable --project "$PROJECT" --name "Library"
 ```
 
-Configure, delivery and viewer must use the same local account and private directory. The default is `~/.clny/mobile`. To choose another approved private location, give all three the same absolute `CLNY_MOBILE_HOME`. Keep that directory accessible only to its owner. It holds a SQLite registry and separate run directories. A visible setting returns the name and the dedicated `runs` path. [New local sessions](journal.md#keep-the-replay-current) register there at a successful map checkpoint. There is no directory search or import of past journals. A project appears on the phone once it has a registered run.
+Configure, delivery and viewer must use the same local account and private directory. The default is `~/.clny/mobile`. To choose another approved private location, give all three the same absolute `CLNY_MOBILE_HOME`. Keep that directory accessible only to its owner. It holds a SQLite registry and separate run directories. A visible setting returns the name, a `grant` identifying this permission and a `runs` path for optional managed storage. [New local sessions](journal.md#keep-the-replay-current) can also stay in any trusted local directory outside the viewer’s private directory. There is no scan or bulk import. A project appears on the phone once it has a registered run.
 
 To hide a project, use its original canonical path even if it moved. Read back `visible: false` and verify that the project and bookmarked runs disappear on refresh. Revocation removes the registration entries and keeps the journals under their existing retention rules. Enabling again starts with a fresh directory. Old bookmarks stay invalid.
 
 ```sh
 uv run --offline --no-project python -B "$DELIVERY/mobile_registry.py" disable --project "$PROJECT"
 ```
+
+## Register a journal in place
+
+Tell Deliver Outcome which approved run to show. For example, “Keep the Library trial where it is and show its work map on my phone.” The coordinator checks the current Configure setting, project rules and journal. Use a trusted directory and parent controlled by the local user. Recovery reads the original journal, its decision history, independent receipts and applicable files such as a parent checksum manifest. A saved HTML page alone is insufficient.
+
+For a new run outside managed storage, use the normal [checkpoint command](journal.md#keep-the-replay-current) with the current grant scoped to that command. Set `GRANT` from Configure's `status` response and `RECORDS` to the canonical absolute directory containing the index. This example opens a new original journal with an index already prepared.
+
+```sh
+CLNY_PROJECT_ROOT="$PROJECT" CLNY_MOBILE_GRANT="$GRANT" \
+  uv run --offline --no-project python -B "$DELIVERY/replay.py" \
+  "$RECORDS/index.json" "$RECORDS/../replay.html" \
+  --history "$RECORDS/decisions" --head start --record "Open the trial" --check
+```
+
+Save the printed History head in `checkpoint.md` as usual, including when open work causes exit 1. The phone can verify the run once that receipt is saved. Do not export the grant globally. Later successful checkpoints and approved map refreshes from the same checkout automatically update this pointer. Set `CLNY_PROJECT_ROOT` on those commands if running elsewhere. Read-only inspection never enrolls a run.
+
+For an **existing** approved journal, first compare the independently saved `HEAD_RECEIPT` with [recovery](recovery.md). Then use the following command. It works with original and adopted journals without appending a decision or touching the journal.
+
+```sh
+uv run --offline --no-project python -B "$DELIVERY/mobile_registry.py" register \
+  --project "$PROJECT" --grant "$GRANT" --records "$RECORDS" --head "$HEAD_RECEIPT"
+```
+
+Check the returned `mobile` ID against the home screen and compare the checkpoint. The same path keeps the same ID across updates. A moved or replaced directory requires separate verification. Disable the project to withdraw all of its pointers. Only enroll an old run under a new grant with renewed permission.
+
+### How registration reaches the viewer
+
+The [client](mobile_registration.py) calls `POST /v1/runs` over a Unix socket accessible only to the local account. The viewer owns the socket. The phone has no registration route. Only the canonical paths, grant, journal identity and checkpoint hash cross the socket. The [registry](mobile_registry.py) checks the project and latest decision before committing the pointer to SQLite. The reader verifies the journal again before showing content.
+
+A single local registry also supports offline work. If the viewer is stopped, local sockets are unavailable or a reply is lost, the writer uses the same transaction directly. An explicit rejection stays rejected. A later viewer sees committed pointers on refresh. If registration fails, check the grant, checkout and receipt before retrying registration. Never replay the underlying work to fix the display.
+
+Upgrade both the writing tools and viewer. An older viewer still reads its original managed sessions and cannot show external pointers. [Reinstall a login service](#remove-or-update-the-service) from the updated package. Rolling back the viewer leaves the new pointers dormant. Disable the project first if those permissions must be withdrawn.
 
 ## Start a private session
 

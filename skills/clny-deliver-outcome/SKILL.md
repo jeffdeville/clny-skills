@@ -3,7 +3,7 @@ name: clny-deliver-outcome
 description: >-
   Coordinate a delegated business outcome across multiple investigations or changes. Use when the owner delegates choosing and pursuing the work needed for an outcome, or explicitly requests nested delivery loops. Experimental outcome workflow. Route a bounded change, review or ordinary question directly to its existing workflow.
 metadata:
-  version: "0.16.0"
+  version: "0.17.0"
   status: draft
 ---
 
@@ -19,7 +19,7 @@ Act as Foreman. Apply [Foreman decisions](foreman.md) at intake, on every reply 
 
 On every wake with a local journal, run the [recovery check](recovery.md) before choosing work. Reconcile outstanding claims first. Use a verified worker brief and claim the operation before delegating on an adopted journal. Preserve the manual route for other journals. Never infer permission to migrate or restart work from a recovered assignment.
 
-For a new local journal, check [mobile visibility and placement](journal.md#keep-the-replay-current) at intake. Use the configured destination automatically when permitted. Keep private work in its approved location.
+At intake, check [mobile visibility and placement](journal.md#keep-the-replay-current). For an authorized run, use its approved local journal wherever it lives. Supply the current grant on its first external checkpoint so registration happens automatically. On resume, check the existing binding before [registering in place](mobile.md#register-a-journal-in-place). Keep private work in its approved location.
 
 1. Read the request, project entry points, charter, [version guidance](../clny-configure/references/changelog.md#when-versions-differ), applicable decisions and [planning records](../clny-configure/references/planning-records.md). Recover the parent, children and actual effects using the [journal](journal.md) before creating anything. Reconcile [current project work](tracking.md) before resuming. Keep internal attempts in the execution record and verify shared updates at the required milestones.
 2. Establish the promised deliverable, consumer, baseline, hard constraints, preferences in conflict, decision authority, resource envelope and stop conditions. Distinguish what may be changed, tried, published, spent, deployed or merged. Use existing evidence and explicit owner choices. Recover unclear existing intent via [Find Requirements](../clny-find-requirements/SKILL.md) and settle consequential feature choices via [Plan Requirements](../clny-plan-requirements/SKILL.md). Preserve unresolved limits. Avoid a new interview for settled choices.
