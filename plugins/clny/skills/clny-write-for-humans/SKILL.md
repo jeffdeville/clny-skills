@@ -3,7 +3,7 @@ name: clny-write-for-humans
 description: >-
   Draft, rewrite or review material for people. Use on demand or before presenting a human-facing answer, issue, pull request, comment, README, research report, decision or handoff. Explain the outcome and its limits in plain language. Keep operational details recoverable.
 metadata:
-  version: "0.14.1"
+  version: "0.15.0"
   status: draft
 ---
 

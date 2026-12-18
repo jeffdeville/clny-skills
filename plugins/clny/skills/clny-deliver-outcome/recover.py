@@ -6,12 +6,14 @@ from datetime import datetime, timezone
 from hashlib import sha256
 import json
 from pathlib import Path
+from types import SimpleNamespace
 import re
 import tempfile
 
 import decision_history as history
 import replay
 import work_map
+import tracking
 
 
 def require(ok, message):
@@ -337,7 +339,16 @@ def publish(root, entry, count):
         return head
 
 
-def recover(args):
+def review_view(root, receipt, *, locked=False, tracker=None):
+    """Use the same read checks for the block reader and the ordinary recovery report."""
+    return recover(SimpleNamespace(
+        records=root, head=receipt, tracker=tracker, confirm=None, write=False, basis=False, record=None,
+        html=False, through=None, refresh_map=False, brief=None, adopt=False,
+        handoff_from=None, finish=None,
+    ), for_review=True, locked=locked)
+
+
+def recover(args, *, for_review=False, locked=False):
     root = args.records.resolve(strict=True)
     snapshot = assessed(root)
     inputs = basis(root, snapshot)
@@ -377,6 +388,49 @@ def recover(args):
         require(1 <= args.through <= report["decisions"], "unknown decision")
         snapshot = (chain + entries)[args.through - 1]["snapshot"]
         return dict(report, mode="historical", through=args.through, **inventory(root, snapshot, args.role))
+    record = snapshot.get("work_map", {}).get("tracking")
+    tracker_path = getattr(args, "tracker", None)
+    require(record or not tracker_path, "no tracker binding in this checkpoint")
+
+    def reconcile():
+        observed = decode(tracker_path.read_bytes()) if tracker_path else None
+        return tracking.compare(record, observed, receipt=head, checkpoint=last["at"])
+
+    blocked_steps, blocked_rows = set(), set()
+    if record:
+        holds = reconcile()
+        blocked_steps, blocked_rows = tracking.blocked(snapshot, holds, work_map.restricted)
+        report["tracking"] = dict(holds=holds, blocked=sorted(blocked_steps))
+
+    def projected(policy, statuses):
+        require(locked or not (root / ".recovery-writer").exists(), "reconcile pending writer")
+        data = work_map.project(snapshot, head=head, root=root, policy=policy,
+                                stale=work_map.outdated(chain + entries), at=last["at"],
+                                updates=work_map.revisions(chain + entries))
+        # Never hand hidden references to the renderer. Only block proposals
+        # that overlap them, without naming an unavailable co-owner.
+        hidden = {s["id"] for s in data["steps"] if s.get("status")}
+        private = {c["ref"] for s in snapshot.get("work_map", {}).get("steps", [])
+                   if s["id"] in hidden for c in s.get("changes", []) if c["kind"] == "Commit"}
+        data["incomplete"] = [s["id"] for s in data["steps"]
+                              if any(c["kind"] == "Commit" and c["ref"] in private
+                                     for c in s.get("changes", []))]
+        rows = {r["id"]: r for r in snapshot["iterations"]}
+        def open_assignment(key):
+            while key is not None:
+                if key not in rows or rows[key]["end"]:
+                    return False
+                key = rows[key]["parent"]
+            return True
+
+        active = {op: dict(effect, status=statuses[op], open=open_assignment(effect["assignment"]))
+                  for op, effect in effects.items()}
+        if record:
+            data["tracker_blocks"] = sorted(blocked_steps)
+        return data, snapshot["revision"], policy, active
+
+    if not entries and for_review:
+        return projected({}, {})
     if not entries and not args.write:
         require(not args.refresh_map, "use replay.py for an original journal")
         require(args.brief is None, "no verified operations in legacy history")
@@ -422,8 +476,12 @@ def recover(args):
                 "preserve existing operation identity",
             )
     statuses = classify(root, snapshot, policy, effects)
-    if not (args.write or args.refresh_map) and (root / ".recovery-writer").exists():
+    if record:
+        tracking.restrict(policy["operations"], statuses, blocked_rows)
+    if not (args.write or args.refresh_map or locked) and (root / ".recovery-writer").exists():
         raise ValueError("writer present or interrupted, reconcile before takeover")
+    if for_review:
+        return projected(policy, statuses)
     if args.brief is not None:
         require(statuses.get(args.brief) == "eligible", "no eligible briefing")
         task = policy["operations"][args.brief]
@@ -443,6 +501,7 @@ def recover(args):
             if args.finish:
                 protected.update(event["proof"])
             return work_map.refresh(snapshot, head=receipt, policy=policy, root=root, protected=protected,
+                                    at=entries[-1]["at"], updates=work_map.revisions(chain + entries),
                                     stale=work_map.outdated(chain + entries), inspect=inspect)
         except Exception as exc:
             return dict(status="unavailable", error=str(exc), head=receipt)
@@ -480,6 +539,8 @@ def recover(args):
         reason=event.get("reason", " ".join([event["kind"], event.get("operation", "")]).strip()),
     )
     if args.claim:
+        if record:
+            require(holds == reconcile(), "project record changed during claim")
         require(classify(root, snapshot, policy, effects)[args.claim] == "eligible", "evidence drift")
     if args.finish:
         require(verified(root, event["proof"]), "receipt drift")
@@ -503,6 +564,7 @@ def main():
     parser.add_argument("--basis", action="store_true", help="proposed input fingerprints for review only")
     parser.add_argument("--role", help="Foreman-only historical briefing")
     parser.add_argument("--through", type=int, help="inspect a historical prefix")
+    parser.add_argument("--tracker", type=Path, help="fresh authorized project observation for this receipt")
     parser.add_argument("--brief", metavar="OP", help="print only one eligible worker packet")
     parser.add_argument("--handoff-from", help="prior owner for a reviewed transfer")
     parser.add_argument("--owner", help="verified current Foreman identity")
@@ -562,7 +624,8 @@ def main():
         else:
             report = recover(args)
         print(report if args.html else json.dumps(report, indent=2, ensure_ascii=False))
-        if args.check and (report["issues"] or report["gaps"] or report.get("pending")):
+        if args.check and (report["issues"] or report["gaps"] or report.get("pending")
+                           or report.get("tracking", {}).get("holds")):
             return 1
     except (OSError, KeyError, IndexError, ValueError, TypeError, RuntimeError, AttributeError) as exc:
         parser.error(str(exc))

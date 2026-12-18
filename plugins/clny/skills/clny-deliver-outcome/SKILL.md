@@ -3,7 +3,7 @@ name: clny-deliver-outcome
 description: >-
   Coordinate a delegated business outcome across multiple investigations or changes. Use when the owner delegates choosing and pursuing the work needed for an outcome, or explicitly requests nested delivery loops. Experimental outcome workflow. Route a bounded change, review or ordinary question directly to its existing workflow.
 metadata:
-  version: "0.14.1"
+  version: "0.15.0"
   status: draft
 ---
 
@@ -19,7 +19,7 @@ Act as Foreman. Apply [Foreman decisions](foreman.md) at intake, on every reply 
 
 On every wake with a local journal, run the [recovery check](recovery.md) before choosing work. Reconcile outstanding claims first. Use a verified worker brief and claim the operation before delegating on an adopted journal. Preserve the manual route for other journals. Never infer permission to migrate or restart work from a recovered assignment.
 
-1. Read the request, project entry points, charter, [version guidance](../clny-configure/references/changelog.md#when-versions-differ), applicable decisions and [planning records](../clny-configure/references/planning-records.md). Recover the parent, children and actual effects using the [journal](journal.md) before creating anything. Resume an open iteration at its last verified point.
+1. Read the request, project entry points, charter, [version guidance](../clny-configure/references/changelog.md#when-versions-differ), applicable decisions and [planning records](../clny-configure/references/planning-records.md). Recover the parent, children and actual effects using the [journal](journal.md) before creating anything. Reconcile [current project work](tracking.md) before resuming. Keep internal attempts in the execution record and verify shared updates at the required milestones.
 2. Establish the promised deliverable, consumer, baseline, hard constraints, preferences in conflict, decision authority, resource envelope and stop conditions. Distinguish what may be changed, tried, published, spent, deployed or merged. Use existing evidence and explicit owner choices. Recover unclear existing intent via [Find Requirements](../clny-find-requirements/SKILL.md) and settle consequential feature choices via [Plan Requirements](../clny-plan-requirements/SKILL.md). Preserve unresolved limits. Avoid a new interview for settled choices.
 3. Reconstruct the promise independently and open a [notebook](foreman.md#criterion-notebook) for each material criterion. Open the parent iteration before trials or changes. Define how each success claim can be disproved, what acceptable evidence looks like, and what would justify stopping improvement. For a broad mandate include the integrated user journey, baseline regression checks and trade-offs. A narrow comparison gets only criteria that can affect its decision.
 
@@ -36,6 +36,12 @@ For a material gap in standing policy, invoke [Configure](../clny-configure/SKIL
 - Run the child procedure below. Continue other independent work when one child stalls. Collect actual results, including failed trials. Check that guidance, evidence and revisions still apply. Resolve conflicts and redo only affected checks. When evidence changes priorities, update the dependency map and mark invalidated conclusions with reasons.
 - Evaluate the combined result against the parent criteria. For delivery, exercise the actual consumer on the integrated revision under the agreed conditions. Compare before and after and obtain required whole-feature review before merge. For advice, check whether the evidence distinguishes the alternatives and state key limitations. Child completion alone closes no parent criterion.
 - Challenge any proposed stop under [the decision procedure](foreman.md#decide-whether-to-continue). Close this iteration with findings. If a worthwhile authorized attempt remains, open another iteration and choose its work there. Otherwise report the result, evidence by criterion, exceptions, remaining risks and disposition. If work needs a reserved decision, resources are exhausted or no credible remedy remains, report the specific gap and options. Never call a blocked outcome delivered.
+
+## Follow a report or review a block
+
+Use the [activity log and question procedure](work-map.md#follow-an-update) for progress messages and answers. Link the assignment and block from each permitted progress update. Answer a copied question from the identified sources. A draft or a question authorizes no action.
+
+When the owner wants to accept a result, review code or integrate work, use [block decisions and integration](integration.md). Separate the result, the exact change and delegated merge authority. Trace the actual Git proposal and competing work, hold conflicts for discussion and reconcile the destination receipt on any uncertain response. Preserve no-merge instructions and project approval requirements.
 
 ## Show the work
 
