@@ -3,7 +3,7 @@ name: clny-deliver-outcome
 description: >-
   Coordinate a delegated business outcome across multiple investigations or changes. Use when the owner delegates choosing and pursuing the work needed for an outcome, or explicitly requests nested delivery loops. Experimental outcome workflow. Route a bounded change, review or ordinary question directly to its existing workflow.
 metadata:
-  version: "0.15.0"
+  version: "0.16.0"
   status: draft
 ---
 
@@ -18,6 +18,8 @@ Apply [Write for humans](../clny-write-for-humans/SKILL.md) to every reader-faci
 Act as Foreman. Apply [Foreman decisions](foreman.md) at intake, on every reply and before any proposed stop. Preserve advice-only and plan-only boundaries. Honor cancellation or pause immediately.
 
 On every wake with a local journal, run the [recovery check](recovery.md) before choosing work. Reconcile outstanding claims first. Use a verified worker brief and claim the operation before delegating on an adopted journal. Preserve the manual route for other journals. Never infer permission to migrate or restart work from a recovered assignment.
+
+For a new local journal, check [mobile visibility and placement](journal.md#keep-the-replay-current) at intake. Use the configured destination automatically when permitted. Keep private work in its approved location.
 
 1. Read the request, project entry points, charter, [version guidance](../clny-configure/references/changelog.md#when-versions-differ), applicable decisions and [planning records](../clny-configure/references/planning-records.md). Recover the parent, children and actual effects using the [journal](journal.md) before creating anything. Reconcile [current project work](tracking.md) before resuming. Keep internal attempts in the execution record and verify shared updates at the required milestones.
 2. Establish the promised deliverable, consumer, baseline, hard constraints, preferences in conflict, decision authority, resource envelope and stop conditions. Distinguish what may be changed, tried, published, spent, deployed or merged. Use existing evidence and explicit owner choices. Recover unclear existing intent via [Find Requirements](../clny-find-requirements/SKILL.md) and settle consequential feature choices via [Plan Requirements](../clny-plan-requirements/SKILL.md). Preserve unresolved limits. Avoid a new interview for settled choices.
@@ -38,6 +40,8 @@ For a material gap in standing policy, invoke [Configure](../clny-configure/SKIL
 - Challenge any proposed stop under [the decision procedure](foreman.md#decide-whether-to-continue). Close this iteration with findings. If a worthwhile authorized attempt remains, open another iteration and choose its work there. Otherwise report the result, evidence by criterion, exceptions, remaining risks and disposition. If work needs a reserved decision, resources are exhausted or no credible remedy remains, report the specific gap and options. Never call a blocked outcome delivered.
 
 ## Follow a report or review a block
+
+For authorized phone access, use the [private viewer](mobile.md) for projects enabled by Configure. Mark a run [awaiting input](work-map.md#follow-an-update) only for a real pending decision. Verify the audience, records, HTTPS route and stop procedure. Only [install the macOS login service](mobile.md#run-at-login-on-a-mac) with explicit authorization for that machine. Never start or install a viewer as a routine side effect of delivery. Keep the normal local map and journal.
 
 Use the [activity log and question procedure](work-map.md#follow-an-update) for progress messages and answers. Link the assignment and block from each permitted progress update. Answer a copied question from the identified sources. A draft or a question authorizes no action.
 

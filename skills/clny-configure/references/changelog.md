@@ -17,6 +17,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.16.0 — 2026-12-18
+
+Blocking: no. Configure controls which projects appear on this machine’s private Tailscale home screen. Deliver Outcome automatically registers eligible new runs at a checkpoint. Readers can follow reports to evidence and prepare questions to paste into chat.
+
+Acceptance: No project migration. Existing journals and offline work maps continue to work. Before opting in, confirm permission to show the selected records on the owner's devices and follow the [private viewer checks](../../clny-deliver-outcome/mobile.md). Stop older viewers before relying on Configure. Verify project grouping, switching and revocation with permitted records. Stop the viewer to remove the route. An optional macOS login service requires separate authorization per machine. Verify startup, removal and the phone address. Reinstall it to update the copied viewer.
+
 ## 0.15.0 — 2026-12-18
 
 Blocking: no. The local work map highlights recent reports, links assignments to their blocks and prepares questions with source references. Review an exact Git proposal and competing branches before deciding. Record result and code decisions separately from delegated merge authority.

@@ -14,6 +14,10 @@ Keep readiness pending while a required update is unverified. Name the missing a
 
 ## Keep the replay current
 
+Before creating a local journal, check the [Configure setting](mobile.md#choose-visible-projects-with-clny-configure) for the canonical project directory. If visible and authorized for this work, use the returned `runs` directory. Create a unique private session there with `mktemp -d "$RUNS/run-XXXXXXXX"` and put `records/` directly inside it. Give the run a distinctive phone-safe title. Run checkpoint commands from that project root or set `CLNY_PROJECT_ROOT` to its absolute canonical path for those commands. Keep one writer per run. Each parallel outcome gets its own directory.
+
+A successful map refresh registers the session automatically. Save the independent receipt as usual. Check the map result for `mobile` with the stable run ID. If absent, `private` or `unavailable`, check permission, paths and the latest receipt before an authorized map refresh. Never repeat a decision to repair registration. Keep ordinary private storage for hidden projects, unavailable settings or excluded work. A private register or a ban on files or export takes precedence. Never move existing journals or change visibility on delivery's own initiative.
+
 For each new local outcome start the [work map](work-map.md) in this journal. Assign one directory per run. The Foreman reconciles each child’s proposed explanation alongside the existing findings. The map follows the same decision chain. Keep shared publications separate from local annotations.
 
 Maintain the [replay index](replay.md) in or beside the parent execution journal. For each iteration record its parent, role, trigger, affected criteria, journal times, return, findings, decision, resulting assignments and evidence. At each return compare with the child's journal. Carry failures and bypassed prerequisites back to the parent even when the child succeeded. Name every unowned obligation explicitly.
