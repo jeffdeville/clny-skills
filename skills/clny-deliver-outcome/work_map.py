@@ -195,8 +195,6 @@ def validate_decisions(step, seen):
         keys = "id kind by at source reason scope"
         if choice.get("kind") == "approve":
             keys += " proposal"
-            require(any(c["kind"] == "Commit" for c in step.get("changes", [])),
-                    "a code decision needs code")
         fields(choice, required=keys)
         require(all(map(text, choice.values())), "incomplete decision")
         require(choice["kind"] in ("accept", "approve", "revoke"), "unknown decision")
@@ -213,9 +211,11 @@ def account(step):
     return {k: v for k, v in step.items() if k != "decisions"}
 
 
-def block_scope(step, rows, revision):
+def block_scope(step, rows, revision, sources):
     # A new checkpoint alone must not invalidate a decision. A changed account must.
-    payload = [revision, account(step), [rows[k] for k in step["members"]]]
+    reports = {c["source"]: sources[c["source"]] for c in step.get("changes", [])
+               if c.get("source") in sources}
+    payload = [revision, account(step), [rows[k] for k in step["members"]], reports]
     return sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
@@ -427,14 +427,17 @@ def project(snapshot, *, head, root, policy, stale, at=None, updates=()):
         item.update(spec.get("roles", {}).get(key, {}))
         visible.append(item)
     by_id = {r["id"]: r for r in visible}
+    scopes = {s["id"]: block_scope(s, by_id, snapshot.get("revision"), spec.get("sources", {}))
+              for s in steps if not s.get("status") and not s["id"].startswith("~")}
     for step in steps:
         decisions = step.get("decisions", [])
         if decisions:
-            scope = block_scope(step, by_id, snapshot.get("revision"))
+            scope = scopes[step["id"]]
             for choice in decisions:
                 choice["current"] = choice is decisions[-1] and choice["scope"] == scope
     return dict(
         head=head,
+        scopes=scopes,
         at=at,
         revisions=[c for c in updates if c["id"] in by_id and c["id"] not in hidden],
         roots=roots,

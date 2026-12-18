@@ -387,15 +387,33 @@ def recover(args, *, for_review=False, locked=False):
         require(1 <= args.through <= report["decisions"], "unknown decision")
         snapshot = (chain + entries)[args.through - 1]["snapshot"]
         return dict(report, mode="historical", through=args.through, **inventory(root, snapshot, args.role))
-    def projected(policy):
+    def projected(policy, statuses):
         require(locked or not (root / ".recovery-writer").exists(), "reconcile pending writer")
         data = work_map.project(snapshot, head=head, root=root, policy=policy,
                                 stale=work_map.outdated(chain + entries), at=last["at"],
                                 updates=work_map.revisions(chain + entries))
-        return data, snapshot["revision"], policy, effects
+        # Never hand hidden references to the renderer. Only block proposals
+        # that overlap them, without naming an unavailable co-owner.
+        hidden = {s["id"] for s in data["steps"] if s.get("status")}
+        private = {c["ref"] for s in snapshot.get("work_map", {}).get("steps", [])
+                   if s["id"] in hidden for c in s.get("changes", []) if c["kind"] == "Commit"}
+        data["incomplete"] = [s["id"] for s in data["steps"]
+                              if any(c["kind"] == "Commit" and c["ref"] in private
+                                     for c in s.get("changes", []))]
+        rows = {r["id"]: r for r in snapshot["iterations"]}
+        def open_assignment(key):
+            while key is not None:
+                if key not in rows or rows[key]["end"]:
+                    return False
+                key = rows[key]["parent"]
+            return True
+
+        active = {op: dict(effect, status=statuses[op], open=open_assignment(effect["assignment"]))
+                  for op, effect in effects.items()}
+        return data, snapshot["revision"], policy, active
 
     if not entries and for_review:
-        return projected({})
+        return projected({}, {})
     if not entries and not args.write:
         require(not args.refresh_map, "use replay.py for an original journal")
         require(args.brief is None, "no verified operations in legacy history")
@@ -444,7 +462,7 @@ def recover(args, *, for_review=False, locked=False):
     if not (args.write or args.refresh_map or locked) and (root / ".recovery-writer").exists():
         raise ValueError("writer present or interrupted, reconcile before takeover")
     if for_review:
-        return projected(policy)
+        return projected(policy, statuses)
     if args.brief is not None:
         require(statuses.get(args.brief) == "eligible", "no eligible briefing")
         task = policy["operations"][args.brief]

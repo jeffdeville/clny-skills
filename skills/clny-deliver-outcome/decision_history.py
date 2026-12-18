@@ -94,7 +94,15 @@ def changes(previous, current):
         if "work_map" in previous and "work_map" not in current:
             raise ValueError("retain recorded work map information")
         updated = {s["id"]: s for s in current["work_map"].get("steps", [])}
-        for step in previous.get("work_map", {}).get("steps", []):
+        prior = {s["id"]: s for s in previous.get("work_map", {}).get("steps", [])}
+        for key, step in updated.items():
+            start = len(prior.get(key, {}).get("decisions", []))
+            added = step.get("decisions", [])[start:]
+            if any(d["kind"] == "approve" for d in added) and not any(
+                c["kind"] == "Commit" for c in step.get("changes", [])
+            ):
+                raise ValueError("a new code decision needs code")
+        for step in prior.values():
             before_choices = step.get("decisions", [])
             after_choices = updated.get(step["id"], {}).get("decisions", [])
             if before_choices != after_choices[:len(before_choices)]:

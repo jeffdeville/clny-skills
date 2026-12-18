@@ -13,7 +13,7 @@ uv run --offline --no-project python -B integration.py inspect "$RECORDS" \
   --receipt "$RECEIPT" --block titles
 ```
 
-The reader checks the current checkpoint and returns the scope digest, direct commits, open assignments, finding gaps, context and decisions. The digest covers the recorded block, its visible assignments and contract revision, excluding the decisions themselves. Confirm stable IDs and the meaning of the evidence with the owner. Reconcile missing, stale or held work first. An original journal supports inspection and decisions by its authorized writer. Execution requires an active [adopted run](recovery.md#resume-an-adopted-run). Never adopt solely to bypass a restriction.
+The reader checks the current checkpoint and returns the scope digest, direct commits, open assignments, finding gaps, context and decisions. The digest covers the recorded block, its visible assignments, linked local report digests and contract revision, excluding the decisions themselves. Confirm stable IDs and the meaning of the evidence with the owner. Reconcile missing, stale or held work first. An original journal supports inspection and decisions by its authorized writer. Execution requires an active [adopted run](recovery.md#resume-an-adopted-run). Never adopt solely to bypass a restriction.
 
 ## Show the actual proposal
 
@@ -53,7 +53,7 @@ Follow the [original checkpoint procedure](replay.md) or [adopted record procedu
 
 ## Delegate and reconcile
 
-Without separate delegation leave the proposal pending. Where authorized, the Foreman assigns a named executor, destination, exact scope, restrictions, deadline and operation ID (the proposal digest). Preserve the assignment before dispatch. Verify the parent handoff, required independent review of the actual revisions, whole-feature review when applicable, project rules, competing branches and tests of the exact combination. Reconcile any worker effects. Confirm all current owner instructions including holds. A no-merge instruction always wins.
+Without separate delegation leave the proposal pending. Where authorized, the Foreman assigns a named executor, destination, exact scope, restrictions, deadline and operation ID (the proposal digest). Preserve the assignment before dispatch. For automated execution, [record the operation](recovery.md#record-and-verify-changes) on an open integration assignment. Use the proposal digest as its key, the executor ID as role and the project grant ID as attempt. Name the exact scope in the mandate, include approved evidence bindings and declare dependencies. Require zero incremental cost. Verify the brief and claim the operation before handoff. Pass the new receipt to the executor. The executor needs this outstanding claim. Other uncertain effects must be reconciled first. Verify the parent handoff, required independent review of the actual revisions, whole-feature review when applicable, project rules, competing branches and tests of the exact combination. Reconcile any worker effects. Confirm all current owner instructions including holds. A no-merge instruction always wins.
 
 Use the project's existing protected integration mechanism. Give the executor the proposal and decision references, never credentials. Require the destination to verify authority, revocations, conditions and current tips at the effect, enforce the exact integrated tree and prevent duplicate effects. When the host cannot enforce these, stop at review. No direct fallback push. Recheck remaining proposals and record the verified outcome against the relevant blocks after landing.
 
@@ -83,4 +83,4 @@ uv run --offline --no-project python -B integration.py status \
   --proposal "$PROPOSAL" --adapter "$TRUSTED_EXECUTABLE"
 ```
 
-Inspect the destination, PR, target and receipt. Reuse confirmed effects. Leave uncertain effects pending. Retry only after authoritative confirmation of absence and fresh verification. If a completed integration must be undone, open a separately authorized revert proposal. Preserve both receipts.
+Inspect the destination, PR, target and receipt. Reuse confirmed effects. Leave uncertain effects pending. Retry only after authoritative confirmation of absence and fresh verification. If a completed integration must be undone, open a separately authorized revert proposal. Preserve both receipts. After verifying a terminal result, the Foreman records the actual disposition and [finishes the claim](recovery.md#resume-an-adopted-run) with its evidence. A retry after a lost response starts by reconciling this claim, never by issuing a new one.

@@ -34,7 +34,7 @@ def dependencies(steps, branches, selected):
     return required
 
 
-def overview(view, revision, selected):
+def overview(view, selected):
     steps = {
         s["id"]: s
         for s in view["steps"]
@@ -57,7 +57,7 @@ def overview(view, revision, selected):
                 )
         if key in needed:
             blocks[key] = dict(
-                scope=work_map.block_scope(step, rows, revision),
+                scope=view["scopes"][key],
                 commits=sorted(refs),
                 decisions=step.get("decisions", []),
                 open=[k for k in step["members"] if not rows[k]["end"]],
@@ -114,7 +114,11 @@ def proposal(args, view, revision, policy):
     from merge_preview import preview
 
     selected = sorted(work_map.strings(args.block))
-    blocks, owners = overview(view, revision, selected)
+    blocks, owners = overview(view, selected)
+    require(
+        not set(view["incomplete"]).intersection(blocks),
+        "incomplete ownership, reconcile before preview",
+    )
     mapped = sorted({c for b in blocks.values() for c in b["commits"]})
     git = preview(
         args.repository,
@@ -204,11 +208,23 @@ def status(adapter, operation):
     return result
 
 
-def check_effects(root, effects):
+def check_claim(args, effects):
+    claim = effects.get(args.proposal, {})
+    require(
+        claim.get("status") == "reconcile"
+        and claim.get("open")
+        and "return" not in claim
+        and claim.get("role") == args.executor
+        and claim.get("attempt") == args.delegation
+        and claim.get("owner") == args.owner
+        and claim.get("cost_cents") == 0,
+        "need the exact open executor claim, its current inputs and authorization",
+    )
     require(
         all(
-            "return" in e and recover.verified(root.resolve(), e["return"])
-            for e in effects.values()
+            "return" in e and recover.verified(args.records.resolve(), e["return"])
+            for op, e in effects.items()
+            if op != args.proposal
         ),
         "reconcile outstanding effects",
     )
@@ -222,7 +238,7 @@ def execute(args, report, policy, effects):
         policy.get("state") == "active" and policy.get("owner") == args.owner,
         "need active adopted run and current owner",
     )
-    check_effects(args.records, effects)
+    check_claim(args, effects)
     previous = status(args.adapter, operation)
     if previous["state"] != "absent":
         return previous
@@ -252,7 +268,7 @@ def execute(args, report, policy, effects):
         fresh, revision, current, claims = recover.review_view(
             args.records, args.receipt, locked=True
         )
-        check_effects(args.records, claims)
+        check_claim(args, claims)
         require(
             policy == current and proposal(args, fresh, revision, current) == report,
             "inputs changed",
@@ -314,7 +330,7 @@ def run(args):
     view, revision, policy, effects = recover.review_view(args.records, args.receipt)
     if args.action == "inspect":
         require(len(args.block) == 1, "inspect one block")
-        blocks, _ = overview(view, revision, args.block)
+        blocks, _ = overview(view, args.block)
         return dict(receipt=view["head"], block=args.block[0], **blocks[args.block[0]])
     report = proposal(args, view, revision, policy)
     if args.action == "preview":

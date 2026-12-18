@@ -1,5 +1,6 @@
 """Exercise block decisions through recorded checkpoints and a disposable project destination."""
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -195,6 +196,58 @@ class Integration(unittest.TestCase):
         )
         self.checkpoint_changes()
 
+    def test_withheld_shared_owner_cannot_make_the_proposal_look_complete(self):
+        self.prepare_branch()
+        self.journal["iterations"].append(
+            dict(self.journal["iterations"][0], id="sibling")
+        )
+        self.journal["work_map"]["steps"].append(
+            dict(
+                id="second",
+                title="Private account",
+                branch="books",
+                members=["sibling"],
+                changes=[
+                    dict(
+                        kind="Commit",
+                        by="sibling",
+                        ref=self.tip,
+                        text="Private ownership",
+                    )
+                ],
+            )
+        )
+        self.journal["work_map"]["withheld"] = ["sibling"]
+        self.checkpoint_changes()
+        self.assertIn("ownership", self.preview(self.tip, expected=2))
+        self.assertNotIn("Private ownership", self.page.read_text())
+
+    def test_rebinding_a_local_report_invalidates_scope_and_corrected_code_can_be_removed(
+        self,
+    ):
+        self.prepare_branch()
+        self.step["changes"][0]["source"] = "explanation.md"
+        source = self.root / "explanation.md"
+
+        def replace(text):
+            source.write_text(text)
+            self.journal["work_map"]["sources"] = {
+                source.name: hashlib.sha256(source.read_bytes()).hexdigest()
+            }
+            self.checkpoint_changes()
+
+        replace("Earlier receipt")
+        old = self.preview(self.tip)["proposal"]
+        self.decide("approve", proposal=old)
+        replace("Different receipt")
+        self.assertFalse(self.read()["decisions"][0]["current"])
+        self.assertNotEqual(self.preview(self.tip)["proposal"], old)
+        self.decide("revoke")
+        self.step["changes"].pop(0)
+        self.checkpoint_changes()
+        self.assertEqual(self.read()["commits"], [])
+        self.assertEqual(len(self.read()["decisions"]), 2)
+
     def test_only_exact_approved_and_delegated_change_runs_once_after_a_lost_response(
         self,
     ):
@@ -244,7 +297,26 @@ class Integration(unittest.TestCase):
             "proposal changed",
             self.preview(self.extra, *delegation, action="execute", expected=2),
         )
+        self.assertIn("claim", attempt())
+        self.policy["operations"][operation] = dict(
+            assignment="catalog-1",
+            role="delivery",
+            attempt="authorization-8",
+            mandate="Integrate reviewed catalog change",
+            cost_cents=0,
+            state="ready",
+            depends_on=[],
+            sources={},
+        )
+        self.checkpoint_changes()
+        self.assertEqual(self.inspect("--brief", operation)["operation"], operation)
+        self.change("--claim", operation)
         self.assertIn("did not authorize", attempt())
+        self.policy["holds"].append(operation)
+        self.checkpoint_changes()
+        self.assertIn("unavailable", attempt())
+        self.policy["holds"].remove(operation)
+        self.checkpoint_changes()
         self.assertFalse((self.root.parent / "effects").exists())
         mode = self.root.parent / "mode"
         mode.write_text("expired")
@@ -263,6 +335,19 @@ class Integration(unittest.TestCase):
         self.decide("revoke")
         self.assertEqual(self.command("status", *status)["state"], "merged")
         self.assertEqual((self.root.parent / "effects").read_text(), "once")
+        receipt = self.root / "receipt.txt"
+        receipt.write_text("merge-1")
+        ack = dict(
+            run="demo",
+            operation=operation,
+            assignment="catalog-1",
+            attempt="authorization-8",
+            verified_by="coordinator",
+            evidence={receipt.name: hashlib.sha256(receipt.read_bytes()).hexdigest()},
+        )
+        (self.root / "ack.json").write_text(json.dumps(ack))
+        self.change("--finish", operation, "ack.json")
+        self.assertEqual(self.inspect()["pending"], [])
 
 
 DESTINATION = """
