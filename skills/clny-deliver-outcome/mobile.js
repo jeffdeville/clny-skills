@@ -22,7 +22,10 @@ function link(text, href, className) {
 }
 
 function source(parent, title, url) {
-  if (!/^https:\/\//i.test(url) || new URL(url).protocol !== "https:") {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new Error();
+  } catch {
     parent.append(element("p", title));
     return;
   }
@@ -59,6 +62,8 @@ function report(row, revisions) {
   return section;
 }
 
+// Keep user text in memory only. Always rebuild evidence from the new response.
+let draft;
 function preparePrompt(context) {
   const section = panel("Ask about this work");
   section.id = "ask";
@@ -88,10 +93,14 @@ function preparePrompt(context) {
     ].join("\n\n");
   }
 
-  let modeSelected = "ask";
+  const target = JSON.stringify([context.run, context.block, context.assignment]);
+  if (draft?.target !== target) draft = null;
+  let modeSelected = draft?.mode || "ask";
+  section.open = Boolean(draft);
   const drafts = {
     ask: "Why was this approach chosen and what evidence supports the result?",
     review: "Review this work against its requirements. Which claims hold up, what risks remain and which checks are missing?",
+    ...draft?.values,
   };
   for (const mode of Object.keys(drafts)) {
     const label = element("label");
@@ -99,18 +108,20 @@ function preparePrompt(context) {
     input.type = "radio";
     input.name = "mode";
     input.id = mode === "ask" ? "inquiry" : "review";
-    input.checked = mode === "ask";
+    input.checked = mode === modeSelected;
     input.onchange = () => {
       modeSelected = mode;
+      draft = {target, mode, values: drafts};
       question.value = drafts[mode];
       update();
     };
     label.append(input, mode === "ask" ? " Question" : " Review");
     choices.append(label);
   }
-  question.value = drafts.ask;
+  question.value = drafts[modeSelected];
   question.oninput = () => {
     drafts[modeSelected] = question.value;
+    draft = {target, mode: modeSelected, values: drafts};
     update();
   };
   copy.onclick = async () => {
@@ -271,7 +282,10 @@ function render(data, query) {
       ? item.rows.some(row => row.id === assignment)
       : item.step?.id === query.get("block"));
     if (entry) detail(data, entry, assignment);
-    else view.append(element("h1", "Work unavailable"), element("p", "Check the run and current access."));
+    else {
+      draft = null;
+      view.append(element("h1", "Work unavailable"), element("p", "Check the run and current access."));
+    }
   } else timeline(data, entries, filter);
   const receipt = panel("Checkpoint · " + when(data.at));
   receipt.append(element("code", data.head));
@@ -306,10 +320,12 @@ async function load(navigate = false) {
   const query = new URLSearchParams(location.hash.slice(1));
   async function read(path) {
     const response = await fetch(path, {signal: controller.signal, cache: "no-store", redirect: "error"});
+    if (request === controller && [401, 403, 404].includes(response.status)) draft = null;
     if (!response.ok) throw new Error();
     return response.json();
   }
   if (navigate) {
+    draft = null;
     view.replaceChildren();
     snapshot = null;
     statusLine.textContent = "Loading…";
@@ -326,6 +342,7 @@ async function load(navigate = false) {
     run.disabled = !runs.length;
     run.selectedIndex = runs.indexOf(selected);
     if (!selected) {
+      draft = null;
       view.replaceChildren();
       snapshot = null;
       statusLine.textContent = runs.length ? "Run unavailable. Choose another run." : "No runs available.";
@@ -336,7 +353,13 @@ async function load(navigate = false) {
     // Keep focus, open reports and edits only while the complete disclosure is unchanged.
     const next = JSON.stringify([id, data]);
     if (snapshot !== next) {
+      const editing = document.activeElement?.id === "question" ? document.activeElement : null;
       render(data, query);
+      const replacement = document.querySelector("#question");
+      if (editing && replacement && draft) {
+        replacement.focus({preventScroll: true});
+        replacement.setSelectionRange(editing.selectionStart, editing.selectionEnd);
+      }
       snapshot = next;
       if (navigate) {
         const heading = view.querySelector("h1");
