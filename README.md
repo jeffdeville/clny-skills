@@ -22,7 +22,7 @@ Try “Use clny-write-for-humans to rewrite this issue so a maintainer can decid
 
 | Skill | Responsibility |
 | --- | --- |
-| [clny-deliver-outcome](skills/clny-deliver-outcome/README.md) | [Explore the work map](skills/clny-deliver-outcome/work-map.md), [switch between projects and runs on your phone](skills/clny-deliver-outcome/mobile.md) or [recover assignments after an interruption](skills/clny-deliver-outcome/recovery.md). Follow a progress update to a block, ask about the evidence and [preview what would land](skills/clny-deliver-outcome/integration.md). Challenge each criterion and verify the combined result. |
+| [clny-deliver-outcome](skills/clny-deliver-outcome/README.md) | [Explore the work map](skills/clny-deliver-outcome/work-map.md), [switch between projects and runs on your phone](skills/clny-deliver-outcome/mobile.md), [start the viewer at macOS login](skills/clny-deliver-outcome/mobile.md#run-at-login-on-a-mac) or [recover assignments after an interruption](skills/clny-deliver-outcome/recovery.md). Follow a progress update to a block, ask about the evidence and [preview what would land](skills/clny-deliver-outcome/integration.md). Challenge each criterion and verify the combined result. |
 
 **Change workflow.** Start at the first unresolved decision. Answer read-only questions directly. A small authorized edit with settled intent can proceed directly to implementation and proportionate verification. See the [routing guidance](skills/clny-find-requirements/references/intent-contract.md#choose-the-smallest-useful-next-step).
 

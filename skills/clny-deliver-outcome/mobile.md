@@ -45,6 +45,35 @@ On macOS, if the CLI is outside PATH, add `--tailscale /Applications/Tailscale.a
 
 4. Stop with Control-C, check Serve status again and verify the URL stops working. If the host sleeps or disconnects the phone loses access. Restart from the same command after checking the records. If a route remains, confirm it belongs to this session before using `tailscale serve --https=14447 off` for that port alone. Avoid resetting other services.
 
+## Run at login on a Mac
+
+Choose this optional service when the viewer should survive closing a terminal. Install it separately on each approved Mac as the signed-in user without sudo. It starts immediately and runs while that user is logged in and the Mac is awake. On a managed laptop, first check that installing a login item and accessing work data from the phone are permitted. Use the [private session checks](#start-a-private-session) first, then stop the foreground viewer and confirm its port is free.
+
+From the installed Deliver Outcome directory run the [service helper](mobile_service.py) with a stable Python installation. It uses the Tailscale CLI on PATH or in the standard application bundle. For another location add `--tailscale /absolute/path/to/tailscale` to install.
+
+```sh
+uv run --offline --no-project python -B mobile_service.py install --port 14447
+uv run --offline --no-project python -B mobile_service.py status
+```
+
+Verify the printed address on the phone against a permitted checkpoint. Log out and back in when convenient and verify again. A loaded or running job alone cannot prove connectivity. Check the login item in macOS System Settings, `tailscale serve status`, the owner account and the phone. A delayed Tailscale start can take another minute for launchd to retry.
+
+### Switch between laptops
+
+Bookmark each computer's [MagicDNS address](https://tailscale.com/docs/features/magicdns) separately. For example, use `https://personal.example.ts.net:14447/` and `https://work.example.ts.net:14447/`. Both computers can use the same port. Choose another unused port on either if needed. Each bookmark opens only that machine's configured projects. The viewer never copies work between hosts. On separate tailnets, [switch accounts](https://tailscale.com/docs/features/client/fast-user-switching) on the phone to match the laptop's Tailscale login. Tagged machines are unsupported.
+
+### Remove or update the service
+
+```sh
+uv run --offline --no-project python -B mobile_service.py uninstall
+```
+
+Verify the job is absent with `status` and check the route is closed. Uninstall keeps project settings and journals. To change project visibility use [Configure](#choose-visible-projects-with-clny-configure). To change port, registry location, account, hostname or runtime, uninstall first. Recheck visibility and authority before installing from the desired release. The job checks the original login and address at each launch. Stop it before switching the laptop's account.
+
+The per-user LaunchAgent `~/Library/LaunchAgents/dev.clny.work-maps.plist` supervises the same foreground proxy with throttled retries. It pins the Python and CLI paths, the private mobile directory and a copy of the viewer files in `~/Library/Application Support/CLNY/mobile/`. This keeps the running viewer independent of plugin cache cleanup. Reinstall after upgrading the viewer or replacing its interpreter or CLI. Use the foreground session for temporary access or if login items are unavailable.
+
+After an interruption, check status and Serve before retrying. A saved plist can start on the next login. A failed bootstrap can leave a loaded job or an incomplete copy. Run uninstall to reconcile the managed files, then verify shutdown. If the paths, receipt or loaded origin disagree, inspect that specific job with the machine administrator. Preserve unrelated jobs, routes and records.
+
 ## What the phone can see
 
 [Serve](https://tailscale.com/docs/features/tailscale-serve) terminates HTTPS and supplies the caller identity. The viewer listens only on a temporary loopback port and requires the expected host and the Tailscale login of the machine owner. Other processes on the same computer can forge local headers. Use a trusted host. Do not expose the backend through a second proxy. HTTPS names can appear in certificate transparency logs. Use a device name suitable for that exposure.

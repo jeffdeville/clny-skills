@@ -1,6 +1,7 @@
 """Serve the verified, reader-safe portion of registered work maps to this machine's Tailscale user."""
 
 import argparse
+from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -301,8 +302,16 @@ def account(cli, port):
     return name + ("" if port == 443 else f":{port}"), login
 
 
-def serve(cli, port, runs):
+def identity(host, login):
+    return sha256(json.dumps([host, login]).encode()).hexdigest()
+
+
+def serve(cli, port, runs, *, expected_identity=None):
     host, login = account(cli, port)
+    if expected_identity is not None and identity(host, login) != expected_identity:
+        raise ValueError(
+            "Service account or address changed. Check authorization before reinstalling."
+        )
     with LocalServer(runs, host, login) as server:
         backend = f"http://127.0.0.1:{server.server_port}"
         # The proxy owns a foreground Serve session. Stop it before releasing
@@ -341,6 +350,9 @@ def main():
         default=[],
         help="optionally limit the viewer to aliases of already registered runs",
     )
+    parser.add_argument(
+        "--expected-identity", help="pin the authorized service account and address"
+    )
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("invalid HTTPS port")
@@ -357,7 +369,9 @@ def main():
             parser.error("expected a records directory")
         runs[key] = (label, root)
     signal.signal(signal.SIGTERM, signal.default_int_handler)
-    return serve(args.tailscale, args.port, runs)
+    return serve(
+        args.tailscale, args.port, runs, expected_identity=args.expected_identity
+    )
 
 
 if __name__ == "__main__":
