@@ -56,7 +56,11 @@ Follow enough source, configuration, tests, and existing decisions to understand
 
 Apply the [component coverage procedure](references/component-coverage.md) during configuration and reassessment. Configure the language, architecture and other shared components appropriate to each responsibility. Present material uncovered areas with evidence and a concrete recommendation. Set up [automatic guidance-read tracing](references/guidance-tracing.md) as part of the project configuration. Put the [implementation handoff and post-configure checks](references/guidance-tracing.md#implementation-handoff) in the normal project entry point for direct edits and review. Verify the actual client route and report any trust or access gap.
 
-Use the [installed component catalog](references/guides/README.md) and [planning-record mapping](references/planning-records.md). For each adopted scope, record the component ID, source revision or pinned snapshot, local decision and check. Make the route explicit in the project’s normal editor entry point for direct implementation and direct review on both clients. An install exposes the catalog without enrolling a project in every guide. An upgrade that adds a service, data transfer or material tooling obligation needs a project decision. Preserve the accepted pin until then.
+Use the [installed component catalog](references/guides/README.md). For each adopted scope, record the component ID, source revision or pinned snapshot, local decision and check. Make the route explicit in the project’s normal editor entry point for direct implementation and direct review on both clients. An install exposes the catalog without enrolling a project in every guide. An upgrade that adds a service, data transfer or material tooling obligation needs a project decision. Preserve the accepted pin until then.
+
+## Map work and decision records
+
+Apply the [planning record contract](references/planning-records.md) during setup, reassessment and focused work on tracking or delegation. Name the authoritative tracker, decision locations, publication rules and retention of execution records. Follow one existing item or template through both entry points. Can a replacement recover the accepted scope, check what changed and tell who may publish the next result? Reuse sufficient policy and resolve only material gaps. This check requires no live write or rehearsal.
 
 ## Preserve authority while reconciling facts
 
