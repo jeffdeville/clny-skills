@@ -3,7 +3,7 @@ name: clny-deliver-outcome
 description: >-
   Coordinate a delegated business outcome across multiple investigations or changes. Use when the owner delegates choosing and pursuing the work needed for an outcome, or explicitly requests nested delivery loops. Experimental outcome workflow. Route a bounded change, review or ordinary question directly to its existing workflow.
 metadata:
-  version: "0.15.0"
+  version: "0.16.0"
   status: draft
 ---
 
@@ -38,6 +38,8 @@ For a material gap in standing policy, invoke [Configure](../clny-configure/SKIL
 - Challenge any proposed stop under [the decision procedure](foreman.md#decide-whether-to-continue). Close this iteration with findings. If a worthwhile authorized attempt remains, open another iteration and choose its work there. Otherwise report the result, evidence by criterion, exceptions, remaining risks and disposition. If work needs a reserved decision, resources are exhausted or no credible remedy remains, report the specific gap and options. Never call a blocked outcome delivered.
 
 ## Follow a report or review a block
+
+For authorized phone access, use the [private viewer](mobile.md) on explicitly selected runs. Verify the audience, records, HTTPS route and stop procedure. Never start it as a routine side effect of delivery. Keep the normal local map and journal.
 
 Use the [activity log and question procedure](work-map.md#follow-an-update) for progress messages and answers. Link the assignment and block from each permitted progress update. Answer a copied question from the identified sources. A draft or a question authorizes no action.
 

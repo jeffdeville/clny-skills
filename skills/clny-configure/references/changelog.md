@@ -17,6 +17,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.16.0 — 2026-12-18
+
+Blocking: no. Deliver Outcome can serve an optional read-only phone view of selected local work maps through Tailscale. Readers can follow reports to evidence and prepare questions to paste into chat.
+
+Acceptance: No project migration. Existing journals and offline work maps continue to work. Before opting in, confirm permission to show the selected records on the owner's devices and follow the [private viewer checks](../../clny-deliver-outcome/mobile.md). Stop the viewer to remove the route.
+
 ## 0.15.0 — 2026-12-18
 
 Blocking: no. The local work map highlights recent reports, links assignments to their blocks and prepares questions with source references. Review an exact Git proposal and competing branches before deciding. Record result and code decisions separately from delegated merge authority.

@@ -25,7 +25,10 @@ flowchart TD
     T -->|No| R[Append decision and preserve prior owner]
     U --> R
     R --> J[Refresh the local map and replay, then account for findings]
-    J --> L[Locate a report and ask about the code]
+    J --> K{Reading on a phone?}
+    K -->|Yes, with private access| Y[Check the account and read the verified snapshot]
+    K -->|No| L[Locate a report and ask about the code]
+    Y --> L
     L --> M{Review a change?}
     M -->|Yes| N[Preview exact scope and conflicts]
     N --> O{Separate authority and current checks?}
@@ -39,6 +42,8 @@ flowchart TD
 ```
 
 ## Browse the work
+
+On a phone, open the [private Tailscale viewer](mobile.md) in a browser. Choose a run, tap **Latest**, then open a block to read its reports and evidence. Use **Ask about this work** to prepare a question for the existing chat. The viewer leaves the journal and project unchanged.
 
 Open the [work map](work-map.md) generated for this local outcome. With tracking enabled, compare the recorded work references, journal steps and Git evidence. Check the original records for later changes. Select a card to read its explanation while the graph stays in place. Select a marker such as **Trade-off** to see what improved and what it cost. The arrow opens the next graph. **Consequential changes** highlights decisions worth revisiting. The replay still gives the chronological account.
 
