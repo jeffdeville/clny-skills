@@ -2,7 +2,12 @@
 
 from contextlib import closing
 from http.client import HTTPConnection
+from concurrent.futures import ThreadPoolExecutor
 import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
 import sys
 from threading import Thread
 import unittest
@@ -27,7 +32,19 @@ class Phone(unittest.TestCase):
     adopt = maps.WorkMap.adopt
 
     def setUp(self):
-        maps.WorkMap.setUp(self)
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        self.project = Path(base.name).resolve()
+        env = patch.dict(
+            os.environ,
+            CLNY_MOBILE_HOME=str(self.project / "private"),
+            CLNY_PROJECT_ROOT=str(self.project),
+        )
+        env.start()
+        self.addCleanup(env.stop)
+        self.runs = Path(self.configure("enable")["runs"])
+        with patch.object(tempfile, "tempdir", str(self.runs)):
+            maps.WorkMap.setUp(self)
         self.spec = self.journal["work_map"] = maps.catalog()
         self.record()
         self.server = mobile.LocalServer(
@@ -37,6 +54,22 @@ class Phone(unittest.TestCase):
         thread = Thread(target=self.server.serve_forever, args=(0.01,), daemon=True)
         thread.start()
         self.addCleanup(self.server.shutdown)
+
+    def configure(self, action, project=None):
+        return json.loads(
+            subprocess.check_output(
+                [
+                    sys.executable,
+                    "-B",
+                    str(maps.recovery.SKILL / "mobile_registry.py"),
+                    action,
+                    "--project",
+                    str(project or self.project),
+                    "--name",
+                    "Library",
+                ]
+            )
+        )
 
     def record(self):
         self.record_original()
@@ -86,13 +119,15 @@ class Phone(unittest.TestCase):
         ):
             self.assertEqual(self.request(path, status=404), b"Unavailable")
         self.request(status=501, method="POST")
+        listing = json.loads(self.request("/api/runs"))["runs"]
         self.assertEqual(
-            json.loads(self.request("/api/runs")),
-            {"runs": [{"id": "library", "label": "Catalog"}]},
+            [(item["id"], item["label"]) for item in listing], [("library", "Catalog")]
         )
+        self.assertEqual(listing[0]["state"], "Open")
 
     def test_current_reads_ignore_local_html_and_reject_lost_receipts(self):
         page = self.root / "work-map.html"
+        original = page.read_bytes()
         page.write_text("<script>never serve this</script>")
         before = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
         self.assertIn(b"/mobile.js", self.request("/"))
@@ -102,6 +137,13 @@ class Phone(unittest.TestCase):
         )
         self.spec["steps"][0]["what"] = "Updated account"
         self.record()
+        self.request(status=503)
+        page.write_bytes(original)
+        subprocess.run(
+            self.replay + ["--head", self.head, "--refresh-map"],
+            capture_output=True,
+            check=True,
+        )
         current = json.loads(self.request())
         self.assertEqual(current["steps"][0]["what"], "Updated account")
         self.assertEqual(current["head"], self.head)
@@ -129,6 +171,35 @@ class Phone(unittest.TestCase):
         ):
             self.assertNotIn(secret, page)
         self.assertTrue(json.loads(page)["restricted"])
+        (item,) = json.loads(self.request("/api/runs"))["runs"]
+        self.assertEqual((item["label"], item["state"]), ("Work map", "Restricted"))
+        self.assertNotIn("gaps", item)
+
+    def test_closed_work_needs_verified_review_before_completion(self):
+        rows = self.journal["iterations"]
+        rows[0].update(end=rows[-1]["end"], result="Decision recorded")
+        self.record()
+        self.assertEqual(
+            json.loads(self.request("/api/runs"))["runs"][0]["state"], "Review needed"
+        )
+        review = json.loads((maps.recovery.SKILL / "example-review.json").read_text())
+        rows[-1]["repairs"].append(
+            dict(id="donations", evidence="Restored seven titles")
+        )
+        review["findings"][1].update(
+            verdict="verified",
+            iteration=rows[-1]["id"],
+            evidence="Restored seven titles",
+            check="Found all ten titles",
+        )
+        path = self.root / "review.json"
+        path.write_text(json.dumps(review))
+        self.spec["steps"][0].update(what="Found all ten donations.", open="None.")
+        self.replay += ["--review", str(path)]
+        self.record()
+        self.assertEqual(
+            json.loads(self.request("/api/runs"))["runs"][0]["state"], "Completed"
+        )
 
     def test_changed_snapshot_during_read_is_unavailable(self):
         old = mobile.recover.review_view(self.root, None)
@@ -145,6 +216,131 @@ class Phone(unittest.TestCase):
         original = self.root.rename(self.root.with_name("old"))
         shutil.copytree(original, self.root)
         self.assertEqual(self.request(status=503), b"Unavailable")
+
+    def test_visibility_change_expires_alias_and_preserves_local_journal(self):
+        self.assertEqual(self.configure("enable")["runs"], str(self.runs))
+        self.assertEqual(self.configure("disable"), {"visible": False})
+        self.assertEqual(self.request(PATH, status=404), b"Unavailable")
+        self.assertEqual(json.loads(self.request("/api/runs")), {"runs": []})
+        self.assertEqual(self.inspect()["head"], self.head)
+        self.assertNotEqual(self.configure("enable")["runs"], str(self.runs))
+        self.record()
+        self.assertFalse(mobile.registry.catalog())
+        self.request(PATH, status=404)
+        with self.assertRaises(ValueError):
+            mobile.LocalServer({"alias": ("Private", self.root)}, HOST, LOGIN)
+
+    def test_registration_is_private_and_recovers_on_approved_refresh(self):
+        self.configure("disable")
+        self.runs = Path(self.configure("enable")["runs"])
+        other = self.project / "other"
+        other.mkdir()
+        with (
+            patch.dict(os.environ, CLNY_PROJECT_ROOT=str(other)),
+            patch.object(tempfile, "tempdir", str(self.runs)),
+        ):
+            maps.WorkMap.setUp(self)
+        self.assertFalse(mobile.registry.catalog())
+        self.inspect()
+        self.assertFalse(mobile.registry.catalog())
+        self.adopt()
+        self.assertEqual(len(mobile.registry.catalog()), 1)
+        original = next(iter(mobile.registry.catalog()))
+        self.change("--record", "Keep the same identity")
+        self.assertEqual(list(mobile.registry.catalog()), [original])
+
+    def test_concurrent_registration_and_live_project_changes(self):
+        self.server.aliases = {}
+        other = self.project / "annex"
+        other.mkdir()
+        runs = Path(self.configure("enable", other)["runs"])
+
+        def start(index):
+            root = runs / str(index) / "records"
+            root.mkdir(parents=True)
+            journal = json.loads(self.index.read_text())
+            journal["work_map"]["awaiting_input"] = True
+            journal["title"] = "Count donations"
+            path = root / "index.json"
+            path.write_text(json.dumps(journal))
+            args = [
+                sys.executable,
+                "-B",
+                str(maps.recovery.SKILL / "replay.py"),
+                str(path),
+                str(root.parent / "replay.html"),
+                "--history",
+                str(root / "decisions"),
+                "--head",
+                "start",
+                "--record",
+                "Count",
+            ]
+            result = subprocess.check_output(
+                args,
+                text=True,
+                cwd=other,
+                env=dict(os.environ, CLNY_PROJECT_ROOT=str(other)),
+            )
+            (root / "checkpoint.md").write_text(result.splitlines()[0] + "\n")
+            return root
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            paths = list(pool.map(start, range(2)))
+
+        def listing():
+            return json.loads(self.request("/api/runs"))["runs"]
+
+        items = listing()
+        self.assertEqual(len(items), 3)
+        self.assertEqual(len({i["id"] for i in items}), 3)
+        self.assertEqual(len({i["project"] for i in items}), 2)
+        self.assertEqual({i["projectName"] for i in items}, {"Library"})
+        waiting = [i for i in items if i["state"] == "Awaiting input"]
+        self.assertEqual(len(waiting), 2)
+        bookmark = "/api/runs/" + waiting[0]["id"]
+        self.assertTrue(json.loads(self.request(bookmark))["awaiting_input"])
+        self.assertNotIn(str(self.project), json.dumps(items))
+        (paths[0] / "checkpoint.md").write_text("in progress")
+        self.assertEqual(
+            sorted(i["state"] for i in listing()),
+            ["Awaiting input", "Open", "Unavailable"],
+        )
+        self.configure("disable", other)
+        self.assertEqual([i["state"] for i in listing()], ["Open"])
+        self.request(bookmark, status=404)
+
+    def test_disable_by_original_name_after_link_replacement(self):
+        first = self.project / "first"
+        second = self.project / "second"
+        first.mkdir()
+        second.mkdir()
+        self.configure("enable", first)
+        self.configure("enable", second)
+        moved = first.rename(self.project / "moved")
+        first.symlink_to(second, target_is_directory=True)
+        self.configure("disable", first)
+        first.unlink()
+        moved.rename(first)
+        self.assertTrue(self.configure("status", second)["visible"])
+        self.assertFalse(self.configure("status", first)["visible"])
+
+    def test_delayed_registration_cannot_supersede_newer_receipt(self):
+        with self.assertRaises(ValueError):
+            mobile.registry.register(self.root, self.first)
+        self.assertEqual(json.loads(self.request())["head"], self.head)
+
+    def test_inflight_hide_drops_metadata_and_rejects_detail(self):
+        read = mobile.read_map
+
+        def withdraw(*args):
+            data = read(*args)
+            self.configure("disable")
+            return data
+
+        with patch.object(mobile, "read_map", side_effect=withdraw):
+            self.assertEqual(json.loads(self.request("/api/runs")), {"runs": []})
+        self.request(PATH, status=404)
 
     def test_foreground_proxy_releases_listener_after_exit(self):
         with (

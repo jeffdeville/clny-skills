@@ -13,7 +13,7 @@ flowchart TD
     A[Check current tracker, decisions, journal and Git] --> W{Ownership and effects clear?}
     W -->|No| X[Hold affected work and reconcile receipts]
     X --> A
-    W -->|Yes| B[Open or resume parent iteration]
+    W -->|Yes| B[Check project visibility and open or resume the parent journal]
     B --> C[Challenge each criterion and check guidance]
     C -->|Standing rule missing| D[Focused Configure]
     D --> C
@@ -24,9 +24,9 @@ flowchart TD
     T -->|Yes| U[Reconcile tracker and verify required updates before readiness]
     T -->|No| R[Append decision and preserve prior owner]
     U --> R
-    R --> J[Refresh the local map and replay, then account for findings]
+    R --> J[Refresh the local map and replay, register eligible runs and account for findings]
     J --> K{Reading on a phone?}
-    K -->|Yes, with private access| Y[Check the account and read the verified snapshot]
+    K -->|Yes, with private access| Y[Choose a project and run to read its verified snapshot]
     K -->|No| L[Locate a report and ask about the code]
     Y --> L
     L --> M{Review a change?}
@@ -43,7 +43,7 @@ flowchart TD
 
 ## Browse the work
 
-On a phone, open the [private Tailscale viewer](mobile.md) in a browser. Choose a run, tap **Latest**, then open a block to read its reports and evidence. Use **Ask about this work** to prepare a question for the existing chat. The viewer leaves the journal and project unchanged.
+On a phone, open the [private Tailscale viewer](mobile.md) in a browser. Choose a run under a project enabled by Configure. Switch runs from the top menu or return to **All projects**. Inside a run, tap **Latest**, then open a block to read its reports and evidence. Use **Ask about this work** to prepare a question for the existing chat. The viewer leaves the journal and project unchanged.
 
 Open the [work map](work-map.md) generated for this local outcome. With tracking enabled, compare the recorded work references, journal steps and Git evidence. Check the original records for later changes. Select a card to read its explanation while the graph stays in place. Select a marker such as **Trade-off** to see what improved and what it cost. The arrow opens the next graph. **Consequential changes** highlights decisions worth revisiting. The replay still gives the chronological account.
 

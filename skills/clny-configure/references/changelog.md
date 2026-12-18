@@ -19,9 +19,9 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 ## 0.16.0 — 2026-12-18
 
-Blocking: no. Deliver Outcome can serve an optional read-only phone view of selected local work maps through Tailscale. Readers can follow reports to evidence and prepare questions to paste into chat.
+Blocking: no. Configure controls which projects appear on this machine’s private Tailscale home screen. Deliver Outcome automatically registers eligible new runs at a checkpoint. Readers can follow reports to evidence and prepare questions to paste into chat.
 
-Acceptance: No project migration. Existing journals and offline work maps continue to work. Before opting in, confirm permission to show the selected records on the owner's devices and follow the [private viewer checks](../../clny-deliver-outcome/mobile.md). Stop the viewer to remove the route.
+Acceptance: No project migration. Existing journals and offline work maps continue to work. Before opting in, confirm permission to show the selected records on the owner's devices and follow the [private viewer checks](../../clny-deliver-outcome/mobile.md). Stop older viewers before relying on Configure. Verify project grouping, switching and revocation with permitted records. Stop the viewer to remove the route.
 
 ## 0.15.0 — 2026-12-18
 

@@ -132,9 +132,10 @@ def validate(spec, iterations):
     fields(
         spec,
         required="version",
-        optional="branches steps roles sources withheld overview tracking",
+        optional="branches steps roles sources withheld overview tracking awaiting_input",
     )
     require(type(spec["version"]) is int and spec["version"] == 1, "unknown schema")
+    require(type(spec.get("awaiting_input", False)) is bool, "expected boolean awaiting_input")
     ids = {row["id"] for row in iterations}
     require(
         set(strings(spec.get("withheld", []))) <= ids, "unknown withheld assignment"
@@ -442,6 +443,8 @@ def project(snapshot, *, head, root, policy, stale, at=None, updates=()):
             for choice in decisions:
                 choice["current"] = choice is decisions[-1] and choice["scope"] == scope
     project_records = {}
+    if not hidden and spec.get("awaiting_input"):
+        project_records["awaiting_input"] = True
     if not hidden and "tracking" in spec:
         record = spec["tracking"]
         project_records["tracking"] = dict(record, pending=dict.fromkeys(record["pending"], True))
@@ -512,7 +515,19 @@ def refresh(
                     output.replace(path)
                 else:
                     os.link(output, path)
+        mobile = {}
+        if not inspect:
+            try:
+                from mobile_registry import register
+
+                run_id = register(root, head)
+                if run_id:
+                    mobile["mobile"] = run_id
+            except Exception:
+                # Registration cannot roll back a receipt or invalidate an offline map.
+                mobile["mobile"] = "unavailable"
         return dict(
+            **mobile,
             status="stale" if inspect and not same else "current",
             warnings=len(data["warnings"]),
             head=head,

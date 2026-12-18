@@ -1,4 +1,4 @@
-"""Serve the verified, reader-safe portion of named work maps to this machine's Tailscale user."""
+"""Serve the verified, reader-safe portion of registered work maps to this machine's Tailscale user."""
 
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -11,6 +11,7 @@ import sys
 from threading import Thread
 from urllib.parse import urlsplit
 
+import mobile_registry as registry
 import recover
 
 
@@ -37,7 +38,7 @@ def public_link(record, key):
 
 def phone_view(view, revision):
     """Keep only visible relationships. The journal and local source bindings stay on the host."""
-    result = select(view, "title summary head at")
+    result = select(view, "title summary head at awaiting_input")
     rows = []
     for row in view["rows"]:
         if row.get("hidden"):
@@ -97,24 +98,61 @@ def phone_view(view, revision):
     )
 
 
-def identity(root):
-    if root.resolve(strict=True) != root:
-        raise ValueError("run moved")
-    info = root.stat()
-    first = recover.local(root, "decisions/00000001.json")
-    return info.st_dev, info.st_ino, recover.digest(first.read_bytes())
-
-
-def read_map(root, expected):
+def read_map(run):
+    root, expected = run.root, run.expected
     # Re-read with the first receipt pinned. Refuse mixed generations, including
     # a changed control file or local report with an unchanged history head.
-    if identity(root) != expected:
+    if registry.identity(root) != expected:
         raise ValueError("run replaced")
-    first, revision, _, _ = recover.review_view(root, None)
-    second, current, _, _ = recover.review_view(root, first["head"])
-    if first != second or revision != current or identity(root) != expected:
+    first = recover.review_view(root, run.receipt)
+    second = recover.review_view(root, run.receipt)
+    if first != second or registry.identity(root) != expected:
         raise ValueError("work changed during read")
-    return phone_view(second, current)
+    view, revision, policy, effects = second
+    data = phone_view(view, revision)
+    if not data["restricted"]:
+        pending = any(e["status"] != "returned" for e in effects.values())
+        if (
+            pending
+            or policy.get("state", "active") != "active"
+            or data.get("tracking", {}).get("pending")
+        ):
+            data["unsettled"] = True
+    return data
+
+
+def summary(key, run, label):
+    item = dict(id=key, project=run.project, projectName=run.name)
+    try:
+        data = read_map(run)
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        KeyError,
+        RuntimeError,
+        AttributeError,
+        IndexError,
+        OverflowError,
+    ):
+        return dict(item, label="Unavailable run", state="Unavailable")
+    if data["restricted"]:
+        return dict(item, label="Work map", state="Restricted", at=data["at"])
+    if data.get("awaiting_input"):
+        state = "Awaiting input"
+    elif any(not row["end"] for row in data["rows"]):
+        state = "Open"
+    elif data["issues"] or data["gaps"] or data.get("unsettled"):
+        state = "Review needed"
+    else:
+        state = "Completed"
+    return dict(
+        item,
+        label=label or data["title"],
+        state=state,
+        at=data["at"],
+        gaps=data["gaps"],
+    )
 
 
 class Viewer(BaseHTTPRequestHandler):
@@ -159,28 +197,40 @@ class Viewer(BaseHTTPRequestHandler):
             except OSError:
                 return self.send_error(503)
             return self.reply(200, kind, content)
-        runs = self.server.runs
-        if self.path == "/api/runs":
-            data = dict(runs=[dict(id=k, label=v[0]) for k, v in runs.items()])
-        elif (
-            self.path.startswith("/api/runs/")
-            and (key := self.path.removeprefix("/api/runs/")) in runs
-        ):
-            try:
-                data = read_map(*runs[key][1:])
-            except (
-                OSError,
-                ValueError,
-                TypeError,
-                KeyError,
-                RuntimeError,
-                AttributeError,
-                IndexError,
-                OverflowError,
+        try:
+            runs = self.server.visible()
+            if self.path == "/api/runs":
+                items = [summary(key, *pair) for key, pair in runs.items()]
+                current = self.server.visible()
+                data = dict(
+                    runs=[
+                        item
+                        for item in items
+                        if current.get(item["id"]) == runs[item["id"]]
+                    ]
+                )
+            elif (
+                self.path.startswith("/api/runs/")
+                and (key := self.path.removeprefix("/api/runs/")) in runs
             ):
-                return self.send_error(503)
-        else:
-            return self.send_error(404)
+                run, _ = runs[key]
+                data = dict(read_map(run), registration=run.id)
+                if self.server.visible().get(key) != runs[key]:
+                    return self.send_error(404)
+            else:
+                return self.send_error(404)
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            KeyError,
+            RuntimeError,
+            AttributeError,
+            IndexError,
+            OverflowError,
+            registry.sqlite3.Error,
+        ):
+            return self.send_error(503)
         self.reply(200, "application/json", json.dumps(data, allow_nan=False).encode())
 
     do_HEAD = do_GET
@@ -188,12 +238,31 @@ class Viewer(BaseHTTPRequestHandler):
 
 class LocalServer(ThreadingHTTPServer):
     def __init__(self, runs, host, login):
-        self.runs = {
-            key: (label, root.resolve(), identity(root.resolve()))
-            for key, (label, root) in runs.items()
-        }
+        self.aliases = {}
+        if runs:
+            allowed = {r.root: r for r in registry.catalog().values()}
+            for alias, (label, root) in runs.items():
+                run = allowed.get(root.resolve(strict=True))
+                if (
+                    not run
+                    or run.id in self.aliases
+                    or registry.identity(run.root) != run.expected
+                ):
+                    raise ValueError(
+                        "Expected a distinct registered run for each alias"
+                    )
+                self.aliases[run.id] = (alias, label)
         self.host, self.login = host, login
         super().__init__(("127.0.0.1", 0), Viewer)
+
+    def visible(self):
+        result = {}
+        for run in registry.catalog().values():
+            if self.aliases and run.id not in self.aliases:
+                continue
+            key, label = self.aliases.get(run.id, (run.id, None))
+            result[key] = (run, label)
+        return result
 
     def get_request(self):
         connection, address = super().get_request()
@@ -269,7 +338,8 @@ def main():
         nargs=3,
         metavar=("ID", "LABEL", "RECORDS"),
         action="append",
-        required=True,
+        default=[],
+        help="optionally limit the viewer to aliases of already registered runs",
     )
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
@@ -295,5 +365,11 @@ if __name__ == "__main__":
         sys.exit(main())
     except KeyboardInterrupt:
         pass
-    except (ValueError, OSError, KeyError, subprocess.SubprocessError) as error:
+    except (
+        ValueError,
+        OSError,
+        KeyError,
+        registry.sqlite3.Error,
+        subprocess.SubprocessError,
+    ) as error:
         sys.exit(f"Cannot start the private viewer. {error}")

@@ -1,7 +1,7 @@
 ---
 name: clny-configure
 description: >-
-  Use when establishing, auditing, or maintaining a repository's guidance hierarchy, including the charter of what the repository is responsible for, its entry point, architecture rules, component guides, and validation instructions, or reconciling that guidance with a proposed or completed change. Interviews the owner about the repository's standing responsibilities. Not for interviews about a specific change, implementation task decomposition, or changing application behavior. Repository workflow: rerun across the project or investigate a named guidance gap; the change workflow reads what it maintains.
+  Use when establishing, auditing, or maintaining a repository's guidance hierarchy, including the charter of what the repository is responsible for, its entry point, architecture rules, component guides, and validation instructions, or reconciling that guidance with a proposed or completed change. Controls which projects are visible in the private mobile viewer. Interviews the owner about the repository's standing responsibilities. Not for interviews about a specific change, implementation task decomposition, or changing application behavior. Repository workflow: rerun across the project or investigate a named guidance gap; the change workflow reads what it maintains.
 metadata:
   version: "0.16.0"
   status: "draft"
@@ -61,6 +61,8 @@ Use the [installed component catalog](references/guides/README.md). For each ado
 ## Map work and decision records
 
 Apply the [planning record contract](references/planning-records.md) during setup, reassessment and focused work on tracking or delegation. Name the authoritative tracker, decision locations, publication rules and retention of execution records. Follow one existing item or template through both entry points. Can a replacement recover the accepted scope, check what changed and tell who may publish the next result? Reuse sufficient policy and resolve only material gaps. This check requires no live write or rehearsal.
+
+Treat “show this project on my phone” or “hide this project” as focused Configure requests. Use the [mobile visibility procedure](../clny-deliver-outcome/mobile.md#choose-visible-projects-with-clny-configure) and verify the result. Keep projects hidden by default. Only enable with explicit authority for the project, its display name, storage and audience. Respect private-register and export restrictions. Routine setup, upgrades and audits grant no access. Never check machine permissions or identifiers into the repository.
 
 ## Preserve authority while reconciling facts
 

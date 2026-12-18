@@ -93,7 +93,7 @@ function preparePrompt(context) {
     ].join("\n\n");
   }
 
-  const target = JSON.stringify([context.run, context.block, context.assignment]);
+  const target = JSON.stringify([context.registration, context.run, context.block, context.assignment]);
   if (draft?.target !== target) draft = null;
   let modeSelected = draft?.mode || "ask";
   section.open = Boolean(draft);
@@ -183,7 +183,7 @@ function detail(data, entry, assignment) {
   const project = projectRecords(data.tracking, step);
   view.append(preparePrompt({
     project,
-    run: run.value, receipt: data.head, checkpoint: data.at, revision: data.revision,
+    registration: data.registration, run: run.value, receipt: data.head, checkpoint: data.at, revision: data.revision,
     branch: branch?.id, block: step?.id, step, assignment, reports: rows, revisions,
   }));
   view.append(element("h2", "Reports"));
@@ -234,6 +234,7 @@ function entriesFor(data) {
 }
 
 function timeline(data, entries, filter) {
+  view.append(link("‹ All projects", "#", "source"));
   view.append(element("h1", data.title));
   if (data.summary) view.append(element("p", data.summary));
   const latest = data.rows.reduce((time, row) => row.end ? Math.max(time, Date.parse(row.end)) : time, -Infinity);
@@ -295,6 +296,79 @@ function render(data, query) {
   view.append(receipt);
 }
 
+function projects(runs) {
+  const groups = new Map();
+  for (const item of runs) {
+    if (!groups.has(item.project)) groups.set(item.project, []);
+    groups.get(item.project).push(item);
+  }
+  const sorted = Array.from(groups.values());
+  for (const group of sorted) {
+    group.sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0) || a.id.localeCompare(b.id));
+  }
+  return sorted.sort(([a], [b]) => a.projectName.localeCompare(b.projectName) || a.project.localeCompare(b.project));
+}
+
+function runCard(item) {
+  const card = link("", route({run: item.id}), "card run-card");
+  const state = element("span", item.state, "kicker");
+  if (["Awaiting input", "Review needed", "Unavailable"].includes(item.state)) {
+    state.classList.add("pending");
+  }
+  card.append(state, element("strong", item.label));
+  const facts = [item.id.slice(0, 8)];
+  if (item.at) facts.push(when(item.at));
+  if (Number.isInteger(item.gaps)) {
+    facts.push(item.gaps + (item.gaps === 1 ? " open finding" : " open findings"));
+  }
+  card.append(element("span", facts.join(" · "), "meta"));
+  return card;
+}
+
+function home(groups) {
+  view.replaceChildren(element("h1", "Projects"));
+  if (!groups.length) {
+    view.append(element("p", "No visible runs yet. Enable a project in clny-configure and save a checkpoint in its approved location."));
+    return;
+  }
+  for (const group of groups) {
+    const section = element("section", "", "project");
+    const first = group[0];
+    const heading = element("h2", first.projectName);
+    heading.append(element("span", first.project.slice(0, 8), "meta"));
+    section.append(heading);
+    const completed = group.filter(item => item.state === "Completed");
+    for (const item of group.filter(item => item.state !== "Completed")) section.append(runCard(item));
+    if (completed.length) {
+      section.append(element("h3", "Recently completed"));
+      for (const item of completed.slice(0, 3)) section.append(runCard(item));
+      if (completed.length > 3) {
+        const older = panel("Earlier runs (" + (completed.length - 3) + ")");
+        for (const item of completed.slice(3)) older.append(runCard(item));
+        section.append(older);
+      }
+    }
+    view.append(section);
+  }
+}
+
+function switcher(groups, id) {
+  const options = JSON.stringify(groups.map(group =>
+    group.map(({id, label, project, projectName}) => [id, label, project, projectName])));
+  if (run.dataset.options !== options) {
+    run.replaceChildren(new Option("All projects", ""));
+    for (const group of groups) {
+      const list = element("optgroup");
+      list.label = group[0].projectName + " · " + group[0].project.slice(0, 8);
+      for (const item of group) list.append(new Option(item.label + " · " + item.id.slice(0, 8), item.id));
+      run.append(list);
+    }
+    run.dataset.options = options;
+  }
+  run.disabled = !groups.length;
+  run.value = id || "";
+}
+
 let request;
 let snapshot;
 
@@ -311,6 +385,13 @@ function clearDisclosure() {
 
 window.addEventListener("pagehide", clearDisclosure);
 window.addEventListener("pageshow", event => { if (event.persisted) load(); });
+
+function focusHeading() {
+  const heading = view.querySelector("h1");
+  heading.tabIndex = -1;
+  heading.focus({preventScroll: true});
+  window.scrollTo(0, 0);
+}
 
 async function load(navigate = false) {
   request?.abort();
@@ -333,19 +414,21 @@ async function load(navigate = false) {
   try {
     const {runs} = await read("/api/runs");
     if (request !== controller) return;
-    const id = query.get("run") ?? runs[0]?.id;
+    const groups = projects(runs);
+    const id = query.get("run");
     const selected = runs.find(item => item.id === id);
-    if (navigate || JSON.stringify(runs) !== run.dataset.options) {
-      run.replaceChildren(...runs.map(item => new Option(item.label, item.id)));
-      run.dataset.options = JSON.stringify(runs);
-    }
-    run.disabled = !runs.length;
-    run.selectedIndex = runs.indexOf(selected);
-    if (!selected) {
+    switcher(groups, selected?.id);
+    if (!id || !selected) {
       draft = null;
-      view.replaceChildren();
-      snapshot = null;
-      statusLine.textContent = runs.length ? "Run unavailable. Choose another run." : "No runs available.";
+      const next = JSON.stringify(["home", groups, id]);
+      if (snapshot !== next) {
+        home(groups);
+        if (id) view.prepend(element("p", "Run unavailable. Choose another run.", "warn"));
+        snapshot = next;
+        if (navigate) focusHeading();
+      }
+      statusLine.textContent = groups.length + (groups.length === 1 ? " project" : " projects") +
+        " · " + runs.length + (runs.length === 1 ? " run" : " runs");
       return;
     }
     const data = await read("/api/runs/" + encodeURIComponent(id));
@@ -355,18 +438,14 @@ async function load(navigate = false) {
     if (snapshot !== next) {
       const editing = document.activeElement?.id === "question" ? document.activeElement : null;
       render(data, query);
+      if (data.awaiting_input) view.prepend(element("p", "Awaiting input", "warn"));
       const replacement = document.querySelector("#question");
       if (editing && replacement && draft) {
         replacement.focus({preventScroll: true});
         replacement.setSelectionRange(editing.selectionStart, editing.selectionEnd);
       }
       snapshot = next;
-      if (navigate) {
-        const heading = view.querySelector("h1");
-        heading.tabIndex = -1;
-        heading.focus({preventScroll: true});
-        window.scrollTo(0, 0);
-      }
+      if (navigate) focusHeading();
     }
     statusLine.textContent = when(data.at) + " · " + data.head.slice(0, 8);
   } catch {
@@ -381,9 +460,9 @@ async function load(navigate = false) {
   }
 }
 
-run.onchange = () => { location.hash = route({run: run.value}); };
+run.onchange = () => { location.hash = run.value ? route({run: run.value}) : ""; };
 document.querySelector("#refresh").onclick = () => load();
 window.addEventListener("hashchange", () => load(true));
-document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) clearDisclosure(); else load(); });
 setInterval(() => { if (!document.hidden) load(); }, 30000);
 load();
