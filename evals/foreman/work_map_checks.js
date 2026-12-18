@@ -61,3 +61,21 @@ console.log(
     consequential: D.steps.filter((s) => s.significance).length,
   }),
 );
+
+// Follow the links and prepare questions from the actual checkpoint in the generated page.
+state.scope = overview.key;
+assert.match(inspector(overview), /Latest visible return/);
+const logPage = activityLog();
+for (const row of D.rows.filter((r) => !r.hidden)) {
+  assert(logPage.includes('href="#assignment=' + encodeURIComponent(row.id) + '"'));
+  assert(inspector(row).includes('data-act="activity/' + row.key + '"'));
+  assert.equal(linkTarget(fragment(row)), row);
+}
+for (const step of D.steps.filter((s) => !s.status && !s.id.startsWith("~"))) {
+  assert.equal(linkTarget(fragment(step)), step);
+  assert(inspector(step).includes("Review scope"));
+  const prompt = reviewPrompt(step, "ask", "Why was this approach chosen?");
+  assert(prompt.includes(D.head));
+  assert(prompt.includes(step.why || "unrecorded"));
+  for (const c of step.changes) if (c.ref) assert(prompt.includes(c.ref));
+}

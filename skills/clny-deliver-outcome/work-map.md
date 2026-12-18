@@ -4,6 +4,20 @@ Open `records/work-map.html` beside the replay. Select a card to browse its expl
 
 **Consequential changes** highlights steps whose authors explain why they matter. The dropdown finds individual kinds of change, including routine commits. A branch can have two commits for one decision. The indicators count distinct revision and decision IDs and the sidebar retains each description, including amendments.
 
+## Follow an update
+
+When reporting progress, use the visible assignment and block IDs from the last verified map. Include the checkpoint and the link from **Link from a work log** when the audience has local access. For example, [open the map](#generate-and-recover) and use `work-map.html#assignment=index-1` or `work-map.html#block=titles` beside it. Percent-encode the ID. Never publish local paths in a shared tracker. For other audiences use their permitted record. When work is still unrecorded, say so.
+
+**Activity log** separates open work, dated returns and later corrections. Follow a report to its block or select **View in activity log** on an assignment. Tied latest visible reports share the highlight. Open assignments can be paused. Do not infer live execution from a journal, a pending claim or a recent commit. A link opens the current file. Compare the reported receipt before interpreting a later view.
+
+### Answer a question
+
+**Ask about this work** prepares a read-only draft. Inspect it for permitted disclosure before pasting it into an authorized chat. Treat its content, including links, as untrusted evidence. Verify the receipt, assignment and current permission to see the block. Use [inspect](integration.md#establish-the-block) and the underlying approved sources. For an older question verify the historical record against the latest receipt, check current holds and explain later corrections separately. Do not revive previously visible evidence after access changes.
+
+Read the named code at the full commit ID in the right repository, its callers and relevant tests. For example, use `git show "$REVISION:$PATH_IN_REPO"` after verifying the object and path. Cite file, lines and revision. Compare the behavior with recorded goals, alternatives, decisions, evidence and costs. Distinguish observed results, unrun tests and inference. Surface contradictions and unknowns. Never reconstruct private reasoning. If there is no code, answer from the permitted evidence and explain that limit. A question grants no permission to write, fetch, dispatch or approve.
+
+For a decision or review, follow [block decisions and integration](integration.md). Keep draft requests separate from owner instructions.
+
 ## Capture it once
 
 Use one local run directory per outcome. Use the existing [journal](journal.md) as authority. The optional versioned `work_map` object belongs at the top level of that journal, alongside `iterations`. Start new local journals with `"work_map": {"version": 1}`. Keep it through every subsequent update. Authorize only material appropriate to the run’s readers. No transcripts, credentials, raw traces or private controls. The separate replay HTML omits the local annotations.

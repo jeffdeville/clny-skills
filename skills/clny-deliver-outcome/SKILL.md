@@ -3,7 +3,7 @@ name: clny-deliver-outcome
 description: >-
   Coordinate a delegated business outcome across multiple investigations or changes. Use when the owner delegates choosing and pursuing the work needed for an outcome, or explicitly requests nested delivery loops. Experimental outcome workflow. Route a bounded change, review or ordinary question directly to its existing workflow.
 metadata:
-  version: "0.14.1"
+  version: "0.15.0"
   status: draft
 ---
 
@@ -36,6 +36,12 @@ For a material gap in standing policy, invoke [Configure](../clny-configure/SKIL
 - Run the child procedure below. Continue other independent work when one child stalls. Collect actual results, including failed trials. Check that guidance, evidence and revisions still apply. Resolve conflicts and redo only affected checks. When evidence changes priorities, update the dependency map and mark invalidated conclusions with reasons.
 - Evaluate the combined result against the parent criteria. For delivery, exercise the actual consumer on the integrated revision under the agreed conditions. Compare before and after and obtain required whole-feature review before merge. For advice, check whether the evidence distinguishes the alternatives and state key limitations. Child completion alone closes no parent criterion.
 - Challenge any proposed stop under [the decision procedure](foreman.md#decide-whether-to-continue). Close this iteration with findings. If a worthwhile authorized attempt remains, open another iteration and choose its work there. Otherwise report the result, evidence by criterion, exceptions, remaining risks and disposition. If work needs a reserved decision, resources are exhausted or no credible remedy remains, report the specific gap and options. Never call a blocked outcome delivered.
+
+## Follow a report or review a block
+
+Use the [activity log and question procedure](work-map.md#follow-an-update) for progress messages and answers. Link the assignment and block from each permitted progress update. Answer a copied question from the identified sources. A draft or a question authorizes no action.
+
+When the owner wants to accept a result, review code or integrate work, use [block decisions and integration](integration.md). Separate the result, the exact change and delegated merge authority. Trace the actual Git proposal and competing work, hold conflicts for discussion and reconcile the destination receipt on any uncertain response. Preserve no-merge instructions and project approval requirements.
 
 ## Show the work
 

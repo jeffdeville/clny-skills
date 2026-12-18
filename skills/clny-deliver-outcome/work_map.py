@@ -1,6 +1,7 @@
 """Validate the Foreman's per-run explanations and derive a local, read-only graph from a verified checkpoint."""
 
 from copy import deepcopy
+from datetime import datetime
 from graphlib import TopologicalSorter
 from hashlib import sha256
 import json
@@ -56,7 +57,7 @@ def graph(nodes, *, branches=None):
             required="id title" + (" branch members" if branches is not None else ""),
             optional="after informed_by "
             + STORY
-            + (" changes handoffs significance" if branches is not None else ""),
+            + (" changes handoffs significance decisions" if branches is not None else ""),
         )
         key = node["id"]
         require(
@@ -157,7 +158,9 @@ def validate(spec, iterations):
     branches = graph(spec.get("branches", []))
     steps = graph(spec.get("steps", []), branches=branches)
     assigned = set()
+    decisions = set()
     for step in steps.values():
+        validate_decisions(step, decisions)
         members = set(strings(step["members"]))
         require(
             members and members <= ids and not assigned & members,
@@ -187,6 +190,50 @@ def validate(spec, iterations):
     return spec
 
 
+def validate_decisions(step, seen):
+    for choice in items(step.get("decisions", [])):
+        keys = "id kind by at source reason scope"
+        if choice.get("kind") == "approve":
+            keys += " proposal"
+            require(any(c["kind"] == "Commit" for c in step.get("changes", [])),
+                    "a code decision needs code")
+        fields(choice, required=keys)
+        require(all(map(text, choice.values())), "incomplete decision")
+        require(choice["kind"] in ("accept", "approve", "revoke"), "unknown decision")
+        require(choice["id"] not in seen, "reuse the existing decision")
+        seen.add(choice["id"])
+        require(datetime.fromisoformat(choice["at"].replace("Z", "+00:00")).tzinfo,
+                "include decision time zone")
+        for key in ("scope", "proposal"):
+            if key in choice:
+                require(re.fullmatch("[0-9a-f]{64}", choice[key]), "invalid " + key)
+
+
+def account(step):
+    return {k: v for k, v in step.items() if k != "decisions"}
+
+
+def block_scope(step, rows, revision):
+    # A new checkpoint alone must not invalidate a decision. A changed account must.
+    payload = [revision, account(step), [rows[k] for k in step["members"]]]
+    return sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def revisions(chain):
+    previous = {}
+    changes = []
+    for entry in chain:
+        rows = {r["id"]: r for r in entry["snapshot"]["iterations"]}
+        for key in rows.keys() & previous.keys():
+            old, row = previous[key], rows[key]
+            if old["findings"] != row["findings"] or (
+                old["end"] and (old["result"], old["end"]) != (row["result"], row["end"])
+            ):
+                changes.append(dict(id=key, at=entry["at"]))
+        previous = rows
+    return sorted(changes, key=lambda c: (c["at"], c["id"]))
+
+
 def outdated(chain):
     """Changed assignments need fresh synthesis. A correction may explicitly reaffirm unchanged words."""
     stale = set()
@@ -201,7 +248,7 @@ def outdated(chain):
             prior = {s["id"]: s for s in before.get("steps", [])}
             for step in after.get("steps", []):
                 key = step["id"]
-                if prior.get(key) != step:
+                if account(prior.get(key, {})) != account(step):
                     stale.discard(key)
                 elif changed.intersection(step["members"]):
                     stale.add(key)
@@ -284,7 +331,7 @@ def visible_finding(finding, hidden):
     }
 
 
-def project(snapshot, *, head, root, policy, stale):
+def project(snapshot, *, head, root, policy, stale, at=None, updates=()):
     spec = snapshot.get("work_map", {})
     rows = snapshot["iterations"]
     declared = set(spec.get("withheld", []))
@@ -379,8 +426,17 @@ def project(snapshot, *, head, root, policy, stale):
         item["findings"] = [visible_finding(f, hidden) for f in row["findings"]]
         item.update(spec.get("roles", {}).get(key, {}))
         visible.append(item)
+    by_id = {r["id"]: r for r in visible}
+    for step in steps:
+        decisions = step.get("decisions", [])
+        if decisions:
+            scope = block_scope(step, by_id, snapshot.get("revision"))
+            for choice in decisions:
+                choice["current"] = choice is decisions[-1] and choice["scope"] == scope
     return dict(
         head=head,
+        at=at,
+        revisions=[c for c in updates if c["id"] in by_id and c["id"] not in hidden],
         roots=roots,
         title="Work map" if hidden else snapshot["title"],
         summary="" if hidden else snapshot["summary"],
@@ -407,7 +463,7 @@ def render(data):
 
 
 def refresh(
-    snapshot, *, root, head, policy=None, stale=(), protected=(), inspect=False
+    snapshot, *, root, head, policy=None, stale=(), protected=(), inspect=False, at=None, updates=()
 ):
     """A projection failure never undoes a successful receipt or authorizes repeating the operation."""
     try:
@@ -430,7 +486,8 @@ def refresh(
                 path.is_file() and path.read_bytes()[: len(MARK)] == MARK.encode(),
                 "preserve existing " + FILE,
             )
-        data = project(snapshot, head=head, root=root, policy=policy or {}, stale=stale)
+        data = project(snapshot, head=head, root=root, policy=policy or {}, stale=stale,
+                       at=at, updates=updates)
         encoded = render(data).encode()
         same = path.exists() and path.read_bytes() == encoded
         if not same and not inspect:

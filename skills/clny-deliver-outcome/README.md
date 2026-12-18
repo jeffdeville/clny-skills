@@ -23,6 +23,12 @@ flowchart TD
     G --> T[Coordinator verifies any required parent update before readiness]
     T --> R[Append decision and preserve prior owner]
     R --> J[Refresh the local map and replay, then account for findings]
+    J --> L[Locate a report and ask about the code]
+    L --> M{Review a change?}
+    M -->|Yes| N[Preview exact scope and conflicts]
+    N --> O{Separate authority and current checks?}
+    O -->|No| P[Hold integration for discussion]
+    O -->|Yes| Q[Delegate and verify the receipt]
     J --> V[Independent reader inventories original failures]
     V -->|Missing or unsupported repair| E
     V -->|Reconciled| H[Test the journey and challenge stopping]
@@ -33,6 +39,10 @@ flowchart TD
 ## Browse the work
 
 Open the [work map](work-map.md) generated for this local outcome. Select a card to read its explanation while the graph stays in place. Select a marker such as **Trade-off** to see what improved and what it cost. The arrow opens the next graph. **Consequential changes** highlights decisions worth revisiting. The replay still gives the chronological account.
+
+Use **Activity log** to find the latest visible report or an open assignment. Open its block, choose **Ask about this work**, edit the question and copy the draft to the coordinator. The page stays offline. For example, ask why a faster lookup missed older donations. The answer should identify what the code did and whether the evidence explains the misses.
+
+Expand **Review scope** on a block. Ask for a **Git preview** to see what else would land and which branches conflict. A result decision can accept a discovery without approving code. A code approval applies to an exact proposal. [Integration](integration.md) requires separate delegation, current checks and a destination that can enforce the decision. The map only prepares requests.
 
 [Status-only assignments](work-map.md#what-status-only-protects) keep their repair details out of the map, including when another card links to them. The full replay retains its original evidence. Check the intended audience before recording or sharing either view.
 
