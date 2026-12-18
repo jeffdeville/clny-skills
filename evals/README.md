@@ -29,3 +29,5 @@ Asked to upgrade through Configure, the first context ran the selector, applied 
 The [ADR authoring and migration walkthrough](adr-rationale.md) exercises the first production entry through first setup, upgrade, interruption and explicit replay.
 
 The [Configure expectations walkthrough](configure-expectations.md) follows full and focused interviews, a migration retry and fresh planners across three project contexts.
+
+For delegated outcomes, use the [Foreman comparisons](foreman/README.md) to exercise recovery, independent challenge, integration failure and repair.

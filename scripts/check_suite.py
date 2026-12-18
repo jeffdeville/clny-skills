@@ -40,6 +40,7 @@ def main():
         "docs/merger-migration.md", "skills/clny-configure/references/planning-records.md")
     run(check, "AGENTS.md", *[p.relative_to(ROOT) for p in guides])
     run("-m", "unittest", "discover", "-s", "scripts", "-p", "test_release_suite.py")
+    run("-m", "unittest", "discover", "-s", "evals/foreman")
     for folder in sorted(SKILLS.glob("*/evals")):
         if any(folder.glob("test_*.py")):
             run("-m", "unittest", "discover", "-s", folder)

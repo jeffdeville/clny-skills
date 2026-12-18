@@ -29,7 +29,10 @@ class ReleaseTests(unittest.TestCase):
         self.base = self.commit()
 
     def write_suite(self, version):
-        for skill in ["configure", "find", "implement", "plan", "requirements", "review"]:
+        skills = ["configure", "find", "implement", "plan", "requirements", "review"]
+        if tuple(map(int, version.split("."))) >= (0, 11, 0):
+            skills.append("deliver-outcome")
+        for skill in skills:
             path = Path(f"skills/clny-{skill}/SKILL.md")
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(f'---\nmetadata:\n  version: "{version}"\n---\n')
@@ -46,6 +49,19 @@ class ReleaseTests(unittest.TestCase):
         suite.git("add", "--all", "--", ".", ":(exclude)remote.git")
         suite.git("commit", "-qm", "fixture")
         return suite.git("rev-parse", "HEAD")
+
+    def test_upgrade_from_six_skills_requires_the_outcome_workflow(self):
+        outcome = Path("skills/clny-deliver-outcome/SKILL.md")
+        outcome.unlink()
+        self.write_suite("0.10.9")
+        previous = self.commit()
+        self.write_suite("0.11.0")
+        release = suite.candidate(previous, self.commit())
+        self.assertEqual(release.version, "0.11.0")
+
+        outcome.rename(outcome.with_name("missing.md"))
+        with self.assertRaisesRegex(SystemExit, "Expected 7 skills"):
+            suite.candidate(previous, self.commit())
 
     def test_housekeeping_then_unversioned_asset(self):
         Path("README.md").touch()
