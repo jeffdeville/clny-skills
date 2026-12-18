@@ -4,13 +4,13 @@ Use this optional workflow when you want Colony to decide which investigations a
 
 Try this with a disposable project and synthetic records.
 
-> Run clny-deliver-outcome. Choose and implement a way to make library catalog search faster without losing relevant books. You may run local trials and publish to our test issues. Leave changes in draft PRs. No external services or merges.
+> Run clny-deliver-outcome. Choose and implement a way to make library catalog search faster without losing relevant books. You may run local trials and publish to our test issues. Leave changes in draft PRs. Use only our test repository and local tools. No merges.
 
-The parent issue shows the objective, current evidence and links to independent questions. For example, one child can compare indexes with fixed queries while another checks relevance. If you ask only for a recommendation, the work stops at the decision. When you also authorize implementation, Colony compares the actual experience before and after.
+The parent issue shows the objective, current evidence and who acts next. Two workers might compare indexes and check relevance over a dozen trials. The private journal keeps each attempt. If a faster index hides older books, the coordinator updates the issue with that blocker, the evidence and the next owner. [Tracking](./tracking.md) explains when to use a separate work item and how to verify an update. If you ask only for a recommendation, the work stops at the decision. When you also authorize implementation, Colony compares the actual experience before and after.
 
 ```mermaid
 flowchart TD
-    A[Read outcome and recover assignments] --> W{Ownership and effects clear?}
+    A[Check current tracker, decisions, journal and Git] --> W{Ownership and effects clear?}
     W -->|No| X[Hold affected work and reconcile receipts]
     X --> A
     W -->|Yes| B[Open or resume parent iteration]
@@ -19,10 +19,18 @@ flowchart TD
     D --> C
     C -->|Ready| E[Open child iteration]
     E --> F[Investigate or implement and review]
-    F --> G[Close child with evidence]
-    G --> T[Coordinator verifies any required parent update before readiness]
-    T --> R[Append decision and preserve prior owner]
+    F --> G[Record child return in the private journal]
+    G --> T{Material milestone?}
+    T -->|Yes| U[Reconcile tracker and verify required updates before readiness]
+    T -->|No| R[Append decision and preserve prior owner]
+    U --> R
     R --> J[Refresh the local map and replay, then account for findings]
+    J --> L[Locate a report and ask about the code]
+    L --> M{Review a change?}
+    M -->|Yes| N[Preview exact scope and conflicts]
+    N --> O{Separate authority and current checks?}
+    O -->|No| P[Hold integration for discussion]
+    O -->|Yes| Q[Delegate and verify the receipt]
     J --> V[Independent reader inventories original failures]
     V -->|Missing or unsupported repair| E
     V -->|Reconciled| H[Test the journey and challenge stopping]
@@ -32,19 +40,23 @@ flowchart TD
 
 ## Browse the work
 
-Open the [work map](work-map.md) generated for this local outcome. Select a card to read its explanation while the graph stays in place. Select a marker such as **Trade-off** to see what improved and what it cost. The arrow opens the next graph. **Consequential changes** highlights decisions worth revisiting. The replay still gives the chronological account.
+Open the [work map](work-map.md) generated for this local outcome. With tracking enabled, compare the recorded work references, journal steps and Git evidence. Check the original records for later changes. Select a card to read its explanation while the graph stays in place. Select a marker such as **Trade-off** to see what improved and what it cost. The arrow opens the next graph. **Consequential changes** highlights decisions worth revisiting. The replay still gives the chronological account.
+
+Use **Activity log** to find the latest visible report or an open assignment. Open its block, choose **Ask about this work**, edit the question and copy the draft to the coordinator. The page stays offline. For example, ask why a faster lookup missed older donations. The answer should identify what the code did and whether the evidence explains the misses.
+
+Expand **Review scope** on a block. Ask for a **Git preview** to see what else would land and which branches conflict. A result decision can accept a discovery without approving code. A code approval applies to an exact proposal. [Integration](integration.md) requires separate delegation, current checks and a destination that can enforce the decision. The map only prepares requests.
 
 [Status-only assignments](work-map.md#what-status-only-protects) keep their repair details out of the map, including when another card links to them. The full replay retains its original evidence. Check the intended audience before recording or sharing either view.
 
 ## See what happened
 
-The parent opens with a [human summary](../clny-write-for-humans/README.md) and links to an [interactive replay](replay.md). Select a child to see why it started, which promise it tested and what the Foreman did with its findings. The opening shows outstanding findings and gaps in the review. An assignment stays open until the team returns evidence and an independent reader verifies the result. Open **Decision history** to follow earlier assignments and repairs, including work that changed hands. Select a finding’s iteration to see the original problem, repair and check. Its bars span journal posts, so they cannot tell you how long an agent spent working.
+Start with the [human summary](../clny-write-for-humans/README.md) on the parent item. With access to the execution history, open the [interactive replay](replay.md) beside the journal. Select a child to see why it started, which promise it tested and what the Foreman did with its findings. The opening shows outstanding findings and gaps in the review. An assignment stays open until the team returns evidence and an independent reader verifies the result. Open **Decision history** to follow earlier assignments and repairs, including work that changed hands. Select a finding’s iteration to see the original problem, repair and check. Its bars span journal entries, so they cannot tell you how long an agent spent working.
 
 Read the [journal examples](journal.md) to see what appears at each checkpoint. Expand the technical details to resume from another context. The [instructions](SKILL.md) guide an active agent. They install no scheduler or background service.
 
 ## After an interruption
 
-Ask the next Foreman to resume from the same records. [Local recovery](recovery.md) reconstructs open work and previous returns when the skill runs. It can show what the catalog reviewer found even if the chat is gone. A role name alone tells you nothing about whether the old worker is still running.
+Ask the next Foreman to check the latest tracker, owner instructions and Git changes against the checkpoint before resuming. A hold takes effect immediately. Before acting on a request to resume in a comment or chat, verify the author and their authority. [Local recovery](recovery.md) reconstructs open work and previous returns when the skill runs. It can show what the catalog reviewer found even if the chat is gone. A role name alone tells you nothing about whether the old worker is still running.
 
 With the optional claim journal, a replacement sees a pending import even when the first worker lost the reply. It checks the destination before deciding what happened. An older journal opens for inspection until you explicitly authorize adoption.
 

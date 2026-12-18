@@ -28,7 +28,9 @@ After committing an increment, use the [local author handoff](../../skills/clny-
 
 ## Planning and decisions
 
-The [clny-skills project board](https://github.com/users/jeffdeville/projects/9) tracks work for this repository. Use GitHub Issues for a work item's agreed outcome, remaining work, next owner and completion evidence. Use GitHub Projects to see status across those issues and PRs. Record a dated agreement or exact criteria revision before handoff. Record evidence on its issue, verify the write, and update the board when authorized. A merged PR can finish one slice while the parent issue stays open. Link lasting decisions from the affected guide to a repository ADR when the decision warrants one. [Planning record contract](../../skills/clny-configure/references/planning-records.md)
+The [clny-skills project board](https://github.com/users/jeffdeville/projects/9) tracks work for this repository. Use GitHub Issues for a work item's agreed outcome, remaining work, next owner and completion evidence. Use GitHub Projects to see status across those issues and PRs. Record a dated agreement or exact criteria revision before handoff. When authorized, record evidence on its issue, update the board and verify each write. A merged PR can finish one slice while the parent issue stays open. Record scope decisions on the issue. Link lasting decisions from the affected guide to a repository ADR when the decision warrants one.
+
+For [delegated work](../../skills/clny-deliver-outcome/tracking.md), the coordinator reconciles the parent issue and board at material milestones within publication authority. Keep one current summary and dated changes, read back each update and resolve uncertain writes before retrying. Keep execution history and receipts in the authorized local journal through recovery, review and handoff. The run owner checks outstanding obligations and project retention rules before disposal. [Planning record contract](../../skills/clny-configure/references/planning-records.md)
 
 ## Product charter
 

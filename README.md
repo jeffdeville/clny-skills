@@ -22,7 +22,7 @@ Try “Use clny-write-for-humans to rewrite this issue so a maintainer can decid
 
 | Skill | Responsibility |
 | --- | --- |
-| [clny-deliver-outcome](skills/clny-deliver-outcome/README.md) | [Explore the work map](skills/clny-deliver-outcome/work-map.md) or [recover assignments after an interruption](skills/clny-deliver-outcome/recovery.md). Trace who did what, why each investigation started, what it found and which findings still need action. Challenge each criterion and verify the combined result. |
+| [clny-deliver-outcome](skills/clny-deliver-outcome/README.md) | [Explore the work map](skills/clny-deliver-outcome/work-map.md) or [recover assignments after an interruption](skills/clny-deliver-outcome/recovery.md). Follow a progress update to a block, ask about the evidence and [preview what would land](skills/clny-deliver-outcome/integration.md). Challenge each criterion and verify the combined result. |
 
 **Change workflow.** Start at the first unresolved decision. Answer read-only questions directly. A small authorized edit with settled intent can proceed directly to implementation and proportionate verification. See the [routing guidance](skills/clny-find-requirements/references/intent-contract.md#choose-the-smallest-useful-next-step).
 
@@ -58,6 +58,8 @@ uv run --no-project python skills/clny-configure/scripts/install_guides.py \
 Link the resulting `<component>/guide.md` paths and any scoped exceptions from the engineering map. The snapshot carries its adoption rules, required local links, linked assets and a manifest of hashes. Repeating an identical install is safe. Choose a fresh directory for an upgrade, compare changed obligations and carry forward local decisions before switching the map. The linked or copied workflow directories already include the whole catalog. A separate snapshot is useful when the project wants to pin its guidance independently of the workflow.
 
 For a reviewer-facing example, see [how to write a pull request description](skills/clny-implement-change/references/pr-descriptions.md).
+
+[Deliver Outcome](skills/clny-deliver-outcome/tracking.md) connects the project's existing issue or work record to local assignments and Git evidence. The coordinator checks current decisions before resuming and publishes the agreed milestones. The journal retains individual trials under project rules.
 
 Configure records the project's [planning and ADR mapping](skills/clny-configure/references/planning-records.md). A new contributor can resume tracked work from an issue, Jira key or repository record with its agreed acceptance baseline. An operator migrating an existing Colony installation can follow the [cutover and rollback guide](docs/merger-migration.md).
 

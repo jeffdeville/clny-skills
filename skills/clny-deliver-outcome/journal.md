@@ -1,10 +1,10 @@
-# One journal per outcome or independent child
+# Keep an execution journal for the outcome and each independent child
 
-Use the project's [planning records](../clny-configure/references/planning-records.md) and disclosure rules. On GitHub default to an existing or authorized new parent issue and linked sub-issues for children. Keep iterations as comments on the same issue. Link PRs, revisions and evidence. A configured draft PR or durable project document can serve instead if it survives the worktree and supports resumption. Keep both directions navigable. A local scratch file alone cannot hand off work.
+Follow the project's [planning records](../clny-configure/references/planning-records.md) and [tracking rules](./tracking.md). Retain every operational event in an approved local journal or private register. Give each child a stable reference and one writer. Linked sections can share a register. The coordinator owns the combined account. Check that an authorized replacement can recover it before relying on a local path for handoff.
 
-Maintain one short current summary in each record with the objective, status, owner, latest verified learning, open decision and links. The parent also shows how the work was divided, why, dependencies, child owners and dispositions, and what their combined evidence establishes. Only the coordinator reconciles the parent and shared tracker. Each child has one writer. Reuse the implementing skill's status and evidence where they already fulfill this contract.
+Record every iteration's opening and closing here, including failed or abandoned attempts. Key each entry by journal, iteration and phase. Record time, owner, reason, action, evidence and limits. Link corrections and preserve earlier entries. Keep sensitive inputs, raw conversations, secrets and private traces out. Collapsing details changes no access rights.
 
-Publish an opening and closing entry for **each iteration at both levels**. Use a stable key from the record, iteration number and phase. Put the human takeaway first. Place technical details under a collapsible section or a linked durable equivalent. Collapsed content is public to the same readers. Keep sensitive inputs, raw conversations, secrets and private traces out. Record reproducible evidence and concise reasons.
+An internal trial needs no issue or comment by default. Link the journal to the relevant durable work. Reconcile shared records at material milestones, reusing implementation evidence and combining related changes into one current summary with dated history. Show the objective, status, latest verified result, open decision and next owner. On the parent, explain how independent work fits together and which dependencies remain. Include only references safe and accessible to that audience. Never publish the journal or replay just to satisfy a tracker update.
 
 ## Confirm a delegated handoff
 
@@ -16,11 +16,11 @@ Keep readiness pending while a required update is unverified. Name the missing a
 
 For each new local outcome start the [work map](work-map.md) in this journal. Assign one directory per run. The Foreman reconciles each child’s proposed explanation alongside the existing findings. The map follows the same decision chain. Keep shared publications separate from local annotations.
 
-Maintain the [replay index](replay.md) in the parent agent section or its linked durable record. For each iteration record its parent, role, trigger, affected criteria, posted times, return, findings, decision, resulting assignments and evidence. At each return compare with the child's journal. Carry failures and bypassed prerequisites back to the parent even when the child succeeded. Name every unowned obligation explicitly.
+Maintain the [replay index](replay.md) in or beside the parent execution journal. For each iteration record its parent, role, trigger, affected criteria, journal times, return, findings, decision, resulting assignments and evidence. At each return compare with the child's journal. Carry failures and bypassed prerequisites back to the parent even when the child succeeded. Name every unowned obligation explicitly.
 
 For a local run keep the index in `records/index.json`, the independent review when present in `records/review.json`, and the printed History head in `records/checkpoint.md`. Follow [local recovery](recovery.md) on every wake. After explicit adoption use its version 2 commands for **all** subsequent decisions and replay. The following renderer commands apply to the original format only.
 
-Append each assignment, return, reassignment, reopening, correction and verification separately as it happens. Keep the [decision directory and latest receipt](replay.md#append-a-decision) with the durable checkpoint in the authorized scope. Before resuming compare with the receipt saved outside the directory. Run [the renderer](replay.py) with `--history`, `--head`, `--record` and `--check` on the updated index and [separate reviewer inventory](replay.md#independent-source-comparison) when available at each checkpoint. Verify the summary, links and flagged findings against the source records. Deliver the generated HTML alongside the parent record and link it near the opening. Refresh the same artifact on retry. Respect the [fallback and privacy rules](replay.md#generate-at-each-checkpoint).
+Append each assignment, return, reassignment, reopening, correction and verification separately as it happens. Keep the [decision directory and latest receipt](replay.md#append-a-decision) with the durable checkpoint in the authorized scope. Before resuming compare with the receipt saved outside the directory. Run [the renderer](replay.py) with `--history`, `--head`, `--record` and `--check` on the updated index and [separate reviewer inventory](replay.md#independent-source-comparison) when available at each checkpoint. Verify the summary, links and flagged findings against the source records. Keep the generated HTML with the journal. Verify sharing authority and audience access before linking it elsewhere. Refresh the same artifact on retry. Respect the [fallback and privacy rules](replay.md#generate-at-each-checkpoint).
 
 ### Opening example
 
@@ -46,13 +46,13 @@ Opening link, exact versions and conditions, actions taken, measurements with de
 
 </details>
 
-Keep the next trial's plan in its **next opening**. A required tracker next action can identify the pending decision and owner. Preserve prior entries and link corrections.
+Keep the next trial's plan in its **next opening**. If the cache invalidates a result others rely on, correct that conclusion on the authorized tracker and name the next owner. Otherwise the retry stays in the journal.
 
-Before creating or updating, reread the canonical record and recent entries. Match existing children by parent and purpose, check the stable key and preserve concurrent edits. Verify writes by reading them back. After interruption or an uncertain response inspect actual artifacts, commits and external effects before retrying. Reconcile a missing parent link from the child's verified close without repeating work. If publication is unavailable or unauthorized, retain the exact proposed entry and destination in an approved durable location or return them in the handoff. Mark publication pending. Do not claim a shared checkpoint or dispatch work requiring it.
+Before appending, reread recent entries. Match children by parent and purpose and check the entry key. Preserve concurrent edits and verify writes by reading them back. If interrupted, inspect the actual effects before retrying. Repair a missing parent link from the child's verified close without repeating work. For a required tracker update, follow [milestone reconciliation](./tracking.md). Never claim a shared checkpoint or dispatch work requiring it while publication is pending.
 
 ## Replacement checkpoint
 
-Keep this short current view above the history. Link stable sources instead of copying mutable state. Refresh before waiting, on handoff and after consequential effects. Verify the update. Within a local-only mandate use the authorized project record and disclose its reach.
+Keep this short current view above the private execution history. Link stable sources instead of copying mutable state. Refresh before waiting, on handoff and after consequential effects. Verify the update. Within a local-only mandate use the authorized project record and disclose its reach.
 
 - Original mandate, mode, consumer, contract revision and owner-approved amendments
 - Control state by scope (active, paused, cancelled), owner instruction and exact resumption condition
@@ -63,7 +63,7 @@ Keep this short current view above the history. Link stable sources instead of c
 - Operation identities, last verified effects or uncertain receipts, next executable action and owner
 - Next independent review, proposed disposition, challenge and resolution
 
-A replacement should be able to identify the first safe operation without the transcript. Check a stale summary against the appended decisions and destination before acting. Repair only the summary when the effect already exists.
+A replacement should be able to identify the first safe operation without the transcript. On resume, read applicable tracker records, owner instructions, Git revisions and destination receipts through approved routes. Reconcile changes with the appended decisions before acting. Repair only the summary when the effect already exists.
 
 ## Check a proposed transition
 

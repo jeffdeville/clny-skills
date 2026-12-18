@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 import tempfile
 
+import tracking
+
 
 def read_chain(folder, *, anchor="start", successor=None):
     chain = []
@@ -93,6 +95,21 @@ def changes(previous, current):
     if previous.get("work_map") != current.get("work_map"):
         if "work_map" in previous and "work_map" not in current:
             raise ValueError("retain recorded work map information")
+        tracking.preserve(previous.get("work_map", {}), current["work_map"])
+        updated = {s["id"]: s for s in current["work_map"].get("steps", [])}
+        prior = {s["id"]: s for s in previous.get("work_map", {}).get("steps", [])}
+        for key, step in updated.items():
+            start = len(prior.get(key, {}).get("decisions", []))
+            added = step.get("decisions", [])[start:]
+            if any(d["kind"] == "approve" for d in added) and not any(
+                c["kind"] == "Commit" for c in step.get("changes", [])
+            ):
+                raise ValueError("a new code decision needs code")
+        for step in prior.values():
+            before_choices = step.get("decisions", [])
+            after_choices = updated.get(step["id"], {}).get("decisions", [])
+            if before_choices != after_choices[:len(before_choices)]:
+                raise ValueError("retain prior block decisions and append a correction")
         events.append(dict(kind="Work map revised", origin="Foreman",
                            text="Updated the local work map for this checkpoint."))
     return events
@@ -139,5 +156,6 @@ def timeline_for(chain, head):
     result = dict(previous, history=timeline, head=head)
     if "work_map" in previous:
         import work_map
+        result["_map_updates"] = work_map.revisions(chain)
         result["_map_stale"] = sorted(work_map.outdated(chain))
     return result

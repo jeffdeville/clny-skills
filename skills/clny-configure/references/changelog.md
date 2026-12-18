@@ -17,6 +17,14 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.15.0 — 2026-12-18
+
+Blocking: no. The local work map highlights recent reports, links assignments to their blocks and prepares questions with source references. Review an exact Git proposal and competing branches before deciding. Record result and code decisions separately from delegated merge authority.
+
+Configure now identifies where work and decisions live, which milestones to publish and how to retain execution records. Deliver Outcome checks those sources on resume. Local maps can link project snapshots to assignments and PRs.
+
+Acceptance: For delegated work verify the project's tracking, publication, recovery and retention rules on configuration or upgrade. Existing journals remain readable. Refresh maps from verified receipts. Before adding block decisions, retire older writers and keep a compatible reader and the prior receipts. Preserve project permissions and pins. Automated execution needs an explicitly authorized project destination with conditional integration and receipt lookup. Review remains usable without it.
+
 ## 0.14.1 — 2026-12-18
 
 Blocking: no. Work maps omit evidence copied from status-only returns. Shared handoffs use permitted conclusions. Delegated changes wait for required parent confirmation. Configure checks local authority, evidence permissions and recovery guidance. Project rehearsals require an explicit request during setup or upgrade.

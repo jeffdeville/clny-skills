@@ -213,7 +213,7 @@ def read_journal(path):
 
 def html_for(data):
     template = Path(__file__).with_name("replay.html").read_text(encoding="utf-8")
-    payload = json.dumps({k: v for k, v in data.items() if k not in ("work_map", "_map_stale")}).replace("<", "\\u003c")
+    payload = json.dumps({k: v for k, v in data.items() if k not in ("work_map", "_map_stale", "_map_updates")}).replace("<", "\\u003c")
     if template.count("__REPLAY_DATA__") != 1:
         raise ValueError("missing or ambiguous data slot")
     return template.replace("__REPLAY_DATA__", payload)
@@ -263,11 +263,13 @@ def main():
             data = checkpoint(args.history, nonempty(args.head), reason, at, data)
             print("History head", data["head"], flush=True)
             if reason or args.refresh_map:
-                result = work_map.refresh(data, root=args.history.resolve().parent, head=data["head"],
+                result = work_map.refresh(data, at=data["history"][-1]["at"],
+                                          updates=data.pop("_map_updates", []), root=args.history.resolve().parent, head=data["head"],
                                           stale=data.pop("_map_stale", []))
                 print("Work map", json.dumps(result))
         elif any(value is not None for value in (args.head, args.record, args.at)):
             raise ValueError("history options require --history")
+        data.pop("_map_updates", None)
         render(data, args.output)
     except (ValueError, KeyError, TypeError, AttributeError, OSError, OverflowError) as error:
         parser.error(str(error))
