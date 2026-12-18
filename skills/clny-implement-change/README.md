@@ -19,13 +19,20 @@ flowchart TD
     C -->|Routine repair| A
     C -->|Material redesign| F[Human decides before rework]
     F -->|Authorized| A
-    C -->|Pass| D[Update slice and parent]
+    C -->|Pass| P{Delegated slice?}
+    P -->|No| D[Verify authorized tracker updates]
+    P -->|Yes| H[Return evidence and proposed update to coordinator]
+    H --> I{Required parent update confirmed?}
+    I -->|Pending| J[Keep draft and name next owner]
+    I -->|Confirmed or unnecessary| D
     D -->|Slice passed and parent outcome remains| N[Keep parent open and hand off to next owner]
     D --> E[Whole-feature review before first main merge for large initiatives]
     M -->|Substantial rework discovered| R[Start or resume an independent investigation]
     A -->|Substantial rework discovered| R
     D -->|Substantial rework discovered| R
 ```
+
+A delegated implementer returns the proposed parent update to the coordinator. Before readiness, check the [required confirmation](../clny-deliver-outcome/journal.md#confirm-a-delegated-handoff) and include the reference where the project requires it.
 
 On a resumed PR, a changed rule reopens affected conclusions even at the same code head. A later code edit needs independent review of the new head. The issue records each criterion’s evidence, exception or gap so a successor can pick up the work.
 

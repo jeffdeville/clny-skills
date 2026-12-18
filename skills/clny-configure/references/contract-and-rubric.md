@@ -109,9 +109,23 @@ At apparent completion, compare each applicable deliverable with the scan, the o
 | Discoverable change, operation, and validation guidance | Apply the [human oversight and editing questions](../../clny-find-requirements/references/intent-contract.md#guidance-for-human-oversight-and-editing) to a real responsibility. Identify where each reader starts and what answer they can find, or repair the specific gap. All expected guidance files are reachable from the contributor's root document. The applicable route identifies authority, constraints, procedures, expected evidence and limits, or records the specific missing procedure. Verify distribution to the intended checkout separately. |
 | Resumable completion record | From the saved charter a new session can recover decisions, the next open concern, and any adopted work awaiting implementation. Open concerns keep a responsibility in progress. Whole-charter review date and satisfied suite version each follow their own milestone rules. In read-only work identify what lives only in chat. |
 
-Give a fresh planner a plausible feature and the normal project entry points. Check whether they can identify the consumer, relevant operating conditions, credible evidence and who decides a consequential tradeoff without the interview transcript. For a directed interview verify the revised topic and its owning guide. Preserve unrelated decisions and whole-project milestones.
+Check what a fresh planner can learn from the normal project entry points without the interview transcript. For a representative feature, cite where the guidance identifies the consumer, relevant operating conditions, credible evidence and who decides a consequential tradeoff. For a directed interview verify the revised topic and its owning guide. Preserve unrelated decisions and whole-project milestones.
 
 For each criterion give a concrete source or gap. Repair omissions from available evidence, ask the smallest remaining owner question where a decision is needed, and recheck affected criteria. Carry open work forward explicitly. Within an audit or narrow maintenance request, assess only the requested scope.
+
+### Check delegated work
+
+For a responsibility that uses Deliver Outcome, follow the project’s [planning records](planning-records.md) and current decisions. Cite the guidance that answers each applicable question or identify the gap.
+
+- Who owns the assignment, who coordinates it, which decisions are reserved and who can update and verify the parent before readiness?
+- Which record holds the accepted outcome, criteria and evidence? Who may read, write or share them? Check permission for history, review and [replay](../../clny-deliver-outcome/replay.md#generate-at-each-checkpoint). Respect local restrictions and report any verification they prevent.
+- Which authoritative record or receipt confirms a write, and who resolves an uncertain result before retrying? For real interruptions follow the [recovery procedure](../../clny-deliver-outcome/recovery.md) and the project’s rules.
+
+Keep sufficient guidance. For a material gap, revisit only the missing standing decision with the owner and recheck the affected route. Record limits and next ownership in the existing handoff. Preserve unrelated decisions, pins and review milestones.
+
+### Requested project rehearsal
+
+Only during setup or upgrade, and only when the owner explicitly asks, walk through the agreed project task using its normal entry points. Establish the expected result and evidence first. Stay within the project’s permissions, isolate any test work and report observations and limits. A request to configure or upgrade alone does not authorize a rehearsal or live changes outside that request.
 
 ### Check root reachability
 

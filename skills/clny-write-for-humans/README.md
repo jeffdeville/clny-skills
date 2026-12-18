@@ -11,7 +11,8 @@ flowchart TD
     C --> D{Clear without following links?}
     D -->|No| C
     D -->|Yes| E[Check details against the evidence]
-    E --> F[Return to the requested task]
+    E --> G[Check disclosure for both audiences]
+    G --> F[Return to the requested task]
 ```
 
 ## Example issue update
@@ -29,6 +30,8 @@ flowchart TD
 Criterion C2 remains open. Reproduce with catalog fixture B and book ID 734. Compare the stored and indexed IDs after import. Recheck C2 with a fresh search before closing the parent.
 
 </details>
+
+A collapsed section has the same readers as the main text. Report an approved conclusion such as “The reviewer could not verify which guide the author read.” Keep private traces out of the update.
 
 For a README, keep the user's steps in the README and the editor's instructions in AGENTS. For an issue or PR, keep the readable account above any handoff. A request for clearer wording alone leaves the original record unchanged.
 

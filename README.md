@@ -22,7 +22,7 @@ Try “Use clny-write-for-humans to rewrite this issue so a maintainer can decid
 
 | Skill | Responsibility |
 | --- | --- |
-| [clny-deliver-outcome](skills/clny-deliver-outcome/README.md) | Trace who did what, why each investigation started, what it found and which findings still need action. Challenge each criterion and verify the combined result. |
+| [clny-deliver-outcome](skills/clny-deliver-outcome/README.md) | [Explore the work map](skills/clny-deliver-outcome/work-map.md) or [recover assignments after an interruption](skills/clny-deliver-outcome/recovery.md). Trace who did what, why each investigation started, what it found and which findings still need action. Challenge each criterion and verify the combined result. |
 
 **Change workflow.** Start at the first unresolved decision. Answer read-only questions directly. A small authorized edit with settled intent can proceed directly to implementation and proportionate verification. See the [routing guidance](skills/clny-find-requirements/references/intent-contract.md#choose-the-smallest-useful-next-step).
 

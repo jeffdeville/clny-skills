@@ -3,7 +3,7 @@ name: clny-deliver-outcome
 description: >-
   Coordinate a delegated business outcome across multiple investigations or changes. Use when the owner delegates choosing and pursuing the work needed for an outcome, or explicitly requests nested delivery loops. Experimental outcome workflow. Route a bounded change, review or ordinary question directly to its existing workflow.
 metadata:
-  version: "0.12.0"
+  version: "0.14.1"
   status: draft
 ---
 
@@ -16,6 +16,8 @@ Apply [Write for humans](../clny-write-for-humans/SKILL.md) to every reader-faci
 ## Start or resume
 
 Act as Foreman. Apply [Foreman decisions](foreman.md) at intake, on every reply and before any proposed stop. Preserve advice-only and plan-only boundaries. Honor cancellation or pause immediately.
+
+On every wake with a local journal, run the [recovery check](recovery.md) before choosing work. Reconcile outstanding claims first. Use a verified worker brief and claim the operation before delegating on an adopted journal. Preserve the manual route for other journals. Never infer permission to migrate or restart work from a recovered assignment.
 
 1. Read the request, project entry points, charter, [version guidance](../clny-configure/references/changelog.md#when-versions-differ), applicable decisions and [planning records](../clny-configure/references/planning-records.md). Recover the parent, children and actual effects using the [journal](journal.md) before creating anything. Resume an open iteration at its last verified point.
 2. Establish the promised deliverable, consumer, baseline, hard constraints, preferences in conflict, decision authority, resource envelope and stop conditions. Distinguish what may be changed, tried, published, spent, deployed or merged. Use existing evidence and explicit owner choices. Recover unclear existing intent via [Find Requirements](../clny-find-requirements/SKILL.md) and settle consequential feature choices via [Plan Requirements](../clny-plan-requirements/SKILL.md). Preserve unresolved limits. Avoid a new interview for settled choices.
@@ -37,11 +39,17 @@ For a material gap in standing policy, invoke [Configure](../clny-configure/SKIL
 
 ## Show the work
 
+Capture the [work map](work-map.md) as part of the same journal. At opening assign stable branch and step IDs, reason, responsibilities and disclosed context. Ask for one return containing the result, example, open limit, a conditional explanation of how the mechanism works and concrete change entries. On receipt reconcile the exact assignments, causal links, decisions and evidence. Keep each indicator tied to its own explanation or source. Reuse unchanged accounts. Update affected summaries and existing dependencies only. Give an independent reviewer the approved source records before the map and have them check coverage both ways.
+
+Before dispatch, check that project rules permit the required records, review and replay. If they prohibit the replay, [preserve verification as pending](replay.md#generate-at-each-checkpoint). Continue permitted work in the approved record without exporting restricted material.
+
+For local runs, inspect the automatic work-map status at each checkpoint and on resumption. Resolve stale or ungrouped entries, or explicitly report what is missing. Keep the map beside the replay within disclosure authority. Never repeat an action to rebuild its view.
+
 At each parent opening, child return and parent checkpoint, append the decision and save its receipt in the [journal and replay](journal.md#keep-the-replay-current) as part of the same operation. The Foreman owns the combined view. Before declaring delivery, verify the recorded history against the separate latest receipt and require the [independent source comparison](replay.md#independent-source-comparison) and a passing replay check alongside the stop review. Reopen missing or unsupported obligations. Then provide the readable summary and interactive replay within existing disclosure authority. Never delay a hard stop.
 
 ## Run a child iteration
 
 1. Check guidance and open the journal entry. Use [Plan Implementation](../clny-plan-implementation/SKILL.md) for unresolved technical choices. For an experiment freeze the decision, varying factor, realistic common inputs, controls, independent expected results, measurements and stopping rule before comparison. Separate exploration from held-out confirmation.
-2. Run the bounded investigation or delegate a code slice to [Implement Change](../clny-implement-change/SKILL.md) with **slice authority**. Give it the child record and delegate only child updates. Return proposed parent and board updates to the coordinator. Preserve normal review and authorization rules, including fresh [Review Changes](../clny-review-changes/SKILL.md) for each planned increment or PR. For a code-free trial verify the inference against raw evidence and plausible confounders. No empty PR.
+2. Run the bounded investigation or delegate a code slice to [Implement Change](../clny-implement-change/SKILL.md) with **slice authority**. Give it the child record and delegate only child updates. Return proposed parent and board updates through the [coordinator handoff](journal.md#confirm-a-delegated-handoff) before readiness. Preserve normal review and authorization rules, including fresh [Review Changes](../clny-review-changes/SKILL.md) for each planned increment or PR. For a code-free trial verify the inference against raw evidence and plausible confounders. No empty PR.
 3. On failure ask whether it could change this decision. Remedy an in-scope defect, repair an invalid test and repeat affected measurements, or isolate an unrelated finding and return it to the parent for prioritization. A product regression stays in scope for delivery even if a component experiment passes. Escalate a changed promise. Record negative results and distinguish work already attempted from a new hypothesis.
 4. Close every iteration, including blocked or abandoned attempts, using the [journal](journal.md). Start a new entry before pursuing a changed hypothesis, plan or scope. Return the verified close link, evidence limits and unresolved dependencies. The parent decides whether further work serves the outcome.

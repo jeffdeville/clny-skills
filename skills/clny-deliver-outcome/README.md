@@ -10,15 +10,19 @@ The parent issue shows the objective, current evidence and links to independent 
 
 ```mermaid
 flowchart TD
-    A[Recover outcome and check guidance] --> B[Open parent iteration]
+    A[Read outcome and recover assignments] --> W{Ownership and effects clear?}
+    W -->|No| X[Hold affected work and reconcile receipts]
+    X --> A
+    W -->|Yes| B[Open or resume parent iteration]
     B --> C[Challenge each criterion and check guidance]
     C -->|Standing rule missing| D[Focused Configure]
     D --> C
     C -->|Ready| E[Open child iteration]
     E --> F[Investigate or implement and review]
     F --> G[Close child with evidence]
-    G --> R[Append decision and preserve prior owner]
-    R --> J[Refresh replay and account for findings]
+    G --> T[Coordinator verifies any required parent update before readiness]
+    T --> R[Append decision and preserve prior owner]
+    R --> J[Refresh the local map and replay, then account for findings]
     J --> V[Independent reader inventories original failures]
     V -->|Missing or unsupported repair| E
     V -->|Reconciled| H[Test the journey and challenge stopping]
@@ -26,11 +30,23 @@ flowchart TD
     H -->|Verified stop reason| I[Record verdict and checkpoint]
 ```
 
+## Browse the work
+
+Open the [work map](work-map.md) generated for this local outcome. Select a card to read its explanation while the graph stays in place. Select a marker such as **Trade-off** to see what improved and what it cost. The arrow opens the next graph. **Consequential changes** highlights decisions worth revisiting. The replay still gives the chronological account.
+
+[Status-only assignments](work-map.md#what-status-only-protects) keep their repair details out of the map, including when another card links to them. The full replay retains its original evidence. Check the intended audience before recording or sharing either view.
+
 ## See what happened
 
 The parent opens with a [human summary](../clny-write-for-humans/README.md) and links to an [interactive replay](replay.md). Select a child to see why it started, which promise it tested and what the Foreman did with its findings. The opening shows outstanding findings and gaps in the review. An assignment stays open until the team returns evidence and an independent reader verifies the result. Open **Decision history** to follow earlier assignments and repairs, including work that changed hands. Select a finding’s iteration to see the original problem, repair and check. Its bars span journal posts, so they cannot tell you how long an agent spent working.
 
 Read the [journal examples](journal.md) to see what appears at each checkpoint. Expand the technical details to resume from another context. The [instructions](SKILL.md) guide an active agent. They install no scheduler or background service.
+
+## After an interruption
+
+Ask the next Foreman to resume from the same records. [Local recovery](recovery.md) reconstructs open work and previous returns when the skill runs. It can show what the catalog reviewer found even if the chat is gone. A role name alone tells you nothing about whether the old worker is still running.
+
+With the optional claim journal, a replacement sees a pending import even when the first worker lost the reply. It checks the destination before deciding what happened. An older journal opens for inspection until you explicitly authorize adoption.
 
 A replacement reads the [checkpoint](journal.md#replacement-checkpoint) and reconciles actual work. For example, if you answer “Use the public catalog,” the coordinator records that choice, starts the authorized import and checks its receipt. Repeating your answer should reuse the import. Ask “What is an index?” and the choice stays open if it was pending.
 

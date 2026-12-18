@@ -17,6 +17,24 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.14.1 — 2026-12-18
+
+Blocking: no. Work maps omit evidence copied from status-only returns. Shared handoffs use permitted conclusions. Delegated changes wait for required parent confirmation. Configure checks local authority, evidence permissions and recovery guidance. Project rehearsals require an explicit request during setup or upgrade.
+
+Acceptance: No project action. Before relying on a previously generated map, [refresh it against the verified receipt](../../clny-deliver-outcome/work-map.md#generate-and-recover). Review prior copies separately. Existing journals and chronological replays retain their contents. Keep current project pins and permissions.
+
+## 0.14.0 — 2026-12-17
+
+Blocking: no. Local outcome checkpoints generate a per-run work map. A card links each indicator to an explanation and the assignment behind it.
+
+Acceptance: No project action. Existing histories retain their receipts. Use one local directory per run. Before adding annotations to an existing journal, retire earlier writers and rehearse the [map update](../../clny-deliver-outcome/work-map.md#generate-and-recover) on a copy. Older tools can discard the new fields.
+
+## 0.13.0 — 2026-12-16
+
+Blocking: no. On resumption the Foreman checks a local decision history and reconstructs assignments. An owner can opt into a linked journal that records claims and verified returns. A pending claim requires reconciliation before another attempt on the same assignment.
+
+Acceptance: No project action. Existing journals remain readable. Before opting in, follow [recovery on a copy](../../clny-deliver-outcome/recovery.md) and retire earlier writers. Older versions cannot extend an adopted journal.
+
 ## 0.12.0 — 2026-12-15
 
 Blocking: no. The shared clny-write-for-humans skill revises documents on demand and puts the human explanation first in issues and pull requests. The Foreman derives an offline replay from the journal index and checks for findings missing follow-up. The journal remains authoritative. Existing approval and publication boundaries stay in force.

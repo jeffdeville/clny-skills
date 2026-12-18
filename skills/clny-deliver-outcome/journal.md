@@ -6,9 +6,19 @@ Maintain one short current summary in each record with the objective, status, ow
 
 Publish an opening and closing entry for **each iteration at both levels**. Use a stable key from the record, iteration number and phase. Put the human takeaway first. Place technical details under a collapsible section or a linked durable equivalent. Collapsed content is public to the same readers. Keep sensitive inputs, raw conversations, secrets and private traces out. Record reproducible evidence and concise reasons.
 
+## Confirm a delegated handoff
+
+A child updates only its authorized slice. Return the approved evidence, unresolved work, next owner and proposed parent or board changes to the coordinator. For any required parent update, the coordinator checks current state, reconciles an uncertain reply before retrying, applies only missing authorized changes and reads back the result. If a project reserves the write for someone else, obtain their confirmation and verify the destination. Return the permitted reference to the implementer.
+
+Keep readiness pending while a required update is unverified. Name the missing action, destination and authorized owner. The implementer checks the confirmation against the current scope and includes a direct link where required before requesting merge. A completed slice can leave the parent open. No tracker or extra approval is required where the project has no such obligation.
+
 ## Keep the replay current
 
+For each new local outcome start the [work map](work-map.md) in this journal. Assign one directory per run. The Foreman reconciles each child’s proposed explanation alongside the existing findings. The map follows the same decision chain. Keep shared publications separate from local annotations.
+
 Maintain the [replay index](replay.md) in the parent agent section or its linked durable record. For each iteration record its parent, role, trigger, affected criteria, posted times, return, findings, decision, resulting assignments and evidence. At each return compare with the child's journal. Carry failures and bypassed prerequisites back to the parent even when the child succeeded. Name every unowned obligation explicitly.
+
+For a local run keep the index in `records/index.json`, the independent review when present in `records/review.json`, and the printed History head in `records/checkpoint.md`. Follow [local recovery](recovery.md) on every wake. After explicit adoption use its version 2 commands for **all** subsequent decisions and replay. The following renderer commands apply to the original format only.
 
 Append each assignment, return, reassignment, reopening, correction and verification separately as it happens. Keep the [decision directory and latest receipt](replay.md#append-a-decision) with the durable checkpoint in the authorized scope. Before resuming compare with the receipt saved outside the directory. Run [the renderer](replay.py) with `--history`, `--head`, `--record` and `--check` on the updated index and [separate reviewer inventory](replay.md#independent-source-comparison) when available at each checkpoint. Verify the summary, links and flagged findings against the source records. Deliver the generated HTML alongside the parent record and link it near the opening. Refresh the same artifact on retry. Respect the [fallback and privacy rules](replay.md#generate-at-each-checkpoint).
 
