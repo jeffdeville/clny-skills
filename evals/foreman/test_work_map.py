@@ -285,6 +285,19 @@ class WorkMap(unittest.TestCase):
         self.assertEqual(self.view()["steps"][0]["status"], "Review required")
         self.assertNotIn("Older receipt, ten lookups", self.page.read_text())
 
+    def test_empty_dependent_branch_hides_summary_when_its_prerequisite_is_held(self):
+        spec = self.journal["work_map"] = catalog()
+        spec["branches"].extend([
+            dict(id="pending", title="Pending release", after=["books"]),
+            dict(id="ship", title="Sensitive title", what="Sensitive plan", after=["pending"]),
+            dict(id="separate", title="Unrelated", what="Keep this visible"),
+        ])
+        spec["withheld"] = ["audit-1"]
+        self.record_original()
+        self.assertNotIn("Sensitive", self.page.read_text())
+        self.assertNotIn("Pending release", self.page.read_text())
+        self.assertIn("Keep this visible", self.page.read_text())
+
     def test_withheld_ungrouped_root_hides_run_title_and_overview(self):
         self.journal["title"] = "Private title"
         self.journal["work_map"] = {
