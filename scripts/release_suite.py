@@ -48,11 +48,18 @@ def suite_version(revision):
         raise SystemExit("Expected one reviewed suite version")
     version = versions.pop()
     # Publication replays historical revisions using today's verifier.
-    includes_outcome = tuple(map(int, version.split("."))) >= (0, 11, 0)
-    expected_count = 7 if includes_outcome else 6
-    outcome_present = "skills/clny-deliver-outcome/SKILL.md" in entries
-    if len(entries) != expected_count or outcome_present != includes_outcome:
-        raise SystemExit(f"Expected {expected_count} skills for suite {version}")
+    expected = {
+        "configure", "find-requirements", "plan-requirements",
+        "plan-implementation", "implement-change", "review-changes",
+    }
+    numbers = tuple(map(int, version.split(".")))
+    if numbers >= (0, 11, 0):
+        expected.add("deliver-outcome")
+    if numbers >= (0, 12, 0):
+        expected.add("write-for-humans")
+    expected_paths = {f"skills/clny-{name}/SKILL.md" for name in expected}
+    if set(entries) != expected_paths:
+        raise SystemExit(f"Unexpected skills for suite {version}: {sorted(expected_paths ^ set(entries))}")
     return version
 
 

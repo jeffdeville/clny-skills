@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<!-- Display recorded decisions and navigate their evidence without fetching external resources. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Colony replay</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:clamp(14px,3vw,48px);max-width:1560px;color:#172d35;background:#f7f6f1;font:16px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+header{border-top:4px solid;padding-top:14px}
+small,h3{font-size:.76rem;color:#52656b}
+.brand,h3{font-weight:750;letter-spacing:.11em;text-transform:uppercase}
+.brand{color:#006959;font-size:.79rem}
+h1,h2{font-family:Georgia,serif;font-weight:normal;line-height:1.08;text-wrap:balance}
+h1{font-size:clamp(2rem,4vw,3.8rem);margin:.36em 0}
+h2{font-size:1.8rem;margin:8px 0}
+h3{margin:1.3em 0 .3em}
+p,ul{margin:.35em 0}
+ul{padding-left:1.25em}
+#summary{max-width:85ch;font-size:1.08rem}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:24px 0 14px}
+button{cursor:pointer;border:1px solid #bcc9c7;border-radius:6px;color:inherit;font:600 .88rem/1.45 system-ui;background:white;padding:10px 15px;text-align:left;overflow-wrap:anywhere}
+button[aria-pressed=true]{background:#16343e;color:white}
+button:hover{border-color:#00705e}
+:focus-visible{outline:3px solid #0a65ca;outline-offset:2px}
+#gaps{margin-left:auto;color:#943719;border-color:#dba995;background:#fff0e9}
+#gaps[aria-pressed=true]{background:#943719;color:white}
+#gaps:disabled{cursor:default;border-color:#ccd8d3;background:transparent;color:#52656b}
+main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);align-items:start;gap:22px}
+#rows{max-height:62vh;overflow:auto;padding:5px}
+section,article{background:white;border:1px solid #d3dbd9;border-radius:10px;padding:18px;min-width:0}
+article{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.axis,.row{display:grid;grid-template-columns:43% 1fr;gap:14px;align-items:center}
+.axis{margin-bottom:12px}
+#range{display:flex;justify-content:space-between;gap:8px;font:12px/1.4 monospace;color:#546269}
+#range span:last-child{text-align:right}
+.row{border-radius:0;background:white;border:0;border-top:1px solid #e0e6e4;width:100%;padding:12px 0}
+.row[aria-pressed=true]{background:#def2ec;color:#17332f}
+.row:hover{background:#eaf6f4}
+.label{padding-left:9px}
+.label small,.label strong{display:block;font-weight:500}
+.label strong{color:#943719;font-size:.78rem}
+.track{height:100%;display:flex;align-items:center;position:relative;background:repeating-linear-gradient(90deg,#dce4e5 0 1px,transparent 1px 25%)}
+.bar{position:absolute;height:11px;background:#16786c;border-radius:4px;min-width:5px}
+.root{background:#254455}
+.dot{height:7px;width:7px;transform:translateX(-50%)}
+.gap .bar{background:#b24520}
+.note{font-size:.86rem;font-weight:400}
+.warning{border-left:3px solid #b24520;background:#fff1e9;padding:10px}
+.warning b{display:block;color:#85361d}
+a,#detail button{display:block;color:#00695e;text-decoration:underline;text-underline-offset:3px;margin:7px 0}
+#detail button{padding:5px 0;border:0}
+footer{margin-top:13px;color:#52656b;font-size:.84rem}
+@media(max-width:840px){
+  main{display:block}
+  article{position:static;max-height:none;margin-top:12px}
+  section{padding:12px}
+  #rows{max-height:39vh;overflow:auto;padding:5px}
+  #gaps{margin-left:0}
+  .axis,.row{grid-template-columns:49% 1fr;gap:8px}
+  #range{font-size:11px}
+}
+#states{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}
+.badge{padding:4px 10px;border-radius:6px;background:#e8ebed;color:#374954;font-weight:650;font-size:.85rem}
+.Verified{background:#d6f5e7;color:#05513b}
+.Assigned,.Implemented{background:#fff1be;color:#684800}
+.Unresolved,.Reopened,.Omitted{background:#ffe5df;color:#8c2d16}
+.Blocked{background:#eee5ff;color:#512987}
+#issues{color:#8c2d16}
+#history{background:white;border-radius:10px;padding:14px 18px;margin:16px 0}
+#history summary{cursor:pointer;font-weight:650}
+#history details{padding:9px 0;border-top:1px solid #d3dbd9}
+#history details summary{font-size:.95rem}
+#history small,.trail small{display:block;margin:5px 0}
+#history p{border-left:3px solid #a3cbc5;padding-left:10px}
+#history .move{border-color:#bc5b26}
+.trail{margin:6px 0 12px;border-left:2px solid #a3cbc5;padding-left:10px}
+</style>
+</head>
+<body>
+<header><div class="brand">Colony &nbsp; / &nbsp; Foreman replay</div>
+<h1></h1><p id="summary"></p>
+<div id="states"></div><strong id="status"></strong><ul id="issues"></ul>
+<small id="audit"></small></header>
+<details id="history" hidden><summary id="historyTitle"></summary>
+<small>Checkpoint times in UTC. Expand a decision to see what changed.</small>
+<div id="decisions"></div></details>
+<nav aria-label="Replay controls">
+<button id="timeline">Timeline</button><button id="ledger">Ledger</button>
+<button id="gaps"></button>
+</nav>
+<main>
+<section aria-label="Iterations">
+<div class="axis"><small id="count"></small><div id="range"></div></div>
+<div id="rows"></div>
+<footer>Times are journal posts in UTC. Bars span opening to return. Dots mark one timestamp. Open findings include work waiting for independent verification. Review issues are shown above the timeline. Overlap alone cannot establish concurrent work. Use ↑ and ↓ on a row to explore.</footer>
+</section>
+<article id="detail" aria-live="polite" aria-label="Selected iteration"></article>
+</main>
+<script type="application/json" id="data">__REPLAY_DATA__</script>
+<script>
+'use strict'
+const byId = id => document.getElementById(id)
+const data = JSON.parse(byId('data').textContent)
+const items = data.iterations
+const index = new Map(items.map(item => [item.id, item]))
+const missing = item => item.findings.filter(f => f.gap).length
+const gaps = items.reduce((n,item) => n + missing(item),0)
+let selected = items.find(missing) || items[0]
+let ledger = false, filtered = false
+function add(parent, tag, text, style) {
+  const el = document.createElement(tag)
+  if (text != null) el.textContent = text
+  if (style) el.className = style
+  parent.append(el)
+  return el
+}
+const stamp = time => new Date(time).toISOString().slice(0,19).replace('T',' ')
+const points = items.flatMap(i => [Date.parse(i.start), Date.parse(i.end || i.start)])
+const first = Math.min(...points), last = Math.max(...points)
+const position = time => last === first ? 50 : 100 * (Date.parse(time)-first)/(last-first)
+document.title = data.title + ' · Colony replay'
+document.querySelector('h1').textContent = data.title
+byId('summary').textContent = data.summary
+const findings = items.flatMap(i => i.findings)
+for (const state of ['Verified','Assigned','Implemented','Unresolved','Omitted','Reopened','Blocked','Accepted limitation']) {
+  const total = findings.filter(f => f.state === state).length
+  if (total) add(byId('states'),'span',total + ' ' + state,'badge ' + state)
+}
+byId('status').textContent = gaps + ' open findings · ' + data.issues.length + ' review issues'
+for (const issue of data.issues) add(byId('issues'),'li',issue)
+if (data.reviewer) byId('audit').textContent = 'Reviewed by ' + data.reviewer + ' · Sources · ' + data.sources.join(' · ')
+const toggle = byId('gaps')
+toggle.textContent = gaps + (gaps === 1 ? ' finding' : ' findings') + ' open'
+toggle.dataset.count = gaps
+toggle.disabled = !gaps
+
+const trail = new Map()
+function describe(event) {
+  const from = event.prior && event.prior !== event.owner ? ' · from ' + event.assignedFrom : ''
+  const to = event.owner ? ' · ' + event.assignedTo : ''
+  const state = event.state && event.state !== event.kind ? ' · ' + event.state : ''
+  return event.kind + from + to + state
+}
+if (data.history) {
+  byId('history').hidden = false
+  let moves = 0
+  data.history.forEach((step,i) => {
+    const entry = add(byId('decisions'),'details')
+    add(entry,'summary', (i+1) + ' · ' + step.reason)
+    add(entry,'small',stamp(step.at) + ' UTC')
+    for (const event of step.events) {
+      if (event.kind === 'Reassigned') moves++
+      const line = add(entry,'p',null,event.kind === 'Reassigned' ? 'move' : '')
+      add(line,'strong',event.finding ? describe(event) : event.kind + ' · ' + event.origin)
+      add(line,'span',' — ' + event.text)
+      for (const value of [event.decision,event.evidence,event.check]) {
+        if (value) add(line,'small',value)
+      }
+      if (event.finding) {
+        if (!trail.has(event.finding)) trail.set(event.finding,[])
+        trail.get(event.finding).push([step,event])
+      }
+    }
+  })
+  byId('historyTitle').textContent = 'Decision history · ' + data.history.length + ' checkpoints · ' + moves + ' reassignments'
+  add(byId('decisions'),'small','History receipt · ' + data.head)
+}
+function inspect(item) {
+  const panel = byId('detail')
+  panel.replaceChildren()
+  panel.scrollTop = 0
+  function jump(target, label) {
+    const button = add(panel,'button',label + ' → ' + target.title)
+    button.dataset.id = target.id
+    button.onclick = () => {
+      if (!missing(target)) filtered = false
+      selected = target
+      render(true)
+    }
+  }
+  add(panel,'div',item.role,'brand')
+  add(panel,'h2',item.title)
+  add(panel,'small',stamp(item.start) + (item.end ? ' → ' + stamp(item.end) : ' · Open') + ' UTC')
+  add(panel,'h3','What triggered this?')
+  add(panel,'p',item.trigger)
+  add(panel,'h3','What came back?')
+  add(panel,'p',item.result || 'No return recorded yet.')
+  for (const finding of item.findings) {
+    const block = add(panel,'p',null,finding.gap ? 'warning' : '')
+    add(block,'span',finding.state,'badge ' + finding.state)
+    if (finding.id) add(block,'strong',' ' + finding.id + ' · ')
+    block.append(finding.criterion + ' · ' + finding.text)
+    if (finding.reason) add(block,'small','Decision · ' + finding.reason).style.display = 'block'
+    for (const [key,label] of Object.entries({source:'Source',evidence:'Returned evidence',check:'Independent check',authority:'Authority'})) {
+      if (finding[key]) add(block,'small',label + ' · ' + finding[key]).style.display = 'block'
+    }
+    if (trail.has(finding.id)) {
+      const route = add(panel,'details',null,'trail')
+      add(route,'summary','Assignment and review history')
+      for (const [step,event] of trail.get(finding.id)) {
+        add(route,'small',stamp(step.at) + ' UTC · ' + describe(event))
+        add(route,'div',step.reason)
+      }
+    }
+    if (index.has(finding.action)) jump(index.get(finding.action),'Follow-up')
+  }
+  add(panel,'h3','What happened next?')
+  add(panel,'p',item.next)
+  add(panel,'h3','Affected criteria')
+  const list = add(panel,'ul')
+  item.criteria.forEach(c => add(list,'li',c))
+  if (item.parent != null) jump(index.get(item.parent),'Parent')
+  items.filter(i => i.parent === item.id).forEach(i => jump(i,'Assignment'))
+  if (item.evidence.length) add(panel,'h3','Evidence')
+  for (const ref of item.evidence) {
+    if (!/^https:\/\//i.test(ref.url)) continue
+    const link = add(panel,'a',ref.title)
+    link.href = ref.url
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+  }
+}
+function render(focus = false) {
+  const visible = filtered ? items.filter(missing) : items
+  if (!visible.includes(selected)) selected = visible[0]
+  byId('timeline').setAttribute('aria-pressed',!ledger)
+  byId('ledger').setAttribute('aria-pressed',ledger)
+  toggle.setAttribute('aria-pressed',filtered)
+  byId('count').textContent = visible.length + ' of ' + items.length + ' iterations'
+  const range = byId('range')
+  range.replaceChildren()
+  if (ledger) add(range,'span','Returned findings')
+  else [first,last].forEach(v => add(range,'span',stamp(v).slice(0,16)))
+  const rows = byId('rows')
+  rows.replaceChildren()
+  let active
+  visible.forEach((item,i) => {
+    const count = missing(item)
+    const row = add(rows,'button',null,count ? 'row gap' : 'row')
+    row.dataset.id = item.id
+    row.setAttribute('aria-pressed',item === selected)
+    if (item === selected) active = row
+    const label = add(row,'span',null,'label')
+    add(label,'small',item.role)
+    label.append(item.title)
+    if (count) add(label,'strong',count + ' open')
+    if (ledger) add(row,'span',item.result || 'Awaiting return','note')
+    else {
+      const track = add(row,'span',null,'track')
+      const start = position(item.start), end = position(item.end || item.start)
+      const bar = add(track,'span',null,'bar' + (item.parent == null ? ' root' : '') + (start === end ? ' dot' : ''))
+      bar.style.left = start + '%'
+      bar.style.width = (end-start) + '%'
+    }
+    row.onclick = () => {selected = item; render(true)}
+    row.onkeydown = e => {
+      if (!['ArrowUp','ArrowDown'].includes(e.key)) return
+      e.preventDefault()
+      selected = visible[i + (e.key === 'ArrowUp' ? -1 : 1)] || item
+      render(true)
+    }
+  })
+  inspect(selected)
+  if (focus) active.focus()
+  else if (rows.scrollHeight > rows.clientHeight) rows.scrollTop = active.offsetTop - rows.firstChild.offsetTop
+}
+byId('ledger').onclick = () => {ledger = true; render()}
+byId('timeline').onclick = () => {ledger = false; render()}
+toggle.onclick = () => {filtered = !filtered; render()}
+render()
+</script>
+</body>
+</html>

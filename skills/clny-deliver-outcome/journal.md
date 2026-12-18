@@ -6,6 +6,12 @@ Maintain one short current summary in each record with the objective, status, ow
 
 Publish an opening and closing entry for **each iteration at both levels**. Use a stable key from the record, iteration number and phase. Put the human takeaway first. Place technical details under a collapsible section or a linked durable equivalent. Collapsed content is public to the same readers. Keep sensitive inputs, raw conversations, secrets and private traces out. Record reproducible evidence and concise reasons.
 
+## Keep the replay current
+
+Maintain the [replay index](replay.md) in the parent agent section or its linked durable record. For each iteration record its parent, role, trigger, affected criteria, posted times, return, findings, decision, resulting assignments and evidence. At each return compare with the child's journal. Carry failures and bypassed prerequisites back to the parent even when the child succeeded. Name every unowned obligation explicitly.
+
+Append each assignment, return, reassignment, reopening, correction and verification separately as it happens. Keep the [decision directory and latest receipt](replay.md#append-a-decision) with the durable checkpoint in the authorized scope. Before resuming compare with the receipt saved outside the directory. Run [the renderer](replay.py) with `--history`, `--head`, `--record` and `--check` on the updated index and [separate reviewer inventory](replay.md#independent-source-comparison) when available at each checkpoint. Verify the summary, links and flagged findings against the source records. Deliver the generated HTML alongside the parent record and link it near the opening. Refresh the same artifact on retry. Respect the [fallback and privacy rules](replay.md#generate-at-each-checkpoint).
+
 ### Opening example
 
 **Catalog comparison · 2 · open**

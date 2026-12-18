@@ -3,13 +3,15 @@ name: clny-implement-change
 description: >-
   Implement an authorized change or slice, verify its outcome, prepare its PR, obtain independent review, and reconcile its tracking records. Use for direct edits with settled intent or a handoff from implementation planning. Change workflow, step 4.
 metadata:
-  version: "0.11.0"
+  version: "0.12.0"
   status: draft
 ---
 
 # Implement a change
 
 **Where this fits.** Change workflow, step 4 of 5. Start from the request, issue or accepted plan. A small, clear edit can start here directly. A request to review an existing change goes straight to `clny-review-changes`.
+
+Apply [Write for humans](../clny-write-for-humans/SKILL.md) before presenting or updating anything intended for people.
 
 1. **Pick up the slice.** Compare the project charter marker with the installed version using [the suite changelog](../clny-configure/references/changelog.md#when-versions-differ). Read the accepted criteria, parent outcome, applicable project guidance and current checkout. Use the [author handoff](../clny-configure/references/guidance-tracing.md#implementation-handoff) where configured. Resolve material gaps through the [routing guidance](../clny-find-requirements/references/intent-contract.md#choose-the-smallest-useful-next-step).
    When authorized to resume a PR after feedback or make a follow-up edit, recover the outcome, decisions, exceptions, PR base and head, guidance revision or dated local criteria, and outstanding findings from the issue and PR. Apply changed guidance across the cumulative diff, including sites outside the comments. Discussion, planning and review requests retain their original authority.

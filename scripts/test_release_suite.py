@@ -29,9 +29,11 @@ class ReleaseTests(unittest.TestCase):
         self.base = self.commit()
 
     def write_suite(self, version):
-        skills = ["configure", "find", "implement", "plan", "requirements", "review"]
+        skills = ["configure", "find-requirements", "implement-change", "plan-implementation", "plan-requirements", "review-changes"]
         if tuple(map(int, version.split("."))) >= (0, 11, 0):
             skills.append("deliver-outcome")
+        if tuple(map(int, version.split("."))) >= (0, 12, 0):
+            skills.append("write-for-humans")
         for skill in skills:
             path = Path(f"skills/clny-{skill}/SKILL.md")
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -50,23 +52,34 @@ class ReleaseTests(unittest.TestCase):
         suite.git("commit", "-qm", "fixture")
         return suite.git("rev-parse", "HEAD")
 
-    def test_upgrade_from_six_skills_requires_the_outcome_workflow(self):
+    def test_upgrade_from_six_skills_requires_both_new_skills_by_name(self):
         outcome = Path("skills/clny-deliver-outcome/SKILL.md")
+        writing = Path("skills/clny-write-for-humans/SKILL.md")
         outcome.unlink()
+        writing.unlink()
         self.write_suite("0.10.9")
         previous = self.commit()
         self.write_suite("0.11.0")
-        release = suite.candidate(previous, self.commit())
-        self.assertEqual(release.version, "0.11.0")
-
-        outcome.rename(outcome.with_name("missing.md"))
-        with self.assertRaisesRegex(SystemExit, "Expected 7 skills"):
-            suite.candidate(previous, self.commit())
+        seven = self.commit()
+        self.assertEqual(suite.candidate(previous, seven).version, "0.11.0")
+        self.write_suite("0.12.0")
+        head = self.commit()
+        self.assertEqual(suite.candidate(seven, head).version, "0.12.0")
+        tree = suite.package_tree(head)
+        for entry in (outcome, writing):
+            self.assertEqual(suite.file_at(tree, f"plugins/clny/{entry}"), entry.read_text().strip())
+            with self.subTest(entry=entry):
+                stray = Path("skills/clny-stray/SKILL.md")
+                stray.parent.mkdir(exist_ok=True)
+                entry.rename(stray)
+                with self.assertRaisesRegex(SystemExit, str(entry)):
+                    suite.candidate(seven, self.commit())
+                stray.rename(entry)
 
     def test_housekeeping_then_unversioned_asset(self):
         Path("README.md").touch()
         self.assertIsNone(suite.candidate(self.base, self.commit()))
-        asset = Path("skills/clny-find/asset")
+        asset = Path("skills/clny-find-requirements/asset")
         asset.touch()
         with self.assertRaisesRegex(SystemExit, "newer"):
             suite.candidate(self.base, self.commit())
@@ -89,12 +102,12 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "migration advice"):
             suite.candidate(self.base, self.commit())
         previous = suite.git("rev-parse", "HEAD")
-        Path("skills/clny-find/second-change").touch()
+        Path("skills/clny-find-requirements/second-change").touch()
         with self.assertRaisesRegex(SystemExit, "newer"):
             suite.candidate(previous, self.commit())
 
     def test_rebase_merge_validates_final_reviewed_version(self):
-        Path("skills/clny-find/new-guide").touch()
+        Path("skills/clny-find-requirements/new-guide").touch()
         first = self.commit()
         self.write_suite("1.1.0")
         last = self.commit()
