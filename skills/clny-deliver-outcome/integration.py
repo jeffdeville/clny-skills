@@ -128,7 +128,7 @@ def proposal(args, view, revision, policy):
         mapped=mapped,
     )
     report = summarize(blocks, owners, selected, git)
-    if set(view.get("tracker_blocks", [])).intersection(blocks):
+    if set(view.get("tracker_blocks", [])).intersection(selected):
         report["stops"].append("Reconcile current project records")
     if "tracker_blocks" in view:
         tracker = view.get("tracking")

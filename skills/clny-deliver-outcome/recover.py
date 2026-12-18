@@ -399,7 +399,7 @@ def recover(args, *, for_review=False, locked=False):
     blocked_steps, blocked_rows = set(), set()
     if record:
         holds = reconcile()
-        blocked_steps, blocked_rows = tracking.blocked(snapshot, holds)
+        blocked_steps, blocked_rows = tracking.blocked(snapshot, holds, work_map.restricted)
         report["tracking"] = dict(holds=holds, blocked=sorted(blocked_steps))
 
     def projected(policy, statuses):

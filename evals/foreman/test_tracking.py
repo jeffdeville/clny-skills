@@ -94,9 +94,7 @@ class Tracking(unittest.TestCase):
         self.spec.pop("tracking")
         self.record_original(expected=2)
 
-    def test_fresh_observations_block_changed_work_but_leave_other_assignments_eligible(
-        self,
-    ):
+    def prepare_dependent(self):
         self.enroll()
         self.journal["iterations"].append(
             dict(
@@ -116,8 +114,43 @@ class Tracking(unittest.TestCase):
             )
         )
         self.project["bindings"]["build"] = "library"
-        self.record_original()
         self.policy["operations"]["build"] = task("new")
+
+    def test_completed_prerequisite_allows_dependents_after_reconciliation(self):
+        self.prepare_dependent()
+        self.project["items"]["search"]["state"] = "completed"
+        self.record_original()
+        self.adopt()
+        fresh = self.observe()
+        self.assertEqual(
+            self.inspect(*fresh)["tracking"], dict(holds={}, blocked=["speed"])
+        )
+        self.assertEqual(self.inspect(*fresh, "--brief", "build")["assignment"], "new")
+
+    def test_hold_propagates_through_empty_branches(self):
+        self.prepare_dependent()
+        self.spec["branches"].extend(
+            [
+                dict(id="middle", title="Middle", after=["books"]),
+                dict(id="later", title="Later", after=["middle"]),
+            ]
+        )
+        self.spec["steps"][-1].update(branch="later", after=[])
+        self.record_original()
+        self.adopt()
+        self.assertEqual(
+            self.inspect(*self.observe())["operations"]["build"], "eligible"
+        )
+        self.project["items"]["search"]["state"] = "paused"
+        self.assertEqual(
+            self.inspect(*self.observe())["operations"]["build"], "tracker"
+        )
+
+    def test_fresh_observations_block_changed_work_but_leave_other_assignments_eligible(
+        self,
+    ):
+        self.prepare_dependent()
+        self.record_original()
         self.adopt()
         self.assertEqual(self.inspect()["operations"]["build"], "tracker")
         self.assertNotEqual(
@@ -194,3 +227,5 @@ class Tracking(unittest.TestCase):
             {"library": ["publication pending"]},
         )
         self.assertEqual(self.inspect(*self.observe())["operations"]["read"], "tracker")
+        self.assertNotIn("record-1", self.page.read_text())
+        self.assertEqual(self.view()["tracking"]["pending"], {"library": True})

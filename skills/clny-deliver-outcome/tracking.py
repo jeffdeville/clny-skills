@@ -171,36 +171,37 @@ def compare(record, observed, *, receipt, checkpoint):
     return holds
 
 
-def blocked(snapshot, holds):
-    """Propagate project holds through journal parents and declared work prerequisites."""
+def blocked(snapshot, holds, restricted):
+    """Use the map's dependency closure for holds, keeping settled results usable."""
     spec = snapshot["work_map"]
     records = spec["tracking"]
-    holds = set(holds) | {
-        key for key, item in records["items"].items() if item["state"] == "completed"
-    }
     steps = spec.get("steps", [])
     rows = snapshot["iterations"]
+    bindings = records["bindings"]
+    completed = {
+        key for key, item in records["items"].items() if item["state"] == "completed"
+    }
+    if records["parent"] in holds or records["parent"] in completed:
+        return set(bindings), {r["id"] for r in rows}
+
     by_step = {member: s["id"] for s in steps for member in s["members"]}
-    if records["parent"] in holds:
-        return set(by_step.values()), {r["id"] for r in rows}
-    blocked_steps = {k for k, v in records["bindings"].items() if v in holds}
-    blocked_rows = {r["id"] for r in rows if r["parent"] and r["id"] not in by_step}
-    while True:
-        prior = len(blocked_rows), len(blocked_steps)
-        branches = {s["branch"] for s in steps if s["id"] in blocked_steps}
-        for s in steps:
-            if blocked_steps.intersection(
-                s.get("after", [])
-            ) or blocked_rows.intersection(s["members"]):
-                blocked_steps.add(s["id"])
-        for b in spec.get("branches", []):
-            if branches.intersection(b.get("after", [])):
-                blocked_steps.update(s["id"] for s in steps if s["branch"] == b["id"])
-        for row in rows:
-            if by_step.get(row["id"]) in blocked_steps or row["parent"] in blocked_rows:
-                blocked_rows.add(row["id"])
-        if prior == (len(blocked_rows), len(blocked_steps)):
-            return blocked_steps, blocked_rows
+    unsettled = set(holds)
+    for row in rows:
+        item = bindings.get(by_step.get(row["id"]))
+        if item in completed and not row["end"]:
+            unsettled.add(item)
+
+    held = {
+        r["id"]
+        for r in rows
+        if (r["parent"] and r["id"] not in by_step)
+        or bindings.get(by_step.get(r["id"])) in unsettled
+    }
+    affected, assignments = restricted({}, rows, held, steps, spec.get("branches", []))
+    # Closed assignments already reject new claims. Stop selection for a new merge,
+    # while allowing dependents to reuse their verified results.
+    settled = {key for key, item in bindings.items() if item in completed}
+    return affected | settled, assignments
 
 
 def restrict(operations, statuses, blocked_rows):

@@ -441,10 +441,14 @@ def project(snapshot, *, head, root, policy, stale, at=None, updates=()):
             scope = scopes[step["id"]]
             for choice in decisions:
                 choice["current"] = choice is decisions[-1] and choice["scope"] == scope
+    project_records = {}
+    if not hidden and "tracking" in spec:
+        record = spec["tracking"]
+        project_records["tracking"] = dict(record, pending=dict.fromkeys(record["pending"], True))
     return dict(
         head=head,
         scopes=scopes,
-        **({"tracking": spec["tracking"]} if not hidden and "tracking" in spec else {}),
+        **project_records,
         at=at,
         revisions=[c for c in updates if c["id"] in by_id and c["id"] not in hidden],
         roots=roots,
