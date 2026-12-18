@@ -24,14 +24,17 @@ flowchart TD
     T -->|Yes| U[Reconcile tracker and verify required updates before readiness]
     T -->|No| R[Append decision and preserve prior owner]
     U --> R
-    R --> J[Refresh the local map and replay, register eligible runs and account for findings]
-    J --> K{Reading on a phone?}
+    R --> J[Refresh the local map and replay and account for findings]
+    J -->|Approved phone access| Reg[Register the journal location at the checkpoint]
+    Reg --> K
+    J -->|Private run| L[Locate a report and ask about the code]
+    K{Reading on a phone?}
     K -->|Yes, with private access| S{Start at macOS login?}
     S -->|Explicit install| Mac[Verify the login item and private URL on each Mac]
     S -->|No| Z[Start a foreground viewer]
     Mac --> Y[Choose a project and run to read its verified snapshot]
     Z --> Y
-    K -->|No| L[Locate a report and ask about the code]
+    K -->|No| L
     Y --> L
     L --> M{Review a change?}
     M -->|Yes| N[Preview exact scope and conflicts]
@@ -47,7 +50,7 @@ flowchart TD
 
 ## Browse the work
 
-For access across logins, [install the optional macOS service](mobile.md#run-at-login-on-a-mac) on each approved computer. Bookmark each machine separately. On a phone, open the [private Tailscale viewer](mobile.md) in a browser. Choose a run under a project enabled by Configure. Switch runs from the top menu or return to **All projects**. Inside a run, tap **Latest**, then open a block to read its reports and evidence. Use **Ask about this work** to prepare a question for the existing chat. The viewer leaves the journal and project unchanged.
+Keep each run in its own approved directory. The [registration service](mobile.md#register-a-journal-in-place) tells the viewer where to read it. No copying or directory search is needed. For access across logins, [install the optional macOS service](mobile.md#run-at-login-on-a-mac) on each approved computer. Bookmark each machine separately. On a phone, open the [private Tailscale viewer](mobile.md) in a browser. Choose a run under a project enabled by Configure. Switch runs from the top menu or return to **All projects**. Inside a run, tap **Latest**, then open a block to read its reports and evidence. Use **Ask about this work** to prepare a question for the existing chat. The viewer leaves the journal and project unchanged.
 
 Open the [work map](work-map.md) generated for this local outcome. With tracking enabled, compare the recorded work references, journal steps and Git evidence. Check the original records for later changes. Select a card to read its explanation while the graph stays in place. Select a marker such as **Trade-off** to see what improved and what it cost. The arrow opens the next graph. **Consequential changes** highlights decisions worth revisiting. The replay still gives the chronological account.
 

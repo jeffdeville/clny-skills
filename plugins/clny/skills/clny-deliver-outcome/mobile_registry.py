@@ -134,14 +134,28 @@ def configure(action, project, name=None):
             ).fetchone()
         if not row or not current(row):
             return dict(visible=False)
-        return dict(visible=True, name=row["name"], runs=str(output(row["id"])))
+        return dict(
+            visible=True, name=row["name"], grant=row["id"], runs=str(output(row["id"]))
+        )
 
 
-def register(root, head):
+def check_tip(root, head):
+    # Never let a delayed refresh roll registration back past a newer decision.
+    history = root / "decisions"
+    if (history / "v2").exists():
+        history /= "v2"
+    latest = max(history.glob("*.json"))
+    if (
+        not latest.is_file()
+        or latest.resolve(strict=True) != latest
+        or sha256(latest.read_bytes()).hexdigest() != head
+    ):
+        raise ValueError("Checkpoint superseded")
+
+
+def register_managed(root, head):
     """Bind just this checkpoint's run under the current grant. Never enumerate local outputs."""
     root = root.absolute()
-    if root.name != "records" or root.parent.parent.parent != home() / "runs":
-        return None
     target = root.parent.parent
     project = Path(os.environ.get("CLNY_PROJECT_ROOT", Path.cwd())).resolve(strict=True)
     with database(write=True) as db:
@@ -154,16 +168,7 @@ def register(root, head):
         if not row or not current(row):
             return "private"
         location, first = identity(root)
-        # Never let a delayed refresh roll registration back past a newer decision.
-        history = root / "decisions"
-        if (history / "v2").exists():
-            history /= "v2"
-        latest = max(history.glob("*.json"))
-        if (
-            latest.resolve(strict=True) != latest
-            or sha256(latest.read_bytes()).hexdigest() != head
-        ):
-            raise ValueError("Checkpoint superseded")
+        check_tip(root, head)
         db.execute(
             """INSERT INTO runs VALUES (?,?,?,?,?,?)
                ON CONFLICT(project_id,session) DO UPDATE SET receipt=excluded.receipt
@@ -187,6 +192,104 @@ class Run:
     root: Path
     expected: tuple
     receipt: str
+
+
+def has_pointers(db):
+    return (
+        db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='pointers'"
+        ).fetchone()
+        is not None
+    )
+
+
+def bind_pointer(*, project, grant, records, head, location, first):
+    """Commit only a current grant and journal identity, even after delivery retries."""
+    root = Path(records)
+    if (
+        not root.is_absolute()
+        or root.is_relative_to(home())
+        or not Path(project).is_absolute()
+    ):
+        raise ValueError("Expected an external local journal and canonical checkout")
+    with database(write=True) as db:
+        if db is None:
+            raise ValueError("Project is private")
+        row = db.execute(
+            "SELECT * FROM projects WHERE id=? AND project=?", (grant, project)
+        ).fetchone()
+        if not row or not current(row):
+            raise ValueError("Check the original project permission")
+        if any(parent.samefile(home()) for parent in root.parents):
+            raise ValueError("A managed session cannot become an external pointer")
+        if identity(root) != (location, first) or not (root / "index.json").is_file():
+            raise ValueError("Journal changed")
+        check_tip(root, head)
+        # Additive migration. A 0.16 viewer still sees its original runs only.
+        db.execute("""CREATE TABLE IF NOT EXISTS pointers(
+            id TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,
+            records TEXT UNIQUE, location TEXT UNIQUE, first TEXT, receipt TEXT)""")
+        db.execute(
+            """INSERT INTO pointers VALUES (?,?,?,?,?,?)
+               ON CONFLICT(records) DO UPDATE SET receipt=excluded.receipt
+               WHERE project_id=excluded.project_id AND location=excluded.location AND first=excluded.first""",
+            (uuid4().hex, grant, str(root), location, first, head),
+        )
+        run = db.execute(
+            "SELECT * FROM pointers WHERE records=?", (str(root),)
+        ).fetchone()
+        if (run["project_id"], run["location"], run["first"]) != (
+            grant,
+            location,
+            first,
+        ):
+            raise ValueError("Journal already bound to a different project or identity")
+        return run["id"]
+
+
+def existing_grant(root, project):
+    with database() as db:
+        if db is not None and has_pointers(db):
+            row = db.execute(
+                """SELECT project_id FROM pointers JOIN projects ON projects.id=project_id
+                   WHERE records=? AND project=?""",
+                (str(root), str(project)),
+            ).fetchone()
+            if row:
+                return row["project_id"]
+
+
+def register(root, head):
+    """Publish an eligible checkpoint without inferring permission from a working directory."""
+    root = root.absolute()
+    if root.is_relative_to(home()):
+        if root.name == "records" and root.parent.parent.parent == home() / "runs":
+            return register_managed(root, head)
+        return None
+    project = Path(os.environ.get("CLNY_PROJECT_ROOT", Path.cwd())).resolve(strict=True)
+    grant = os.environ.get("CLNY_MOBILE_GRANT") or existing_grant(root, project)
+    if not grant:
+        return None
+    return publish_pointer(root, project, grant, head)
+
+
+def publish_pointer(root, project, grant, head):
+    from mobile_registration import post
+
+    location, first = identity(root)
+    request = dict(
+        project=str(project),
+        grant=grant,
+        records=str(root),
+        head=head,
+        location=location,
+        first=first,
+    )
+    try:
+        return post(request)
+    except OSError:
+        # Same transaction when offline or after a lost acknowledgement.
+        return bind_pointer(**request)
 
 
 def catalog():
@@ -217,16 +320,66 @@ def catalog():
                 (row["location"], row["first"]),
                 row["receipt"],
             )
+        if has_pointers(db):
+            for row in db.execute("SELECT * FROM pointers"):
+                key = row["project_id"]
+                if key in projects:
+                    result[row["id"]] = Run(
+                        row["id"],
+                        key,
+                        projects[key]["name"],
+                        Path(row["records"]),
+                        (row["location"], row["first"]),
+                        row["receipt"],
+                    )
         return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["enable", "disable", "status"])
+    parser.add_argument("action", choices=["enable", "disable", "status", "register"])
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--name", help="display name for enable")
+    parser.add_argument(
+        "--records", type=Path, help="absolute path to an existing journal"
+    )
+    parser.add_argument("--grant", help="current project permission from status")
+    parser.add_argument("--head", help="independently saved history receipt")
     args = parser.parse_args()
     try:
-        print(json.dumps(configure(args.action, args.project, args.name)))
-    except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
+        if args.action == "register":
+            import recover
+
+            if not (
+                args.grant and args.head and args.records and args.records.is_absolute()
+            ):
+                parser.error("register needs --grant, --head and absolute --records")
+            allowed = configure("status", args.project)
+            if args.grant != allowed.get("grant"):
+                raise ValueError("Check the original project permission")
+            expected = identity(args.records)
+            recover.review_view(args.records, args.head)
+            if identity(args.records) != expected:
+                raise ValueError("Journal changed during verification")
+            print(
+                json.dumps(
+                    dict(
+                        mobile=publish_pointer(
+                            args.records, args.project, args.grant, args.head
+                        )
+                    )
+                )
+            )
+        else:
+            print(json.dumps(configure(args.action, args.project, args.name)))
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        IndexError,
+        RuntimeError,
+        sqlite3.Error,
+    ) as error:
         parser.error(str(error))
