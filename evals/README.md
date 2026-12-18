@@ -30,4 +30,4 @@ The [ADR authoring and migration walkthrough](adr-rationale.md) exercises the fi
 
 The [Configure expectations walkthrough](configure-expectations.md) follows full and focused interviews, a migration retry and fresh planners across three project contexts.
 
-For delegated outcomes, use the [Foreman comparisons](foreman/README.md) to exercise recovery, independent challenge, integration failure and repair.
+For Configure and delegated work, run the [manual release checks](foreman/README.md#release-checks-for-delegated-work) for ordinary configuration, explicit rehearsals and interrupted writes. For delegated outcomes, use the [Foreman comparisons](foreman/README.md) to exercise recovery, independent challenge, integration failure and repair.

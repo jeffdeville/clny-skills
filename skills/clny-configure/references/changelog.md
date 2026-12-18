@@ -19,7 +19,7 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 ## 0.14.1 — 2026-12-18
 
-Blocking: no. Work maps omit evidence copied from status-only returns. Shared handoffs use permitted conclusions. Delegated changes wait for required parent confirmation. Configure rehearses delegation where used.
+Blocking: no. Work maps omit evidence copied from status-only returns. Shared handoffs use permitted conclusions. Delegated changes wait for required parent confirmation. Configure checks local authority, evidence permissions and recovery guidance. Project rehearsals require an explicit request during setup or upgrade.
 
 Acceptance: No project action. Before relying on a previously generated map, [refresh it against the verified receipt](../../clny-deliver-outcome/work-map.md#generate-and-recover). Review prior copies separately. Existing journals and chronological replays retain their contents. Keep current project pins and permissions.
 
