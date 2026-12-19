@@ -1,0 +1,130 @@
+"""Exercise competing choices through the same private recovery interface as a Foreman."""
+
+import copy
+import unittest
+
+import test_investigations as supervision
+
+
+def rival(name, mechanism):
+    return dict(mechanism=mechanism, advocate=name, prediction="Would miss " + name + " exceptions",
+                state="open", evidence="Pilot " + name, reopen="Changed exception rate")
+
+
+def comparison():
+    return dict(stage="frozen", effort="high", direction="I think daily summaries might help",
+                surprise="low", impact="Readers keep the same search surface", consent="",
+                baseline="raw", challenge="Scout identified ranking as the missing rival",
+                trial=dict(id="T1", consumer="Reader through search", cases="Blind set one",
+                           rule="Most complete answers, equal totals mean no winner",
+                           grader="independent", tie="defer"),
+                options=dict(raw=rival("reader", "read events"), daily=rival("analyst", "daily rollups"),
+                             rank=rival("detector", "rank changes")))
+
+
+def select(record, winner="rank"):
+    record.update(stage="selected", choice=winner, basis="difference")
+    for key, option in record["options"].items():
+        option.update(state="tested", trial="T1", result="best" if key == winner else "behind",
+                      evidence="Independent scorecard for " + key)
+
+
+class Comparisons(unittest.TestCase):
+    for method in ("setUp", "cli", "save", "change", "reject", "inspect", "start_tree",
+                   "record", "revise", "finish"):
+        locals()[method] = getattr(supervision.Supervision, method)
+
+    def setUpComparison(self):
+        self.start_tree()
+        self.card = comparison()
+        self.revise("old", "Freeze comparative protocol", evaluation=self.card)
+        self.revise("edition", "Await selection", mode="delivery")
+        self.record()
+
+    def refuse_record(self):
+        self.save()
+        self.reject("--record", "Unsupported decision")
+
+    def test_freeze_survives_restart_and_evidence_can_reverse_preference(self):
+        self.setUpComparison()
+        self.reject("--claim", "read")
+        self.assertEqual(self.inspect()["operations"]["parallel"], "eligible")
+        self.assertEqual(self.inspect()["strategy"]["old"]["evaluation"], self.card)
+        select(self.card)
+        self.revise("old", "Ranking beat daily summaries")
+        self.record()
+        self.assertNotIn("evaluation", str(self.inspect("--brief", "read")))
+        self.change("--claim", "read")
+        self.card = comparison()
+        self.card["options"]["new"] = rival("scout", "calendar joins")
+        self.revise("old", "New alternative", evaluation=self.card)
+        self.refuse_record()
+        self.revise("old", "Reopen comparison", epoch=2)
+        self.record()
+        self.finish("read")
+        self.assertEqual(self.inspect()["strategy"]["edition"]["status"], "stale")
+        self.reject("--brief", "compare")
+
+    def test_unfrozen_decision_and_dropped_rival_do_not_survive_recording(self):
+        self.start_tree()
+        record = comparison()
+        select(record)
+        self.revise("old", "Pick now", evaluation=record)
+        self.refuse_record()
+        record = comparison()
+        self.revise("old", "Freeze", evaluation=record)
+        self.record()
+        del record["options"]["rank"]
+        self.revise("old", "Ignore the late rival", epoch=2)
+        self.refuse_record()
+
+    def test_common_evidence_independence_consent_and_ties(self):
+        self.setUpComparison()
+        for change in (
+            lambda c: c["options"]["rank"].update(trial="other"),
+            lambda c: c["options"]["daily"].update(state="parked"),
+            lambda c: c["options"]["raw"].update(result="best"),
+            lambda c: c["options"]["daily"].update(state="weak"),
+            lambda c: c.update(surprise="high"),
+            lambda c: c.update(basis="tiebreak"),
+            lambda c: c["trial"].update(rule="Change the standard"),
+            lambda c: c.update(effort="none"),
+        ):
+            attempt = copy.deepcopy(self.card)
+            select(attempt, "daily")
+            change(attempt)
+            self.revise("old", "Choose", evaluation=attempt)
+            self.refuse_record()
+        select(self.card, "daily")
+        self.revise("old", "Daily won", evaluation=self.card)
+        self.record()
+        self.assertEqual(self.inspect()["operations"]["read"], "eligible")
+
+    def test_duplicates_and_self_grading_rejected_before_comparison(self):
+        self.start_tree()
+        for change in (
+            lambda c: c["trial"].update(grader="reader"),
+            lambda c: c["options"]["rank"].update(mechanism=" Daily   rollups "),
+            lambda c: c["options"]["rank"].update(advocate="analyst"),
+        ):
+            record = comparison()
+            change(record)
+            self.revise("old", "Freeze", evaluation=record)
+            self.refuse_record()
+
+    def test_ceiling_is_inconclusive_and_owner_direction_is_scoped(self):
+        self.setUpComparison()
+        select(self.card)
+        for option in self.card["options"].values():
+            option["result"] = "best"
+        self.card.update(stage="inconclusive")
+        del self.card["choice"], self.card["basis"]
+        self.revise("old", "Three way tie")
+        self.record()
+        self.reject("--claim", "read")
+        self.card.update(stage="directed", choice="raw", effort="none", consent="Use raw for this question only",
+                         direction="Skip research on the read method", surprise="high")
+        self.revise("old", "Respect explicit choice", epoch=2)
+        self.record()
+        self.assertEqual(self.inspect()["operations"]["parallel"], "eligible")
+        self.assertEqual(self.inspect()["strategy"]["type"]["status"], "stale")
