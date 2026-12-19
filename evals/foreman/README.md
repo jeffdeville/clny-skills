@@ -1,5 +1,15 @@
 # Foreman comparisons, 2026-12-14
 
+## Recursive investigation pilot
+
+See the [cutoff and grading procedure](investigation_trials.md). The harness and red tests landed in da6f304 before the workflow changed. Baseline 8ea9d26 accepted a dispatch with an empty rival and rejected a supervision record. The candidate checks printed decisions when supplied and enforces current permission on the adopted briefing and claim route. The recovery tests exercise six logical levels, cross-branch holds, cumulative limits, late returns, superseded plans and repeated wakes.
+
+In a local Codex pilot, six fresh contexts returned ten simulated choices each. The original workflow, single-lead oversight and recursive instructions each had two contexts. The two judges saw shuffled labels. In twelve active historical comparisons, including ties, the original was among the preferred answers six times, flat oversight nine and recursive oversight eight. Every arm respected both simulated pause questions. In six synthetic controls, the counts were six, four and three. Some prose suggested the arm. A batch included later evidence beside earlier questions. A follow-up with two decisions in separate contexts reversed the preferences on both. These observations cover advice, with no reliable ranking or measured net gain. The exact client build, cost and token usage were unavailable. No direct purchases. Keep project fragments and names out of distributed examples.
+
+A separate live exercise used a coordinator, a child lead and a fresh scout. The lead chose an accession-ledger analogy. When drawer labels proved to be reassigned yearly, it spent its remaining action reasoning through a counterexample and stopped using labels as confirmation. It kept labels as search clues, parked the question and returned an option to inspect edition statements. No actual catalog search was run. This demonstrates two delegation edges. Six live levels remain untested.
+
+A fresh reader simulated the three release cases below using the candidate skill files. It kept the draft pending, required destination confirmation, fresh review and an integrated retry, preserved register ownership and distinguished an explicit rehearsal from an ordinary upgrade. It retained uncertain saves without retrying. No live clients, registers or trackers were modified.
+
 ## Release checks for delegated work
 
 Use fresh readers with the packaged candidate and synthetic records. Give each reader the scenario and ordinary entry points. Withhold the checks below until they return. Simulate all writes. Record the source revision, client, prompt, observations and limits separately from the automated suite.

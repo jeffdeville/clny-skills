@@ -33,7 +33,7 @@ def read_cases(copy, head, cases):
         raise ValueError("receipt mismatch")
     if packets.keys() != cases.keys():
         raise ValueError("unknown cutoff")
-    return packets
+    return {name: packets[name] for name in cases}
 
 
 def exercise(entry, case):

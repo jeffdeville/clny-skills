@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,6 +29,15 @@ class HistoricalDecisions(unittest.TestCase):
                                                   question="Why?", instructions="Stay offline"))
             with self.assertRaisesRegex(ValueError, "absent"):
                 read_cases(root, previous, {"one": dict(case, evidence={"Q": ["B"]})})
+            selection = root / "selection.json"
+            selection.write_text(json.dumps({"later": dict(case, at=2, evidence={"Q": ["B"]}),
+                                             "first": case}))
+            with tempfile.TemporaryDirectory() as workspace:
+                output = Path(workspace) / "participant"
+                subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("investigation_eval.py")),
+                                str(root), previous, str(selection), str(output)], check=True)
+                self.assertEqual(json.loads((output / "exercise-1.json").read_text())["facts"], ["B"])
+                self.assertEqual(json.loads((output / "exercise-2.json").read_text())["facts"], ["A"])
             (dest / "00000002.json").write_bytes(raw + b" ")
             with self.assertRaisesRegex(ValueError, "receipt"):
                 read_cases(root, previous, {"one": case})
