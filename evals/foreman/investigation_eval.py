@@ -69,6 +69,13 @@ def blind(packets, responses, seed):
     return grading, key
 
 
+def write_packets(target, packets):
+    target.mkdir(mode=0o700)
+    for number, packet in enumerate(packets.values(), 1):
+        # Use sequential filenames so question labels are never interpreted as paths.
+        (target / f"exercise-{number}.json").write_text(json.dumps(packet, indent=2))
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("copy", type=Path, help="isolated copy of records")
@@ -79,7 +86,7 @@ def main():
     cli.add_argument("--seed", type=int)
     args = cli.parse_args()
     packets = read_cases(args.copy, args.head, json.loads(args.exercises.read_text()))
-    files = {"questions": packets}
+    files = {}
     if args.responses:
         if args.seed is None:
             cli.error("save a private random seed for reproduction")
@@ -87,7 +94,7 @@ def main():
     target = args.destination.resolve()
     if target == args.copy.resolve() or args.copy.resolve() in target.parents:
         cli.error("keep exercises outside the copy")
-    target.mkdir(mode=0o700)
+    write_packets(target, packets)
     for name, data in files.items():
         (target / (name + ".json")).write_text(json.dumps(data, indent=2))
 

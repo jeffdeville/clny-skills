@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from investigation_eval import blind, digest, read_cases
+from investigation_eval import blind, digest, read_cases, write_packets
 
 
 class HistoricalDecisions(unittest.TestCase):
@@ -30,6 +30,13 @@ class HistoricalDecisions(unittest.TestCase):
             (dest / "00000002.json").write_bytes(raw + b" ")
             with self.assertRaisesRegex(ValueError, "receipt"):
                 read_cases(root, previous, {"one": case})
+
+    def test_each_participant_file_contains_one_decision_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "sealed"
+            write_packets(target, {"earlier": {"facts": ["early"]}, "later": {"facts": ["later"]}})
+            self.assertEqual(json.loads((target / "exercise-1.json").read_text()), {"facts": ["early"]})
+            self.assertEqual(len(list(target.iterdir())), 2)
 
     def test_grader_can_compare_every_answer_without_arm_names(self):
         arms = {"red": {"one": "stop"}, "blue": {"one": "test"}}

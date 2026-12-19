@@ -53,6 +53,10 @@ def validate_node(key, node, parent, nodes):
 
 
 def validate_change(node, old, supervisor_changed):
+    require(node["question"] == old["question"], "open a new question under a new iteration")
+    if node["lead"] != old["lead"]:
+        require(supervisor_changed and node["epoch"] > old["epoch"],
+                "replacement lead needs supervisor approval and a new premise binding")
     require(node["epoch"] >= old["epoch"], "premise rollback")
     if node["premise"] != old["premise"] or node["uses"] != old["uses"]:
         require(node["epoch"] > old["epoch"], "advance the affected premise")
@@ -60,7 +64,9 @@ def validate_change(node, old, supervisor_changed):
         require(not node["accepted"], "clear old approvals before reviewing a new premise")
     if node["limit"] > old["limit"] or node["allowance"] != old["allowance"]:
         require(supervisor_changed, "renewal requires a supervising decision")
-    if node != old and node["state"] == "active":
+    # A stop can restrict work immediately. It cannot approve new evidence by itself.
+    if node != old and (node["state"] == "active" or node["epoch"] != old["epoch"]
+                        or node["accepted"] != old["accepted"]):
         require(node["decision"] != old["decision"], "record the lead's new decision")
 
 
@@ -150,16 +156,17 @@ def review(policy, prior, snapshot, effects, claims, *, held_rows):
         bindings[op] = dict(lead=key, epoch=node["epoch"])
         if states[key] in ("stale", "parked", "review", "held"):
             blocked[op] = "strategy"
-        elif op in effects:
-            if claims.get(op) != bindings[op] and op not in node["accepted"]:
-                blocked[op] = "reassess"
+        elif op in effects and claims.get(op) != bindings[op] and op not in node["accepted"]:
+            blocked[op] = "reassess"
+        elif "return" in effects.get(op, {}):
+            continue
         elif op not in node["plan"]:
             blocked[op] = "unplanned"
         else:
             while key is not None:
                 if states[key] != "active":
                     blocked[op] = "strategy"
-                elif used[key] >= nodes[key]["limit"]:
+                elif op not in effects and used[key] >= nodes[key]["limit"]:
                     blocked[op] = "allowance"
                 key = parents[key]
     return memory, blocked, bindings

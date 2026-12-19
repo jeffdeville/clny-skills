@@ -132,6 +132,49 @@ class Supervision(unittest.TestCase):
         self.save()
         self.reject("--record", "Reusing an approved identity")
 
+    def test_pending_claim_loses_effect_authority_but_can_still_report(self):
+        self.start_tree()
+        self.change("--claim", "read")
+        self.revise("edition", "Redirect after finding a gap", plan=["more"])
+        self.record()
+        self.assertEqual(self.inspect()["operations"]["read"], "unplanned")
+        self.revise("edition", "Investigate the error", plan=["read"])
+        self.revise("type", "Finished", state="returned")
+        self.record()
+        self.assertEqual(self.inspect()["operations"]["read"], "strategy")
+        self.finish("read")
+        self.assertFalse(self.inspect()["pending"])
+
+    def test_a_terminal_disposition_cannot_silently_reauthorize_stale_evidence(self):
+        self.start_tree()
+        self.change("--claim", "late")
+        self.revise("dependent", "Different catalog", epoch=2, premise="Recheck the old match")
+        self.record()
+        self.finish("late")
+        self.assertEqual(self.inspect()["operations"]["late"], "reassess")
+        self.tree["dependent"].update(state="returned", accepted=["late"])
+        self.save()
+        self.reject("--record", "Accept earlier evidence without judging it")
+        self.revise("dependent", "The original edition is identified in the scan")
+        self.record()
+        self.assertEqual(self.inspect()["operations"]["late"], "returned")
+
+    def test_replacing_the_lead_needs_a_supervisor_and_a_new_premise_binding(self):
+        self.start_tree()
+        node = self.tree["edition"]
+        node.update(lead="replacement", decision=decision("replacement"))
+        self.save()
+        self.reject("--record", "No delegation")
+        node["epoch"] = 2
+        self.save()
+        self.reject("--record", "No supervisor")
+        self.revise("type", "Delegate the comparison to a replacement")
+        self.record()
+        self.assertEqual(self.inspect()["operations"]["late"], "strategy")
+        self.revise("edition", "New topic", question="Can we change the deadline?")
+        self.save()
+        self.reject("--record", "Change scope in place")
+
     def test_cross_branch_hold_stops_the_question_using_that_premise(self):
         self.start_tree()
         self.policy["holds"].append("identity")
