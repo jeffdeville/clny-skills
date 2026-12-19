@@ -11,6 +11,7 @@ import re
 import tempfile
 
 import decision_history as history
+import investigations
 import replay
 import work_map
 import tracking
@@ -167,7 +168,8 @@ def strings(values):
 
 def control(root, inputs):
     doc = decode(local(root, "control.json").read_bytes())
-    fields(doc, "version run owner state basis restrictions holds remaining_cents operations")
+    fields(doc, "version run owner state basis restrictions holds remaining_cents operations"
+           + (" investigations" if "investigations" in doc else ""))
     require(doc["version"] == 2 and doc["basis"] == inputs, "unsupported version or stale basis")
     for k in ("run", "owner", "state"):
         replay.nonempty(doc[k])
@@ -198,7 +200,7 @@ def verified(root, sources):
         return False
 
 
-def classify(root, snapshot, policy, effects):
+def classify(root, snapshot, policy, effects, blocked):
     rows = {r["id"]: r for r in snapshot["iterations"]}
     tasks = policy["operations"]
     holds = set(policy["holds"])
@@ -223,6 +225,8 @@ def classify(root, snapshot, policy, effects):
             if row["end"] and key not in effects:
                 return "closed"
             row = rows.get(row["parent"])
+        if key in blocked:
+            return blocked[key]
         if any(status(dep, visiting | {key}) != "returned" for dep in task["depends_on"]):
             return "dependency"
         if not verified(root, task["sources"]):
@@ -475,7 +479,13 @@ def recover(args, *, for_review=False, locked=False):
                 ),
                 "preserve existing operation identity",
             )
-    statuses = classify(root, snapshot, policy, effects)
+    claims = {e["event"]["operation"]: e["event"].get("strategy")
+              for e in entries if e["event"]["kind"] == "claim"}
+    memory, blocked, bindings = investigations.review(
+        policy, last.get("control", {}), snapshot, effects, claims, held_rows=blocked_rows)
+    if memory and not args.write and not for_review:
+        report["strategy"] = memory
+    statuses = classify(root, snapshot, policy, effects, blocked)
     if record:
         tracking.restrict(policy["operations"], statuses, blocked_rows)
     if not (args.write or args.refresh_map or locked) and (root / ".recovery-writer").exists():
@@ -541,7 +551,9 @@ def recover(args, *, for_review=False, locked=False):
     if args.claim:
         if record:
             require(holds == reconcile(), "project record changed during claim")
-        require(classify(root, snapshot, policy, effects)[args.claim] == "eligible", "evidence drift")
+        if bindings:
+            event["strategy"] = bindings[args.claim]
+        require(classify(root, snapshot, policy, effects, blocked)[args.claim] == "eligible", "evidence drift")
     if args.finish:
         require(verified(root, event["proof"]), "receipt drift")
     require(

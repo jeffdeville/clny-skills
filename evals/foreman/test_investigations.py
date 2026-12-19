@@ -42,7 +42,7 @@ class Supervision(unittest.TestCase):
     def start_tree(self):
         root = "catalog-1"
         self.change("--adopt")
-        self.tree = self.policy["investigations"] = {root: manager(root)}
+        self.tree = self.policy["investigations"] = {root: manager("coordinator")}
         parent = root
         children = []
         for name in ("quality", "identity", "old", "type", "edition"):
@@ -132,6 +132,50 @@ class Supervision(unittest.TestCase):
         self.save()
         self.reject("--record", "Reusing an approved identity")
 
+    def test_cross_branch_hold_stops_the_question_using_that_premise(self):
+        self.start_tree()
+        self.policy["holds"].append("identity")
+        self.record()
+        self.reject("--brief", "late")
+        self.reject("--claim", "late")
+        self.assertEqual(self.inspect()["operations"]["parallel"], "eligible")
+
+    def test_cannot_hide_a_stale_premise_or_reuse_old_approval(self):
+        self.start_tree()
+        self.revise("old", "New contradiction", premise="Missing statement")
+        self.save()
+        self.reject("--record", "Omitted revision")
+        self.tree["old"]["epoch"] = 2
+        self.record()
+        self.reject("--claim", "read")
+        self.revise("old", "Undo", epoch=1)
+        self.save()
+        self.reject("--record", "Roll back")
+        self.tree["old"]["epoch"] = 3
+        self.tree["old"]["uses"]["dependent"] = 1
+        self.save()
+        self.reject("--record", "Cycle")
+        self.tree["old"]["uses"] = {}
+        self.save()
+        self.reject("--record", "Remove parent premise")
+
+    def test_local_renewal_needs_parent_choice_and_retains_prior_spending(self):
+        self.start_tree()
+        self.change("--claim", "read")
+        self.finish("read")
+        self.revise("edition", "One attempt was enough", limit=1)
+        self.record()
+        self.revise("edition", "Check a competing label", limit=2, plan=["more"])
+        self.save()
+        self.reject("--record", "Self renewal inside parent cap")
+        self.revise("type", "Label seen on the earlier edition, compare it")
+        self.record()
+        self.change("--claim", "more")
+        memory = self.inspect()["strategy"]
+        self.assertEqual(memory["edition"]["used"], 2)
+        self.assertEqual(memory["catalog-1"]["used"], 2)
+        self.assertEqual(memory["sibling"]["used"], 0)
+
     def test_pause_review_and_cumulative_claims_cannot_be_bypassed(self):
         self.start_tree()
         self.policy["state"] = "paused"
@@ -145,6 +189,7 @@ class Supervision(unittest.TestCase):
         self.revise("identity", "Earlier receipts checked", state="active")
         for node in self.tree.values():
             node["limit"] = 1
+            node["decision"] = decision(node["lead"], "Only one more claim across branches")
         self.record()
         self.change("--claim", "read")
         self.reject("--claim", "parallel")

@@ -41,6 +41,8 @@ Before any dispatch check the recorded control state, scope and release conditio
 
 ## Decide whether to continue
 
+Apply [strategic oversight](oversight.md) at every level. Give decisions about narrower outcomes to [child Foremen](investigate.md). Consume their synthesis and inspect primary evidence where consequential. Review the current choice against sibling priorities before renewing investment. A changed premise in a retry is necessary but does not establish priority. If plausible approaches are missing, commission bounded [discovery](discover.md). Respect the original authorization when applying these rules.
+
 Track paid and committed amounts once across all workers and retries. Check the remaining cap before dispatch. Keep unknown metering explicit. If a possible charge cannot be bounded within authority, hold it and pursue affordable alternatives. Compare a proposed retry with previous inputs, method and failure. Require a changed premise and a bounded attempt with a disproof test. After repeated unchanged failures switch approach or seek independent exhaustion review. Never spin on reminders.
 
 Before accepting delivery, have a fresh reader explain from the parent alone what changed for the intended user, what was simulated, what failed and who acts next. Fix gaps in the account. Compare every returned finding in the [replay](replay.md) with the original obligations. Reconcile omitted findings, missing decisions, unsupported dismissals and still-open repairs. A passing component test or a replay with no flags cannot settle an untested user journey.

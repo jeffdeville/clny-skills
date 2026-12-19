@@ -26,6 +26,8 @@ uv run --offline --no-project python -B recover.py "$RECORDS" --role "Catalog re
 
 ## Resume an adopted run
 
+For [supervised investigations](supervision.md), inspect the coordinator's private `strategy` report alongside pending effects. Reconcile the parent premise, current evidence, choices and available effort before selecting a follow-up. The writer checks the decision again during briefing and claim. Do not send the inspection report to blinded workers.
+
 1. Check current owner instructions and worker availability. A pending claim requires reconciliation even if the worker is gone. Locate its actual effect by run, operation, assignment and attempt. Never issue the same action on a second wake. A changed return file calls for investigation. Preserve the original evidence.
 2. For an eligible operation, review the brief locally. Confirm the mandate includes scope, return criteria and approved evidence. Use its head in the claim. Only the single successful claimant may then hand this brief to the authorized worker. Recheck new instructions and source hashes before acting. If the original worker is unavailable, use a fresh context only after resolving any possible concurrent activity. Keep unrelated history out of that context.
 

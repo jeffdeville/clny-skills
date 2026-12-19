@@ -26,6 +26,8 @@ For a decision or review, follow [block decisions and integration](integration.m
 
 ## Capture it once
 
+For [nested investigations](investigate.md), give each consequential decision a step and use the visible responsibility and context fields for who decided and why. In the parent account explain competing approaches, the change in priority, remaining uncertainty and any condition for renewal. Show how the child changed the parent decision. Keep assignment parentage in the journal. A reporting link alone never creates an `after` dependency. Update the overview on a changed objective or pause. Use approved summaries only. The private control tree is excluded from the public map.
+
 Use one local run directory per outcome. Use the existing [journal](journal.md) as authority. The optional versioned `work_map` object belongs at the top level of that journal, alongside `iterations`. Start new local journals with `"work_map": {"version": 1}`. Keep it through every subsequent update. Authorize only material appropriate to the run’s readers. No transcripts, credentials, raw traces or private controls. The separate replay HTML omits the local annotations.
 
 1. **Foreman at opening** — Give each investigation a stable branch and step ID. Record the question in the title, its reason in `why`, and the assignment IDs in `members`. Several assignments can contribute to one step. Identify each worker’s job and the context supplied, shared or deliberately withheld. Distinguish a returning reviewer from a fresh reviewer. Describe the instructions without claiming technical isolation.

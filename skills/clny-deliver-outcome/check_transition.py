@@ -4,6 +4,8 @@ import argparse
 import json
 from pathlib import Path
 
+from investigations import decision_errors
+
 
 def identifiers(values):
     if not isinstance(values, list) or any(
@@ -40,6 +42,8 @@ def contradictions(snapshot):
     ready = identifiers(snapshot["ready"])
     outstanding = identifiers(snapshot["open"])
     if proposal == "dispatch":
+        if "strategy" in snapshot:
+            yield from decision_errors(snapshot["strategy"])
         if not ready:
             yield "no ready work"
         return

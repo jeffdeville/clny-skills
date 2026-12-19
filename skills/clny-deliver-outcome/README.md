@@ -2,6 +2,8 @@
 
 Use this optional workflow when you want Colony to decide which investigations and changes will achieve a business result. It coordinates the existing [change workflow](../clny-plan-requirements/README.md). Routine edits and reviews keep their current route.
 
+For an unfamiliar question, the Foreman can commission [strategy discovery](discover.md). A [child Foreman](investigate.md) can decide which evidence to seek next, change course or stop within an agreed allowance. A reader checking one receipt needs only a task. [Strategic reviews](oversight.md) compare continued work against competing uses of the same effort. [Local supervision records](supervision.md) make these decisions recoverable across interruptions.
+
 Try this with a disposable project and synthetic records.
 
 > Run clny-deliver-outcome. Choose and implement a way to make library catalog search faster without losing relevant books. You may run local trials and publish to our test issues. Leave changes in draft PRs. Use only our test repository and local tools. No merges.
@@ -17,9 +19,19 @@ flowchart TD
     B --> C[Challenge each criterion and check guidance]
     C -->|Standing rule missing| D[Focused Configure]
     D --> C
-    C -->|Ready| E[Open child iteration]
+    C -->|Ready| Scope{Who chooses the next action?}
+    Scope -->|Defined task| E[Open child iteration]
+    Scope -->|Independent question| Lead[Authorize a narrower lead and allowance]
+    Lead --> Options{Known approaches?}
+    Options -->|No| Scout[Discover credible alternatives]
+    Scout --> Choice[Child lead chooses a comparison]
+    Options -->|Yes| Choice
+    Choice --> E
     E --> F[Investigate or implement and review]
     F --> G[Record child return in the private journal]
+    G --> Decide{What can change the outcome?}
+    Decide -->|Local follow-up within allowance| Choice
+    Decide -->|Broken premise or renewal| C
     G --> T{Material milestone?}
     T -->|Yes| U[Reconcile tracker and verify required updates before readiness]
     T -->|No| R[Append decision and preserve prior owner]

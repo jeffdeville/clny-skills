@@ -17,6 +17,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.18.0 — 2026-12-19
+
+Blocking: no. Deliver Outcome can delegate bounded research decisions, discover alternatives and check strategic priorities across recoveries. The coordinator keeps sole write authority.
+
+Acceptance: No project action. Older journals retain their existing control format. New supervised runs need a compatible writer, a parent decision and an allowance before dispatch. See [local supervision](../../clny-deliver-outcome/supervision.md).
+
 ## 0.17.0 — 2026-12-18
 
 Blocking: no. Deliver Outcome can register a local journal wherever its project keeps it. A private registration service adds the run to the phone viewer and follows subsequent checkpoints without copying the journal.

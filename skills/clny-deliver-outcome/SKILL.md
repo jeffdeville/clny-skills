@@ -3,7 +3,7 @@ name: clny-deliver-outcome
 description: >-
   Coordinate a delegated business outcome across multiple investigations or changes. Use when the owner delegates choosing and pursuing the work needed for an outcome, or explicitly requests nested delivery loops. Experimental outcome workflow. Route a bounded change, review or ordinary question directly to its existing workflow.
 metadata:
-  version: "0.17.0"
+  version: "0.18.0"
   status: draft
 ---
 
@@ -33,10 +33,13 @@ For a material gap in standing policy, invoke [Configure](../clny-configure/SKIL
 
 ## Run a parent iteration
 
+**First decide who needs to choose.** Use [recursive investigations](investigate.md) when a smaller question needs its own decisions about what to explore or do after a result. A lead runs this same loop and chooses within the delegated allowance. A fixed task has a defined return. Never use numeric depth to choose a skill. For an unknown solution space, [discover approaches](discover.md) before freezing strategies. Read [comparison guidance](compare.md) for experiments and [strategic oversight](oversight.md) for further investment. On a new adopted research run, record the [supervision tree](supervision.md) before claims. Keep one writer and shared authority.
+
 - Split only where a question or deliverable has its own evidence and can be resumed independently. Map dependencies, shared contracts and integration checks. Choose the work most likely to remove a consequential uncertainty or unblock another result. Track cumulative time, cost and remaining authority across children. Bound parallel work by actual capacity, permissions and conflicts.
 - Give each child a linked journal, owner, bounded mandate, parent baseline and revision, inputs, guidance, exclusions, disproof test, stop rule and permitted writes. For independent edits use isolated worktrees on identified bases when supported. Delegate to separate contexts when available and permitted, otherwise run sequentially. Keep shared edits with one owner. Further subdivision needs the same checks and a strictly smaller scope.
 - Run the child procedure below. Continue other independent work when one child stalls. Collect actual results, including failed trials. Check that guidance, evidence and revisions still apply. Resolve conflicts and redo only affected checks. When evidence changes priorities, update the dependency map and mark invalidated conclusions with reasons.
 - Evaluate the combined result against the parent criteria. For delivery, exercise the actual consumer on the integrated revision under the agreed conditions. Compare before and after and obtain required whole-feature review before merge. For advice, check whether the evidence distinguishes the alternatives and state key limitations. Child completion alone closes no parent criterion.
+- Before continuing, assess the strongest competing path and the parent decision this work could change. Refer material changes, stalled refinements and exhausted allowances to the affected supervisor. Carry uncertainty even when parking a branch.
 - Challenge any proposed stop under [the decision procedure](foreman.md#decide-whether-to-continue). Close this iteration with findings. If a worthwhile authorized attempt remains, open another iteration and choose its work there. Otherwise report the result, evidence by criterion, exceptions, remaining risks and disposition. If work needs a reserved decision, resources are exhausted or no credible remedy remains, report the specific gap and options. Never call a blocked outcome delivered.
 
 ## Follow a report or review a block
@@ -59,7 +62,7 @@ At each parent opening, child return and parent checkpoint, append the decision 
 
 ## Run a child iteration
 
-1. Check guidance and open the journal entry. Use [Plan Implementation](../clny-plan-implementation/SKILL.md) for unresolved technical choices. For an experiment freeze the decision, varying factor, realistic common inputs, controls, independent expected results, measurements and stopping rule before comparison. Separate exploration from held-out confirmation.
+1. Check guidance and open the journal entry. A delegated lead starts its own [parent iteration](#run-a-parent-iteration) within its mandate. For a fixed task proceed below. Use [Plan Implementation](../clny-plan-implementation/SKILL.md) for unresolved technical choices. For an experiment freeze the decision, varying factor, realistic common inputs, controls, independent expected results, measurements and stopping rule before comparison. Separate exploration from held-out confirmation.
 2. Run the bounded investigation or delegate a code slice to [Implement Change](../clny-implement-change/SKILL.md) with **slice authority**. Give it the child record and delegate only child updates. Return proposed parent and board updates through the [coordinator handoff](journal.md#confirm-a-delegated-handoff) before readiness. Preserve normal review and authorization rules, including fresh [Review Changes](../clny-review-changes/SKILL.md) for each planned increment or PR. For a code-free trial verify the inference against raw evidence and plausible confounders. No empty PR.
 3. On failure ask whether it could change this decision. Remedy an in-scope defect, repair an invalid test and repeat affected measurements, or isolate an unrelated finding and return it to the parent for prioritization. A product regression stays in scope for delivery even if a component experiment passes. Escalate a changed promise. Record negative results and distinguish work already attempted from a new hypothesis.
 4. Close every iteration, including blocked or abandoned attempts, using the [journal](journal.md). Start a new entry before pursuing a changed hypothesis, plan or scope. Return the verified close link, evidence limits and unresolved dependencies. The parent decides whether further work serves the outcome.

@@ -21,6 +21,7 @@ FILES = (
     "mobile.js",
     "mobile.css",
     "recover.py",
+    "investigations.py",
     "decision_history.py",
     "tracking.py",
     "replay.py",
