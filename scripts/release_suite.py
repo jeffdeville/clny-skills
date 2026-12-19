@@ -57,6 +57,8 @@ def suite_version(revision):
         expected.add("deliver-outcome")
     if numbers >= (0, 12, 0):
         expected.add("write-for-humans")
+    if numbers >= (0, 19, 0):
+        expected.add("evaluate-strategies")
     expected_paths = {f"skills/clny-{name}/SKILL.md" for name in expected}
     if set(entries) != expected_paths:
         raise SystemExit(f"Unexpected skills for suite {version}: {sorted(expected_paths ^ set(entries))}")

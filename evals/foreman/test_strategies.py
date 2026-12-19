@@ -30,9 +30,16 @@ def select(record, winner="rank"):
 
 
 class Comparisons(unittest.TestCase):
-    for method in ("setUp", "cli", "save", "change", "reject", "inspect", "start_tree",
-                   "record", "revise", "finish"):
-        locals()[method] = getattr(supervision.Supervision, method)
+    setUp = supervision.Supervision.setUp
+    cli = supervision.Supervision.cli
+    save = supervision.Supervision.save
+    change = supervision.Supervision.change
+    reject = supervision.Supervision.reject
+    inspect = supervision.Supervision.inspect
+    start_tree = supervision.Supervision.start_tree
+    record = supervision.Supervision.record
+    revise = supervision.Supervision.revise
+    finish = supervision.Supervision.finish
 
     def setUpComparison(self):
         self.start_tree()
@@ -111,6 +118,30 @@ class Comparisons(unittest.TestCase):
             change(record)
             self.revise("old", "Freeze", evaluation=record)
             self.refuse_record()
+
+    def test_tie_requires_frozen_rule_and_surprising_choice_needs_owner_response(self):
+        self.start_tree()
+        card = comparison()
+        card.update(surprise="high", impact="Reader must leave the application")
+        card["trial"]["tie"] = "Fewest calls among tied leaders"
+        self.revise("old", "Freeze", evaluation=card)
+        self.record()
+        select(card)
+        card["options"]["daily"]["result"] = "best"
+        card.update(basis="tiebreak", surprise="low")
+        self.revise("old", "Post-hoc downgrade")
+        self.refuse_record()
+        card.update(surprise="high", consent="Owner reply 6 accepts leaving the application")
+        self.revise("old", "Fewer calls in audit 3 and accepted interface")
+        self.record()
+        self.assertEqual(self.inspect()["strategy"]["old"]["evaluation"], card)
+
+    def test_relabeling_an_untested_rival_as_excluded_cannot_rescue_a_comparison(self):
+        self.setUpComparison()
+        select(self.card)
+        self.card["options"]["daily"] = dict(rival("analyst", "daily rollups"), state="excluded")
+        self.revise("old", "Drop a comparison after grading")
+        self.refuse_record()
 
     def test_ceiling_is_inconclusive_and_owner_direction_is_scoped(self):
         self.setUpComparison()

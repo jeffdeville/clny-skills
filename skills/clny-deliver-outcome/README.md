@@ -2,7 +2,7 @@
 
 Use this optional workflow when you want Colony to decide which investigations and changes will achieve a business result. It coordinates the existing [change workflow](../clny-plan-requirements/README.md). Routine edits and reviews keep their current route.
 
-For an unfamiliar question, the Foreman can commission [strategy discovery](discover.md). A [child Foreman](investigate.md) can decide which evidence to seek next, change course or stop within an agreed allowance. A reader checking one receipt needs only a task. [Strategic reviews](oversight.md) compare continued work against competing uses of the same effort. [Local supervision records](supervision.md) make these decisions recoverable across interruptions.
+At substantial kickoff and consequential forks the Foreman [compares strategies](../clny-evaluate-strategies/README.md). If the options are unclear, start with [strategy discovery](discover.md). A [child Foreman](investigate.md) can decide which evidence to seek next, change course or stop within an agreed allowance. A reader checking one receipt needs only a task. [Strategic reviews](oversight.md) compare continued work against competing uses of the same effort. [Local supervision records](supervision.md) make these decisions recoverable across interruptions.
 
 Try this with a disposable project and synthetic records.
 
@@ -19,7 +19,10 @@ flowchart TD
     B --> C[Challenge each criterion and check guidance]
     C -->|Standing rule missing| D[Focused Configure]
     D --> C
-    C -->|Ready| Scope{Who chooses the next action?}
+    C -->|Ready| Fork{Consequential choice?}
+    Fork -->|Yes| Compare[Evaluate competing strategies together]
+    Compare --> Scope{Who chooses the next action?}
+    Fork -->|No| Scope
     Scope -->|Defined task| E[Open child iteration]
     Scope -->|Independent question| Lead[Authorize a narrower lead and allowance]
     Lead --> Options{Known approaches?}

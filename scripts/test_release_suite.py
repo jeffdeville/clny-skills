@@ -34,6 +34,8 @@ class ReleaseTests(unittest.TestCase):
             skills.append("deliver-outcome")
         if tuple(map(int, version.split("."))) >= (0, 12, 0):
             skills.append("write-for-humans")
+        if tuple(map(int, version.split("."))) >= (0, 19, 0):
+            skills.append("evaluate-strategies")
         for skill in skills:
             path = Path(f"skills/clny-{skill}/SKILL.md")
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -55,6 +57,7 @@ class ReleaseTests(unittest.TestCase):
     def test_upgrade_from_six_skills_requires_both_new_skills_by_name(self):
         outcome = Path("skills/clny-deliver-outcome/SKILL.md")
         writing = Path("skills/clny-write-for-humans/SKILL.md")
+        Path("skills/clny-evaluate-strategies/SKILL.md").unlink()
         outcome.unlink()
         writing.unlink()
         self.write_suite("0.10.9")
@@ -75,6 +78,19 @@ class ReleaseTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, str(entry)):
                     suite.candidate(seven, self.commit())
                 stray.rename(entry)
+
+    def test_strategy_skill_required_only_from_019(self):
+        entry = Path("skills/clny-evaluate-strategies/SKILL.md")
+        entry.unlink()
+        self.write_suite("0.18.0")
+        old = self.commit()
+        self.write_suite("0.19.0")
+        head = self.commit()
+        self.assertEqual(suite.candidate(old, head).version, "0.19.0")
+        self.assertEqual(suite.file_at(suite.package_tree(head), f"plugins/clny/{entry}"), entry.read_text().strip())
+        entry.unlink()
+        with self.assertRaisesRegex(SystemExit, "evaluate-strategies"):
+            suite.candidate(old, self.commit())
 
     def test_housekeeping_then_unversioned_asset(self):
         Path("README.md").touch()

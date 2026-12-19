@@ -8,6 +8,8 @@ Preserve the original request, requested mode, consumer, contract revision, cons
 
 For every material criterion, including unchanged guarantees such as privacy, give a fresh challenger its criterion, constraints, sources and common facts. Withhold the preferred solution, earlier conclusions and scoring answers. Save its first assessment, possible missing requirement, cheapest credible rival, distinguishing test and minimum meaningful gain **before** revealing the incumbent rationale and trial history. Then reconcile disagreements against the same conditions, preserving applicable trials. Retest only changed premises. If independence is unavailable, continue safe work and expose the missing verdict. Before committing to a solution, check every notebook for a named challenger and first assessment. If a claim has no real design choice, challenge the cheapest way to falsify it. Return omissions to the challenger. Never label an author's second pass independent.
 
+Use [Evaluate Strategies](../clny-evaluate-strategies/SKILL.md) for consequential choices. Reuse the challenger’s independent first pass. Test the strongest versions of all credible alternatives together. On any material redirection check what the owner would expect before renewing work.
+
 ### Criterion notebook
 
 Copy these headings within the journal and fill them with specific evidence or explicit unknowns. Link shared facts once.

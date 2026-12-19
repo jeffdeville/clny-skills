@@ -1,5 +1,7 @@
 # Delegate a decision
 
+Use this procedure inside [Evaluate Strategies](../clny-evaluate-strategies/SKILL.md) for open strategy questions. Return the evidence to the Foreman who owns the choice.
+
 A Foreman owns a question and decides what work its answer warrants. Use this same procedure at every level. Read only the references needed for the current decision. Do not build a hierarchy for a known lookup, a single implementation slice or a fixed independent review.
 
 ## Decide who chooses

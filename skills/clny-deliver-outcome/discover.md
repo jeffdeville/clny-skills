@@ -1,5 +1,7 @@
 # Discover strategies when the options are unknown
 
+Use this procedure inside [Evaluate Strategies](../clny-evaluate-strategies/SKILL.md) for open strategy questions. Return the evidence to the Foreman who owns the choice.
+
 Use this workflow for an unfamiliar problem, an unexplained plateau or a material change in what appears feasible. The deliverable is a defensible set of approaches and gaps. The parent owns the decision to begin testing.
 
 1. Define the outcome, non-negotiable constraints, available sources, time or effort limit and what discovery could change. Start the scout with neutral facts. Preserve owner choices. Withhold favored mechanisms, the last experiment and its conclusion until the first assessment is recorded.

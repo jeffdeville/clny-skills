@@ -3,7 +3,7 @@ name: clny-deliver-outcome
 description: >-
   Coordinate a delegated business outcome across multiple investigations or changes. Use when the owner delegates choosing and pursuing the work needed for an outcome, or explicitly requests nested delivery loops. Experimental outcome workflow. Route a bounded change, review or ordinary question directly to its existing workflow.
 metadata:
-  version: "0.18.0"
+  version: "0.19.0"
   status: draft
 ---
 
@@ -25,6 +25,8 @@ At intake, check [mobile visibility and placement](journal.md#keep-the-replay-cu
 2. Establish the promised deliverable, consumer, baseline, hard constraints, preferences in conflict, decision authority, resource envelope and stop conditions. Distinguish what may be changed, tried, published, spent, deployed or merged. Use existing evidence and explicit owner choices. Recover unclear existing intent via [Find Requirements](../clny-find-requirements/SKILL.md) and settle consequential feature choices via [Plan Requirements](../clny-plan-requirements/SKILL.md). Preserve unresolved limits. Avoid a new interview for settled choices.
 3. Reconstruct the promise independently and open a [notebook](foreman.md#criterion-notebook) for each material criterion. Open the parent iteration before trials or changes. Define how each success claim can be disproved, what acceptable evidence looks like, and what would justify stopping improvement. For a broad mandate include the integrated user journey, baseline regression checks and trade-offs. A narrow comparison gets only criteria that can affect its decision.
 
+4. At every substantial kickoff apply [Evaluate Strategies](../clny-evaluate-strategies/SKILL.md) before narrowing the field. Default to high effort for large open outcomes. Separate hypotheses from fixed owner decisions. On recovery restore all rivals, pending questions, frozen criteria and latest steering before further work. Reuse current evidence and reopen only affected decisions.
+
 ## Check guidance where it matters
 
 At intake, before **each** parent iteration, before launching or resuming **each** child, and when evidence changes a premise or at integration, check the relevant project guidance against the decisions ahead. Reuse a current assessment for unchanged scope. For a child inspect its own subsystem, consumers and risks even when the parent passed. Could another agent identify the applicable constraint, its reason, who can decide and how to verify it? Record the relevant source revision or the specific missing answer.
@@ -33,7 +35,7 @@ For a material gap in standing policy, invoke [Configure](../clny-configure/SKIL
 
 ## Run a parent iteration
 
-**First decide who needs to choose.** Use [recursive investigations](investigate.md) when a smaller question needs its own decisions about what to explore or do after a result. A lead runs this same loop and chooses within the delegated allowance. A fixed task has a defined return. Never use numeric depth to choose a skill. For an unknown solution space, [discover approaches](discover.md) before freezing strategies. Read [comparison guidance](compare.md) for experiments and [strategic oversight](oversight.md) for further investment. On a new adopted research run, record the [supervision tree](supervision.md) before claims. Keep one writer and shared authority.
+**First decide who needs to choose.** Use [recursive investigations](investigate.md) when a smaller question needs its own decisions about what to explore or do after a result. A lead runs this same loop and chooses within the delegated allowance. A fixed task has a defined return. Never use numeric depth to choose a skill. At every consequential open fork or plateau, have that question’s Foreman run [Evaluate Strategies](../clny-evaluate-strategies/SKILL.md) before committing. Delegate credible rivals under one comparison. Record [the evaluation](evaluation.md) and request [strategic oversight](oversight.md) before renewing. A child result cannot choose the parent strategy. On a new adopted research run, record the [supervision tree](supervision.md) before claims. Keep one writer and shared authority.
 
 - Split only where a question or deliverable has its own evidence and can be resumed independently. Map dependencies, shared contracts and integration checks. Choose the work most likely to remove a consequential uncertainty or unblock another result. Track cumulative time, cost and remaining authority across children. Bound parallel work by actual capacity, permissions and conflicts.
 - Give each child a linked journal, owner, bounded mandate, parent baseline and revision, inputs, guidance, exclusions, disproof test, stop rule and permitted writes. For independent edits use isolated worktrees on identified bases when supported. Delegate to separate contexts when available and permitted, otherwise run sequentially. Keep shared edits with one owner. Further subdivision needs the same checks and a strictly smaller scope.

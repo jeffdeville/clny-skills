@@ -2,6 +2,8 @@
 
 from collections import Counter
 
+import strategy_review
+
 
 def require(condition, message):
     if not condition:
@@ -27,7 +29,7 @@ def decision_errors(decision):
 
 def validate_node(key, node, parent, nodes):
     fields = "lead question mode state premise epoch uses limit allowance plan accepted decision"
-    require(isinstance(node, dict) and set(node) == set(fields.split()), "invalid investigation fields")
+    require(isinstance(node, dict) and set(node) - {"evaluation"} == set(fields.split()), "invalid investigation fields")
     for field in ("lead", "question", "premise", "allowance"):
         require(text(node[field]), f"missing {key} {field}")
     require(node["mode"] in ("discovery", "strategy", "experiment", "evaluation", "delivery"),
@@ -89,6 +91,7 @@ def validate_tree(policy, prior, parents, effects):
     for key, node in nodes.items():
         parent = parents[key]
         validate_node(key, node, parent, nodes)
+        strategy_review.validate(node, before.get(key, {}))
         if parent is None:
             require(node["lead"] == policy["owner"], "root decision needs the coordinator")
         supervisor = parent or key
@@ -160,6 +163,8 @@ def review(policy, prior, snapshot, effects, claims, *, held_rows):
             blocked[op] = "reassess"
         elif "return" in effects.get(op, {}):
             continue
+        elif node["mode"] == "delivery" and strategy_review.pending(key, nodes, set()):
+            blocked[op] = "strategy"
         elif op not in node["plan"]:
             blocked[op] = "unplanned"
         else:

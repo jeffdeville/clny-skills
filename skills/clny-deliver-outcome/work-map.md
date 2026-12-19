@@ -8,6 +8,8 @@ For phone access over Tailscale, see the [private work map viewer](mobile.md). I
 
 ## Follow an update
 
+For a strategy decision use one stable block. Explain why this choice arose, how each mechanism works, who investigated it, the common test and why each alternative won, lost or remains open. Add the surprise assessment and pending decision where relevant. Use existing strategy and trade-off indicators with their own permitted explanations or links. Amend the account after steering. Never export the private evaluation or blind answers.
+
 When the next step needs the owner's answer, set the optional boolean `work_map.awaiting_input` to `true` at that checkpoint. Record the question in the permitted account. Clear the flag at the next checkpoint after the answer. The phone uses this signal to distinguish waiting from ordinary open work. A pause alone gives no such signal.
 
 With [project tracking](tracking.md), open **Project records** in the overview to find an issue and follow its linked blocks. Select a block or assignment to compare the last recorded owner, priority, criteria, publication status and PR revisions with its journal and commits. Check the timestamp against live records before acting. A matching head shows a mapped commit only. Withheld assignments suppress the tracker panel for the run.

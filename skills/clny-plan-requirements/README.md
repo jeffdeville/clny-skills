@@ -2,11 +2,13 @@
 
 Use `clny-plan-requirements` when a product choice still belongs to the owner. It turns evidence and owner decisions into an accessible contract with acceptance scenarios, exclusions, delegated choices and a record of what the owner approved.
 
+For unresolved consequential alternatives use [Evaluate Strategies](../clny-evaluate-strategies/README.md). Reuse an existing comparison when its assumptions still hold. Preserve owner choices and distinguish proposed trials from observed results.
+
 ```mermaid
 flowchart TD
     A[Read the request and existing agreements] --> B[Identify the consumer, outcome, conditions and contrary evidence]
     B --> C{What prevents handoff?}
-    C -->|Answerable from evidence| D[Investigate and revise the contract]
+    C -->|Answerable from evidence| D[Investigate or compare strategies and revise the contract]
     D --> C
     C -->|Consequential owner choice| E[Show the user tradeoff and work avoided when a narrower promise is credible]
     E --> K[Ask one question and record the owner decision]

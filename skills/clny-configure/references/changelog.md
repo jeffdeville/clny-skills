@@ -17,6 +17,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.19.0 — 2026-12-19
+
+Blocking: no. Evaluate Strategies compares alternatives before a consequential commitment. Deliver Outcome can retain the comparison, owner direction and unresolved alternatives in the same supervised journal.
+
+Acceptance: No project action. Existing journals remain readable. Use the [new comparison format](../../clny-deliver-outcome/evaluation.md) only with a compatible writer.
+
 ## 0.18.0 — 2026-12-19
 
 Blocking: no. Deliver Outcome can delegate bounded research decisions, discover alternatives and check strategic priorities across recoveries. The coordinator keeps sole write authority.
