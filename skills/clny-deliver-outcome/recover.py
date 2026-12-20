@@ -13,6 +13,7 @@ import tempfile
 import decision_history as history
 import investigations
 import strategy_review
+import trial_evidence
 import replay
 import work_map
 import tracking
@@ -37,6 +38,15 @@ def decode(raw):
 
 def digest(data):
     return sha256(data).hexdigest()
+
+
+def writer_pin():
+    """An interrupted run continues with the same research rules and writer."""
+    folder = Path(__file__).parent
+    names = ("decision_history.py", "tracking.py", "replay.py", "work_map.py",
+             "recover.py", "investigations.py", "strategy_review.py", "trial_evidence.py",
+             "SKILL.md", "supervision.md", "evaluation.md", "../clny-evaluate-strategies/SKILL.md")
+    return digest("".join(digest((folder / n).read_bytes()) for n in names).encode())
 
 
 def local(root, name):
@@ -327,7 +337,7 @@ def authorize_event(args, root, policy, effects, statuses):
         )
         return dict(kind="return", operation=op, proof={path: digest(raw), **proof})
     if args.adopt:
-        return dict(kind="adopt")
+        return dict(kind="adopt", writer=writer_pin(), supervised="investigations" in policy)
     return dict(kind="record", reason=replay.nonempty(args.record))
 
 
@@ -344,10 +354,11 @@ def publish(root, entry, count):
         return head
 
 
-def review_view(root, receipt, *, locked=False, tracker=None):
+def review_view(root, receipt, *, locked=False, tracker=None, executing=False):
     """Use the same read checks for the block reader and the ordinary recovery report."""
     return recover(SimpleNamespace(
         records=root, head=receipt, tracker=tracker, confirm=None, write=False, basis=False, record=None,
+        executing=executing,
         html=False, through=None, refresh_map=False, brief=None, adopt=False,
         handoff_from=None, finish=None,
     ), for_review=True, locked=locked)
@@ -361,6 +372,10 @@ def recover(args, *, for_review=False, locked=False):
     last = (entries or chain)[-1]
     receipt = external(root, inputs["legacy"])
     effects = effects_from(entries)
+    if entries and (args.write or args.refresh_map or args.brief is not None or locked
+                    or getattr(args, "executing", False)):
+        require(entries[0]["event"].get("writer") == writer_pin(),
+                "use the pinned writer or start an authorized fresh run after reconciliation")
     if args.confirm is not None:
         require(
             entries
@@ -448,6 +463,12 @@ def recover(args, *, for_review=False, locked=False):
         )
     require(args.adopt == (not entries), "expected explicit adoption only once")
     policy = control(root, inputs)
+    if args.adopt:
+        require(("investigations" in policy) != args.fixed,
+                "adopt research with supervision or declare an explicitly fixed task with --fixed")
+    elif entries and "supervised" in entries[0]["event"]:
+        require(entries[0]["event"]["supervised"] == ("investigations" in policy),
+                "the run type was fixed at adoption")
     if entries:
         prior = last["control"]
         require(policy["run"] == prior["run"], "different run")
@@ -493,6 +514,36 @@ def recover(args, *, for_review=False, locked=False):
         tracking.restrict(policy["operations"], statuses, blocked_rows)
     if not (args.write or args.refresh_map or locked) and (root / ".recovery-writer").exists():
         raise ValueError("writer present or interrupted, reconcile before takeover")
+    if memory:
+        def read_score(operation, path):
+            try:
+                data = local(root, path).read_bytes()
+                if effects[operation]["return"].get(path) == digest(data):
+                    return decode(data)
+            except (OSError, ValueError, RuntimeError):
+                return None
+
+        invalid = trial_evidence.check(policy["investigations"],
+            last.get("control", {}).get("investigations", {}), policy["operations"],
+            statuses, claims, bindings, read_score)
+        for key, node in policy["investigations"].items():
+            review = node.get("evaluation", {}).get("review")
+            previous = last.get("control", {}).get("investigations", {}).get(key, {})
+            if review and review != previous.get("evaluation", {}).get("review"):
+                require(args.record and statuses.get(review) == "returned"
+                        and policy["operations"][review]["role"] == "Strategy reviewer"
+                        and claims.get(review) == dict(lead=key, epoch=node["epoch"])
+                        and previous.get("decision") != node["decision"],
+                        "record the lead response only after a current strategy review returns")
+        waiting = trial_evidence.discovery_plans(policy["investigations"], policy["operations"],
+                                                 bindings, entries, statuses)
+        if waiting or invalid:
+            for op in waiting:
+                blocked[op] = "review"
+            trial_evidence.suspend(memory, bindings, invalid, blocked)
+            statuses = classify(root, snapshot, policy, effects, blocked)
+            if record:
+                tracking.restrict(policy["operations"], statuses, blocked_rows)
     if for_review:
         return projected(policy, statuses)
     if args.brief is not None:
@@ -584,6 +635,7 @@ def main():
     parser.add_argument("--handoff-from", help="prior owner for a reviewed transfer")
     parser.add_argument("--owner", help="verified current Foreman identity")
     parser.add_argument("--head", help="expected external receipt for a mutation")
+    parser.add_argument("--fixed", action="store_true", help="adopt fixed work without research authority")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--adopt", action="store_true", help="explicitly seal a quiescent v1 journal")
     group.add_argument("--record", metavar="REASON", help="checkpoint a reviewed journal or policy change")
@@ -610,6 +662,7 @@ def main():
             <= 1,
             "choose only one report",
         )
+        require(not args.fixed or args.adopt, "--fixed applies only to adoption")
         require(args.handoff_from is None or args.record is not None, "handoff requires --record")
         if args.refresh_map:
             require(args.head and args.owner and not (args.check or args.html or args.basis or args.role

@@ -343,7 +343,9 @@ def arguments():
 def run(args):
     if args.action == "status":
         return status(args.adapter, args.proposal)
-    view, revision, policy, effects = recover.review_view(args.records, args.receipt, tracker=args.tracker)
+    view, revision, policy, effects = recover.review_view(
+        args.records, args.receipt, tracker=args.tracker, executing=args.action == "execute"
+    )
     if args.action == "inspect":
         require(len(args.block) == 1, "inspect one block")
         blocks, _ = overview(view, args.block)

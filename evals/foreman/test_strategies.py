@@ -1,6 +1,7 @@
 """Exercise competing choices through the same private recovery interface as a Foreman."""
 
 import copy
+import json
 import unittest
 
 import test_investigations as supervision
@@ -17,7 +18,9 @@ def comparison():
                 baseline="raw", challenge="Scout identified ranking as the missing rival",
                 trial=dict(id="T1", consumer="Reader through search", cases="Blind set one",
                            rule="Most complete answers, equal totals mean no winner",
-                           grader="independent", tie="defer"),
+                           grader="independent", tie="defer", scout="discover", challenge="challenge",
+                           runs={k: "run-" + k for k in ("raw", "daily", "rank")},
+                           grade="grade", scorecard="grade.txt"),
                 options=dict(raw=rival("reader", "read events"), daily=rival("analyst", "daily rollups"),
                              rank=rival("detector", "rank changes")))
 
@@ -41,10 +44,131 @@ class Comparisons(unittest.TestCase):
     revise = supervision.Supervision.revise
     finish = supervision.Supervision.finish
 
+    def test_strategy_cannot_skip_comparison_or_relabel_a_child(self):
+        self.start_tree()
+        for mode in ("strategy", "experiment"):
+            self.revise("old", "Try the preferred route", mode=mode)
+            self.refuse_record()
+
+    def test_expanding_open_discovery_through_a_child_needs_a_fresh_review(self):
+        self.start_tree()
+        card = comparison()
+        card["stage"] = "open"
+        del card["trial"]
+        self.revise("old", "Explore the archive", evaluation=card)
+        self.record()
+        self.change("--claim", "read")
+        self.finish("read")
+        self.tasks["extension"] = supervision.recovery.task("edition", attempt="extension", depends_on=["read"])
+        self.revise("edition", "Try another refinement", plan=["extension"])
+        self.record()
+        self.reject("--brief", "extension")
+        self.reject("--claim", "extension")
+        self.tasks["check"] = supervision.recovery.task("old", attempt="check", role="Strategy reviewer")
+        self.revise("old", "Malformed review", evaluation=dict(card, review={"operation": "check"}))
+        self.refuse_record()
+        self.revise("old", "Preapprove", plan=["check"], evaluation=dict(card, review="check"))
+        self.refuse_record()
+        self.revise("old", "Ask whether a retry is useful", plan=["check"], evaluation=card)
+        self.record()
+        self.change("--claim", "check")
+        self.finish("check")
+        self.reject("--claim", "extension")
+        self.revise("old", "Accept the independent challenge", evaluation=dict(card, review="check"))
+        self.record()
+        self.change("--claim", "extension")
+
+    def test_restarting_the_same_question_cannot_reset_its_review_requirement(self):
+        self.start_tree()
+        card = comparison()
+        card["stage"] = "open"
+        del card["trial"]
+        self.revise("old", "Explore", evaluation=card)
+        self.record()
+        self.change("--claim", "read")
+        self.finish("read")
+        self.revise("edition", "Extend", plan=["more"])
+        self.record()
+        self.reject("--claim", "more")
+        self.revise("old", "Reopen", epoch=2)
+        for key, parent in (("type", "old"), ("edition", "type")):
+            self.revise(key, "Rebind", epoch=2, uses={parent: 2})
+        self.record()
+        self.reject("--claim", "more")
+
+    def test_a_freeze_requires_discovery_and_challenge_returns(self):
+        self.start_tree()
+        self.revise("old", "Use labels only", evaluation=comparison())
+        self.refuse_record()
+
+    def test_unreturned_advocates_or_mismatched_grade_cannot_pick_a_winner(self):
+        self.setUpComparison()
+        self.reject("--claim", "grade")
+        attempt = copy.deepcopy(self.card)
+        select(attempt)
+        self.revise("old", "Skip advocates", evaluation=attempt)
+        self.refuse_record()
+        self.revise("old", "Freeze comparative protocol", mode="strategy", evaluation=self.card)
+        self.save()
+        self.grade("daily")
+        self.revise("old", "Choose against the grade", evaluation=attempt)
+        self.refuse_record()
+
+    def test_a_recycled_or_shared_trial_mandate_is_rejected(self):
+        self.start_tree()
+        self.discover()
+        self.revise("old", "Freeze", evaluation=self.card)
+        trial = self.card["trial"]
+        trial["runs"]["raw"] = "run-rank"
+        self.refuse_record()
+        trial["runs"]["raw"] = "run-raw"
+        self.tasks["grade"]["depends_on"] = []
+        self.refuse_record()
+
+    def test_changed_proof_suspends_dependent_claim_but_allows_a_pause(self):
+        self.setUpComparison()
+        self.grade("rank")
+        select(self.card)
+        self.revise("old", "Ranking led")
+        self.record()
+        (self.root / "run-raw.txt").write_text("Changed result")
+        self.reject("--brief", "read")
+        self.reject("--claim", "read")
+        self.assertEqual(self.inspect()["operations"]["parallel"], "eligible")
+        self.policy["state"] = "paused"
+        self.record()
+
+    def discover(self):
+        for key in ("catalog-1", "quality", "identity", "old"):
+            self.revise(key, "Allow discovery and the full trial", limit=16)
+        self.tree["catalog-1"]["decision"]["by"] = "coordinator"
+        self.card = comparison()
+        trial = self.card["trial"]
+        roles = {"discover": "scout", "challenge": "reviewer", "grade": trial["grader"]}
+        roles.update({op: self.card["options"][k]["advocate"] for k, op in trial["runs"].items()})
+        for op, role in roles.items():
+            self.tasks[op] = supervision.recovery.task("old", attempt=op, role=role, mandate="Research " + op)
+        self.tasks["grade"]["depends_on"] = list(trial["runs"].values())
+        self.tree["old"]["plan"] = ["discover", "challenge"]
+        self.record()
+        for op in ("discover", "challenge"):
+            self.change("--claim", op)
+            self.finish(op)
+        self.tree["old"]["plan"] = list(roles)
+
+    def grade(self, winner):
+        results = {}
+        for name, op in self.card["trial"]["runs"].items():
+            self.change("--claim", op)
+            self.finish(op)
+            results[op] = "best" if name == winner or (isinstance(winner, tuple) and name in winner) else "behind"
+        self.change("--claim", "grade")
+        self.finish("grade", json.dumps(dict(decision="old", epoch=1, trial="T1", results=results)))
+
     def setUpComparison(self):
         self.start_tree()
-        self.card = comparison()
-        self.revise("old", "Freeze comparative protocol", evaluation=self.card)
+        self.discover()
+        self.revise("old", "Freeze comparative protocol", mode="strategy", evaluation=self.card)
         self.revise("edition", "Await selection", mode="delivery")
         self.record()
 
@@ -57,17 +181,19 @@ class Comparisons(unittest.TestCase):
         self.reject("--claim", "read")
         self.assertEqual(self.inspect()["operations"]["parallel"], "eligible")
         self.assertEqual(self.inspect()["strategy"]["old"]["evaluation"], self.card)
+        self.grade("rank")
         select(self.card)
         self.revise("old", "Ranking beat daily summaries")
         self.record()
         self.assertNotIn("evaluation", str(self.inspect("--brief", "read")))
         self.change("--claim", "read")
         self.card = comparison()
-        self.card["trial"]["id"] = "T2"
+        self.card["stage"] = "open"
+        del self.card["trial"]
         self.card["options"]["new"] = rival("scout", "calendar joins")
         self.revise("old", "New alternative", evaluation=self.card)
         self.refuse_record()
-        self.revise("old", "Reopen comparison", epoch=2)
+        self.revise("old", "Reopen comparison", epoch=2, mode="discovery")
         self.record()
         self.finish("read")
         self.assertEqual(self.inspect()["strategy"]["edition"]["status"], "stale")
@@ -79,6 +205,8 @@ class Comparisons(unittest.TestCase):
         select(record)
         self.revise("old", "Pick now", evaluation=record)
         self.refuse_record()
+        del self.tree["old"]["evaluation"]
+        self.discover()
         record = comparison()
         self.revise("old", "Freeze", evaluation=record)
         self.record()
@@ -88,6 +216,7 @@ class Comparisons(unittest.TestCase):
 
     def test_common_evidence_independence_consent_and_ties(self):
         self.setUpComparison()
+        self.grade("daily")
         for change in (
             lambda c: c["options"]["rank"].update(trial="other"),
             lambda c: c["options"]["daily"].update(state="parked"),
@@ -122,11 +251,13 @@ class Comparisons(unittest.TestCase):
 
     def test_tie_requires_frozen_rule_and_surprising_choice_needs_owner_response(self):
         self.start_tree()
+        self.discover()
         card = comparison()
         card.update(surprise="high", impact="Reader must leave the application")
         card["trial"]["tie"] = "Fewest calls among tied leaders"
         self.revise("old", "Freeze", evaluation=card)
         self.record()
+        self.grade(("daily", "rank"))
         select(card)
         card["options"]["daily"]["result"] = "best"
         card.update(basis="tiebreak", surprise="low")
@@ -149,6 +280,10 @@ class Comparisons(unittest.TestCase):
         self.card["stage"] = "open"
         self.revise("old", "Withdraw freeze")
         self.refuse_record()
+        self.card["stage"] = "frozen"
+        self.revise("old", "Freeze comparative protocol")
+        self.save()
+        self.grade(("raw", "daily", "rank"))
         self.card.update(stage="inconclusive")
         for o in self.card["options"].values():
             o.update(state="tested", trial="T1", result="best")
@@ -161,6 +296,9 @@ class Comparisons(unittest.TestCase):
         self.revise("old", "New study", epoch=2)
         self.refuse_record()
         new["trial"]["id"] = "T2"
+        self.refuse_record()  # earlier evidence cannot count as new discovery
+        new["stage"] = "open"
+        del new["trial"]
         self.record()
         self.assertEqual(self.inspect()["strategy"]["edition"]["status"], "stale")
         self.reject("--claim", "read")
@@ -176,6 +314,8 @@ class Comparisons(unittest.TestCase):
         self.record()
         self.revise("edition", "Treat delivery as a pilot", mode="experiment")
         self.refuse_record()
+        self.revise("edition", "Keep delivery", mode="delivery")
+        self.discover()
         self.revise("edition", "Wait for evidence", mode="delivery")
         self.revise("old", "Freeze the test", evaluation=comparison())
         self.record()
@@ -196,6 +336,7 @@ class Comparisons(unittest.TestCase):
 
     def test_new_direction_cannot_rewrite_a_previous_grade(self):
         self.setUpComparison()
+        self.grade("rank")
         select(self.card)
         self.revise("old", "Ranking won")
         self.record()
@@ -218,7 +359,8 @@ class Comparisons(unittest.TestCase):
     def test_effort_has_no_package_quota_and_cannot_override_a_real_limit(self):
         self.start_tree()
         card = comparison()
-        card["effort"] = "medium"
+        card.update(effort="medium", stage="open")
+        del card["trial"]
         for key, node in self.tree.items():
             self.revise(key, "Allow thirteen claims across the entire study", limit=13)
         self.tree["catalog-1"]["decision"]["by"] = "coordinator"
@@ -239,6 +381,7 @@ class Comparisons(unittest.TestCase):
 
     def test_ceiling_is_inconclusive_and_owner_direction_is_scoped(self):
         self.setUpComparison()
+        self.grade(("raw", "daily", "rank"))
         select(self.card)
         for option in self.card["options"].values():
             option["result"] = "best"

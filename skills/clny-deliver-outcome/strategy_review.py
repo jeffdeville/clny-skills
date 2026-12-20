@@ -27,8 +27,10 @@ def check_options(card):
     options = card.get("options")
     require(isinstance(options, dict) and card["baseline"] in options, "name a baseline")
     trial = card.get("trial")
-    if trial is not None:
+    if "trial" in card:
         fields(trial, "id consumer cases rule grader tie")
+    if card["stage"] == "frozen":
+        require(isinstance(trial, dict) and isinstance(trial.get("runs"), dict), "name trial operations")
     if card["stage"] in ("frozen", "selected"):
         require(card["effort"] != "none", "cannot run a skipped comparison")
         require(trial, "freeze a shared test")
@@ -94,6 +96,8 @@ def validate(node, previous):
             "unknown strategy stage")
     require(card["effort"] in ("none", "medium", "high"), "unknown effort")
     require(card["surprise"] in ("low", "medium", "high"), "unknown surprise")
+    if "review" in card:
+        fields(card, "review")
     check_options(card)
     check_choice(card)
     if prior:
@@ -146,12 +150,18 @@ def check_trial_ids(policy, history):
                     "use a new trial ID after reopening")
 
 
-def pending(key, nodes, seen):
-    """Follow all declared premises, including dependencies outside the parent chain."""
+def waiting(key, nodes, op, mode, seen):
+    """Only the named trial or initial discovery can proceed through an open choice."""
     if key in seen:
         return False
     seen.add(key)
     node = nodes[key]
-    if "evaluation" in node and node["evaluation"]["stage"] not in ("selected", "directed"):
-        return True
-    return any(pending(source, nodes, seen) for source in node["uses"])
+    card = node.get("evaluation")
+    if card and card["stage"] not in ("selected", "directed"):
+        trial = card.get("trial", {})
+        if card["stage"] == "frozen":
+            if op not in trial.get("runs", {}).values() and op != trial.get("grade"):
+                return True
+        elif card["stage"] != "open" or mode not in ("discovery", "evaluation"):
+            return True
+    return any(waiting(source, nodes, op, mode, seen) for source in node["uses"])

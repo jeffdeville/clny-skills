@@ -110,7 +110,7 @@ class WorkMap(unittest.TestCase):
         self.checkpoint.write_text(f"History head {self.head}\n")
         self.policy["basis"] = self.inspect("--basis")["basis"]
         self.save()
-        self.change("--adopt")
+        self.change("--adopt", "--fixed")
 
     def refresh(self):
         return self.inspect(

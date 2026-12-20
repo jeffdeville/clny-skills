@@ -41,8 +41,11 @@ class Supervision(unittest.TestCase):
 
     def start_tree(self):
         root = "catalog-1"
-        self.change("--adopt")
         self.tree = self.policy["investigations"] = {root: manager("coordinator")}
+        self.policy["operations"] = {}
+        self.save()
+        self.change("--adopt")
+        self.tree[root]["decision"] = decision("coordinator", "Delegate narrower questions")
         parent = root
         children = []
         for name in ("quality", "identity", "old", "type", "edition"):
@@ -69,9 +72,9 @@ class Supervision(unittest.TestCase):
         self.save()
         self.change("--record", "Review evidence and remaining work")
 
-    def finish(self, key):
+    def finish(self, key, content=None):
         proof = self.root / (key + ".txt")
-        proof.write_text("Confirmed " + key)
+        proof.write_text(content or "Confirmed " + key)
         op = self.tasks[key]
         receipt = key + ".json"
         (self.root / receipt).write_text(json.dumps(dict(run="demo", operation=key,

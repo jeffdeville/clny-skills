@@ -3,7 +3,7 @@ name: clny-deliver-outcome
 description: >-
   Coordinate a delegated business outcome across multiple investigations or changes. Use when the owner delegates choosing and pursuing the work needed for an outcome, or explicitly requests nested delivery loops. Experimental outcome workflow. Route a bounded change, review or ordinary question directly to its existing workflow.
 metadata:
-  version: "0.19.0"
+  version: "0.20.0"
   status: draft
 ---
 
@@ -17,7 +17,7 @@ Apply [Write for humans](../clny-write-for-humans/SKILL.md) to every reader-faci
 
 Act as Foreman. Apply [Foreman decisions](foreman.md) at intake, on every reply and before any proposed stop. Preserve advice-only and plan-only boundaries. Honor cancellation or pause immediately.
 
-On every wake with a local journal, run the [recovery check](recovery.md) before choosing work. Reconcile outstanding claims first. Use a verified worker brief and claim the operation before delegating on an adopted journal. Preserve the manual route for other journals. Never infer permission to migrate or restart work from a recovered assignment.
+On every wake with a local journal, run the [recovery check](recovery.md) before choosing work. Reconcile outstanding claims first. Use a verified worker brief and claim the operation before delegating on an adopted journal. Resume interrupted work with the pinned workflow. For incompatible research follow the [fresh-run policy](recovery.md#when-the-workflow-changes). Keep the old run intact. Never convert it in place, silently switch to manual supervision or infer permission to restart. An existing hold applies equally to any successor.
 
 At intake, check [mobile visibility and placement](journal.md#keep-the-replay-current). For an authorized run, use its approved local journal wherever it lives. Supply the current grant on its first external checkpoint so registration happens automatically. On resume, check the existing binding before [registering in place](mobile.md#register-a-journal-in-place). Keep private work in its approved location.
 
@@ -35,7 +35,7 @@ For a material gap in standing policy, invoke [Configure](../clny-configure/SKIL
 
 ## Run a parent iteration
 
-**First decide who needs to choose.** Use [recursive investigations](investigate.md) when a smaller question needs its own decisions about what to explore or do after a result. A lead runs this same loop and chooses within the delegated allowance. A fixed task has a defined return. Never use numeric depth to choose a skill. At every consequential open fork or plateau, have that question’s Foreman run [Evaluate Strategies](../clny-evaluate-strategies/SKILL.md) before committing. Delegate credible rivals under one comparison. In advice-only mode name the proposed advocate for each approach and the independent grader without dispatching anyone. Record [the evaluation](evaluation.md) and request [strategic oversight](oversight.md) before renewing. A child result cannot choose the parent strategy. On a new adopted research run, record the [supervision tree](supervision.md) before claims. Keep one writer and shared authority.
+**First decide who needs to choose.** Use [recursive investigations](investigate.md) when a smaller question needs its own decisions about what to explore or do after a result. A lead runs this same loop and chooses within the delegated allowance. A fixed task has a defined return. Never use numeric depth to choose a skill. At every consequential open fork or plateau, have that question’s Foreman run [Evaluate Strategies](../clny-evaluate-strategies/SKILL.md) before committing. Delegate credible rivals under one comparison. In advice-only mode name the proposed advocate for each approach and the independent grader without dispatching anyone. Record [the evaluation](evaluation.md) and request [strategic oversight](oversight.md) before renewing. A child result cannot choose the parent strategy. For open research, adopt the [supervision tree](supervision.md) at the start. Use an open evaluation at every consequential choice, including when you still need discovery. Require an independent scout and challenge before freezing, distinct delegated advocates and a separate grader before selecting. Recheck original briefs and returns. Independent verification alone leaves exploration unproven. After a plateau, require a fresh challenge and supervisor decision before another refinement anywhere under the question. Keep one writer and shared authority.
 
 - Split only where a question or deliverable has its own evidence and can be resumed independently. Map dependencies, shared contracts and integration checks. Choose the work most likely to remove a consequential uncertainty or unblock another result. Track cumulative time, cost and remaining authority across children. Bound parallel work by actual capacity, permissions and conflicts.
 - Give each child a linked journal, owner, bounded mandate, parent baseline and revision, inputs, guidance, exclusions, disproof test, stop rule and permitted writes. For independent edits use isolated worktrees on identified bases when supported. Delegate to separate contexts when available and permitted, otherwise run sequentially. Keep shared edits with one owner. Further subdivision needs the same checks and a strictly smaller scope.

@@ -91,6 +91,8 @@ def validate_tree(policy, prior, parents, effects):
     for key, node in nodes.items():
         parent = parents[key]
         validate_node(key, node, parent, nodes)
+        require(node["mode"] not in ("strategy", "experiment") or "evaluation" in node,
+                "declare a comparison before strategy or experiment work")
         strategy_review.validate(node, before.get(key, {}))
         if parent is None:
             require(node["lead"] == policy["owner"], "root decision needs the coordinator")
@@ -110,8 +112,8 @@ def validate_tree(policy, prior, parents, effects):
             require(leads[op] == assignment_leads({op: old}, parents, before)[op],
                     "cannot move a recorded operation to a different lead")
             key = leads[op]
-            if before[key]["mode"] == "delivery":
-                require(nodes[key]["mode"] == "delivery", "keep recorded delivery operations in delivery")
+            if before[key]["mode"] in ("delivery", "evaluation"):
+                require(nodes[key]["mode"] == before[key]["mode"], "preserve delivery and evaluator roles")
     for key, node in nodes.items():
         for op in node["plan"] + node["accepted"]:
             require(leads.get(op) == key, "decision names another lead's operation")
@@ -166,7 +168,7 @@ def review(policy, prior, snapshot, effects, claims, *, held_rows):
             blocked[op] = "reassess"
         elif "return" in effects.get(op, {}):
             continue
-        elif node["mode"] == "delivery" and strategy_review.pending(key, nodes, set()):
+        elif strategy_review.waiting(key, nodes, op, node["mode"], set()):
             blocked[op] = "strategy"
         elif op not in node["plan"]:
             blocked[op] = "unplanned"

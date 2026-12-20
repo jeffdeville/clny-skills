@@ -9,8 +9,10 @@ flowchart TD
     Q[What choice remains?] --> D{Owner fixed it?}
     D -->|Yes| V[Record scope and verify assumptions]
     D -->|No| S[Discover mechanisms and challenge omissions]
-    S --> F[Freeze common tests and assign advocates]
-    F --> G[Grade independently]
+    S --> Evidence[Check scout and challenger returns]
+    Evidence --> F[Freeze common tests and assign advocates]
+    F --> Returns[Verify every advocate return]
+    Returns --> G[Match the independent scorecard]
     G --> C{Enough evidence?}
     C -->|No| H{Useful test permitted?}
     H -->|Yes| S

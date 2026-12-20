@@ -3,7 +3,7 @@ name: clny-evaluate-strategies
 description: >-
   Discover, delegate and test competing ways to achieve an outcome. Use at substantial kickoff, consequential forks, failed assumptions and plateaus or for standalone strategy advice. Shared decision step before committing to an approach in clny-deliver-outcome or implementation planning.
 metadata:
-  version: "0.19.0"
+  version: "0.20.0"
   status: draft
 ---
 
@@ -40,5 +40,7 @@ Record low and continue. Flag medium and ask when the answer changes direction. 
 ## Return the decision
 
 Even in a short advice-only plan, pair each viable approach with the role that would advocate it and identify the separate grader. Distinguish proposed roles from actual assignments. Give the caller a concise comparison of mechanism, owner, prediction, common results, contrary evidence, disposition and reopening trigger for each option. State what is decided, who decided it, the strongest remaining objection, surprise assessment, pending questions, costs, limitations and next discriminating test. Keep a selection separate from authority to act.
+
+On a supervised run, [bind the evidence](../clny-deliver-outcome/evaluation.md#evidence-for-this-example) before testing. Require completed discovery and challenge assignments, a different advocate operation for each viable option and a separate grader using their verified returns. A named role or a successful independent check of a single method cannot establish a comparison. Missing evidence leaves the question open or inconclusive. Use the [fresh-run policy](../clny-deliver-outcome/recovery.md#when-the-workflow-changes) if the workflow changed.
 
 For delivery, update the existing criterion notebook and [supervision record](../clny-deliver-outcome/evaluation.md) at each change. Link permitted evidence and the reason for each consequential decision in the [work map](../clny-deliver-outcome/work-map.md#follow-an-update). Keep withheld evidence private. Standalone advice returns the same reasoning directly without opening a run.
