@@ -73,6 +73,8 @@ A replacement should be able to identify the first safe operation without the tr
 
 ## Check a proposed transition
 
+For a supervised dispatch include the lead's current [decision](supervision.md) as `strategy` in the snapshot. An absent field keeps older standalone snapshots readable. This check validates the choice and rival fields only when supplied. The adopted run's recovery command checks the supervision tree, limits and actual operation. Neither command judges the quality of an alternative.
+
 For a contested close or replay across iterations, derive this disposable JSON snapshot from the record. Run [check_transition.py](check_transition.py) with Python 3 and the snapshot path. Without Python, check the same invariants manually. Resolve contradictions before acting. Never persist a competing source of truth.
 
 ```json

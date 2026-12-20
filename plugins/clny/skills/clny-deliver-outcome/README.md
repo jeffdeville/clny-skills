@@ -2,6 +2,10 @@
 
 Use this optional workflow when you want Colony to decide which investigations and changes will achieve a business result. It coordinates the existing [change workflow](../clny-plan-requirements/README.md). Routine edits and reviews keep their current route.
 
+At substantial kickoff and consequential forks the Foreman [compares strategies](../clny-evaluate-strategies/README.md). If the options are unclear, start with [strategy discovery](discover.md). A [child Foreman](investigate.md) can decide which evidence to seek next, change course or stop within an agreed allowance. A reader checking one receipt needs only a task. [Strategic reviews](oversight.md) compare continued work against competing uses of the same effort. [Local supervision records](supervision.md) make these decisions recoverable across interruptions.
+
+**If work stops**, resume with the pinned workflow. If the research rules change, [keep the old run intact](recovery.md#when-the-workflow-changes). An authorized successor can carry the evidence into a fresh investigation. The prior team's recommended next step remains open to challenge.
+
 Try this with a disposable project and synthetic records.
 
 > Run clny-deliver-outcome. Choose and implement a way to make library catalog search faster without losing relevant books. You may run local trials and publish to our test issues. Leave changes in draft PRs. Use only our test repository and local tools. No merges.
@@ -13,13 +17,29 @@ flowchart TD
     A[Check current tracker, decisions, journal and Git] --> W{Ownership and effects clear?}
     W -->|No| X[Hold affected work and reconcile receipts]
     X --> A
-    W -->|Yes| B[Check project visibility and open or resume the parent journal]
+    W -->|Yes| Pin{New work or same pinned workflow?}
+    Pin -->|Yes| B[Check visibility and open or resume the journal]
+    Pin -->|No| Stop[Keep old run intact and reconcile]
+    Stop -->|Authorized transfer of open question| B
     B --> C[Challenge each criterion and check guidance]
     C -->|Standing rule missing| D[Focused Configure]
     D --> C
-    C -->|Ready| E[Open child iteration]
+    C -->|Ready| Fork{Consequential choice?}
+    Fork -->|Yes| Compare[Require discovery, challenge and a shared trial]
+    Compare --> Scope{Who chooses the next action?}
+    Fork -->|No| Scope
+    Scope -->|Defined task| E[Open child iteration]
+    Scope -->|Independent question| Lead[Authorize a narrower lead and allowance]
+    Lead --> Options{Known approaches?}
+    Options -->|No| Scout[Discover credible alternatives]
+    Scout --> Choice[Child lead chooses a comparison]
+    Options -->|Yes| Choice
+    Choice --> E
     E --> F[Investigate or implement and review]
     F --> G[Record child return in the private journal]
+    G --> Decide{What can change the outcome?}
+    Decide -->|Local follow-up within allowance| Choice
+    Decide -->|Broken premise or renewal| C
     G --> T{Material milestone?}
     T -->|Yes| U[Reconcile tracker and verify required updates before readiness]
     T -->|No| R[Append decision and preserve prior owner]

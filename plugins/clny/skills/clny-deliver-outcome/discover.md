@@ -1,0 +1,11 @@
+# Discover strategies when the options are unknown
+
+Use this procedure inside [Evaluate Strategies](../clny-evaluate-strategies/SKILL.md) for open strategy questions. Return the evidence to the Foreman who owns the choice.
+
+Use this workflow for an unfamiliar problem, an unexplained plateau or a material change in what appears feasible. The deliverable is a defensible set of approaches and gaps. The parent owns the decision to begin testing.
+
+1. Define the outcome, non-negotiable constraints, available sources, time or effort limit and what discovery could change. Start the scout with neutral facts. Preserve owner choices. Withhold favored mechanisms, the last experiment and its conclusion until the first assessment is recorded.
+2. Identify genuinely different ways to achieve the result. Include a simple baseline and look for a mechanism the current team might overlook. Consider primary research, observed competing products, practitioners, emerging tools and adjacent fields. Pursue only permitted sources. A product claim is a lead. Check who published it, what was measured, relevant counterevidence and the gap to the actual operating conditions. Record dates and links. If restricted to local material, say which families remain unexamined.
+3. If a line of inquiry has its own consequential choices, [delegate that narrower question](investigate.md). A source lookup remains a task. For example, donated catalogs may use inconsistent names. A scout could investigate how archivists match variant titles or how logistics teams reconcile changing labels. Compare their mechanisms against the existing identifier lookup. Changing punctuation repeatedly explores one mechanism.
+4. Return each plausible mechanism with feasibility, strongest evidence against it, uncertainties, the cheapest distinguishing test and what outcome would change the ranking. Include rejected paths and why, gaps and actual effort. Do not manufacture rivals or discard inconclusive results.
+5. The parent chooses to test when a feasible comparison could change a decision and further searching is unlikely to change which comparison comes first. Record why. If the allowance expires first, report incomplete discovery and the most consequential missing evidence. If a promising path fails or the field changes, reconsider the specific gap. Do not reopen every source by default.

@@ -8,6 +8,8 @@ For phone access over Tailscale, see the [private work map viewer](mobile.md). I
 
 ## Follow an update
 
+For a strategy decision use one stable block. Use the Strategy indicator's `status` for Discovery, Comparing, Needs challenge, Inconclusive, Owner directed or Selected. On a plateau, show what stopped changing and which other approach is still available. Label the actual scout, challenger, advocates and grader by responsibility in the approved role summaries. Distinguish a proposed role from an assignment with a return. Use the permitted explanation to show who chose the next step and what that choice changed. Explain why this choice arose, how each mechanism works, who investigated it, the common test and why each alternative won, lost or remains open. Add the surprise assessment and pending decision where relevant. Use existing strategy and trade-off indicators with their own permitted explanations or links. Amend the account after steering. Never export the private evaluation or blind answers.
+
 When the next step needs the owner's answer, set the optional boolean `work_map.awaiting_input` to `true` at that checkpoint. Record the question in the permitted account. Clear the flag at the next checkpoint after the answer. The phone uses this signal to distinguish waiting from ordinary open work. A pause alone gives no such signal.
 
 With [project tracking](tracking.md), open **Project records** in the overview to find an issue and follow its linked blocks. Select a block or assignment to compare the last recorded owner, priority, criteria, publication status and PR revisions with its journal and commits. Check the timestamp against live records before acting. A matching head shows a mapped commit only. Withheld assignments suppress the tracker panel for the run.
@@ -25,6 +27,8 @@ Read the named code at the full commit ID in the right repository, its callers a
 For a decision or review, follow [block decisions and integration](integration.md). Keep draft requests separate from owner instructions.
 
 ## Capture it once
+
+For [nested investigations](investigate.md), give each consequential decision a step and use the visible responsibility and context fields for who decided and why. In the parent account explain competing approaches, the change in priority, remaining uncertainty and any condition for renewal. Show how the child changed the parent decision. Keep assignment parentage in the journal. A reporting link alone never creates an `after` dependency. Update the overview on a changed objective or pause. Use approved summaries only. The private control tree is excluded from the public map.
 
 Use one local run directory per outcome. Use the existing [journal](journal.md) as authority. The optional versioned `work_map` object belongs at the top level of that journal, alongside `iterations`. Start new local journals with `"work_map": {"version": 1}`. Keep it through every subsequent update. Authorize only material appropriate to the run’s readers. No transcripts, credentials, raw traces or private controls. The separate replay HTML omits the local annotations.
 

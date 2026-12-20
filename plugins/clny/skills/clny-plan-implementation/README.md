@@ -2,6 +2,8 @@
 
 Use `clny-plan-implementation` when the intended outcome is established and delivery needs coordination. It gives the implementer a detailed plan and gives the owner a short decision brief showing what the independent assessment found, the effort at stake and any choice that needs their judgment.
 
+For unresolved consequential alternatives use [Evaluate Strategies](../clny-evaluate-strategies/README.md). Reuse an existing comparison when its assumptions still hold. Preserve owner choices and distinguish proposed trials from observed results.
+
 ```mermaid
 flowchart TD
     O[Read accepted intent and existing work] --> A[Fresh strategist reads objectives and constraints]
@@ -11,7 +13,7 @@ flowchart TD
     A --> B[Read charter ambition, planning practices and ADRs]
     B --> C[Justify ownership and reassess patterns before copying]
     C --> D[Record an independent assessment]
-    D --> E[Original chat compares findings with earlier proposals]
+    D --> E[Evaluate competing strategies for unresolved choices]
     E --> F{Does a material tradeoff need the owner?}
     F -->|Yes| G[Explain the options and their costs to the owner]
     G --> H[Settle the plan]
