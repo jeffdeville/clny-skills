@@ -8,6 +8,8 @@ Preserve the original request, requested mode, consumer, contract revision, cons
 
 For every material criterion, including unchanged guarantees such as privacy, give a fresh challenger its criterion, constraints, sources and common facts. Withhold the preferred solution, earlier conclusions and scoring answers. Save its first assessment, possible missing requirement, cheapest credible rival, distinguishing test and minimum meaningful gain **before** revealing the incumbent rationale and trial history. Then reconcile disagreements against the same conditions, preserving applicable trials. Retest only changed premises. If independence is unavailable, continue safe work and expose the missing verdict. Before committing to a solution, check every notebook for a named challenger and first assessment. If a claim has no real design choice, challenge the cheapest way to falsify it. Return omissions to the challenger. Never label an author's second pass independent.
 
+Use [Evaluate Strategies](../clny-evaluate-strategies/SKILL.md) for consequential choices. Reuse the challenger’s independent first pass. Test the strongest versions of all credible alternatives together. On any material redirection check what the owner would expect before renewing work.
+
 ### Criterion notebook
 
 Copy these headings within the journal and fill them with specific evidence or explicit unknowns. Link shared facts once.
@@ -40,6 +42,8 @@ Before any dispatch check the recorded control state, scope and release conditio
 4. Execute the next unfinished authorized action now, verify what happened and checkpoint it. Continue independent work while a question is pending. On a terminal replay report the existing result once and return without another iteration. Reopen only for changed evidence or a new authorized request.
 
 ## Decide whether to continue
+
+Apply [strategic oversight](oversight.md) at every level. Give decisions about narrower outcomes to [child Foremen](investigate.md). Consume their synthesis and inspect primary evidence where consequential. Review the current choice against sibling priorities before renewing investment. A changed premise in a retry is necessary but does not establish priority. If plausible approaches are missing, commission bounded [discovery](discover.md). Respect the original authorization when applying these rules.
 
 Track paid and committed amounts once across all workers and retries. Check the remaining cap before dispatch. Keep unknown metering explicit. If a possible charge cannot be bounded within authority, hold it and pursue affordable alternatives. Compare a proposed retry with previous inputs, method and failure. Require a changed premise and a bounded attempt with a disproof test. After repeated unchanged failures switch approach or seek independent exhaustion review. Never spin on reminders.
 

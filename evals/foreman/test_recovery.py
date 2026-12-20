@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -106,6 +107,40 @@ class Recovery(unittest.TestCase):
         self.assertFalse(run.stdout)
         self.assertNotIn("Traceback", run.stderr)
 
+    def test_open_research_cannot_adopt_without_supervision(self):
+        self.reject("--adopt")
+        self.change("--adopt", "--fixed")
+        self.policy["investigations"] = {}
+        self.save()
+        self.reject("--record", "Convert an existing run")
+
+    def test_staged_mobile_reader_can_display_an_adopted_run_without_a_writer(self):
+        self.change("--adopt", "--fixed")
+        stage = self.root / "viewer"
+        stage.mkdir()
+        program = (
+            "import sys, shutil, pathlib; sys.path.insert(0, sys.argv[1]); import mobile_service; "
+            "[shutil.copyfile(pathlib.Path(sys.argv[1]) / item, item) for item in mobile_service.FILES]"
+        )
+        subprocess.run([sys.executable, "-B", "-c", program, str(SKILL)], cwd=stage, check=True)
+        read = ("import recover, sys, pathlib; "
+                "view = recover.review_view(pathlib.Path(sys.argv[1]), sys.argv[2])[0]; "
+                "assert view['head'] == sys.argv[2]")
+        subprocess.run([sys.executable, "-B", "-c", read, str(self.root), self.head], cwd=stage, check=True)
+
+    def test_another_writer_cannot_take_over_even_fixed_work(self):
+        self.change("--adopt", "--fixed")
+        folder = self.root / "copy"
+        copy = shutil.copytree(SKILL, folder / SKILL.name, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(SKILL.parent / "clny-evaluate-strategies", folder / "clny-evaluate-strategies")
+        (copy / "evaluation.md").write_text("Different comparison rules")
+        for args in (["--brief", "read"], ["--claim", "read", "--head", self.head, "--owner", "coordinator"]):
+            result = subprocess.run([sys.executable, "-B", str(copy / "recover.py"), str(self.root), *args],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("pinned writer", result.stderr)
+        self.change("--claim", "read")
+
     def proof(self):
         (self.root / "ack.json").write_text(
             json.dumps(
@@ -121,7 +156,7 @@ class Recovery(unittest.TestCase):
         )
 
     def test_ambiguous_inputs(self):
-        self.change("--adopt")
+        self.change("--adopt", "--fixed")
         self.reject("--through", "1", "--check")
         data = self.control.read_text()
         for field in ('"state": "active"', '"holds": ["archive"]', '"cost_cents": 0'):
@@ -137,7 +172,7 @@ class Recovery(unittest.TestCase):
         self.reject("--finish", "read", "ack.json")
 
     def test_stable_findings(self):
-        self.change("--adopt")
+        self.change("--adopt", "--fixed")
         self.journal["iterations"][1]["findings"].append(
             dict(text="Missing identifier", criterion="Coverage")
         )
@@ -149,10 +184,10 @@ class Recovery(unittest.TestCase):
     def test_alias_attempt(self):
         self.policy["operations"]["alias"] = task()
         self.save()
-        self.reject("--adopt")
+        self.reject("--adopt", "--fixed")
 
     def test_wrong_receipt(self):
-        self.change("--adopt")
+        self.change("--adopt", "--fixed")
         self.change("--claim", "read")
         self.reject("--finish", "read", "result.md")
         (self.root / "effect.txt").write_text("OK")
@@ -174,10 +209,10 @@ class Recovery(unittest.TestCase):
 
     def test_frozen_prefix_and_versioned_replay(self):
         source = self.legacy / "00000001.json"
-        self.change("--adopt")
+        self.change("--adopt", "--fixed")
         self.assertEqual(sha(source), self.first)
         self.assertEqual(self.inspect("--through", "1")["mode"], "historical")
-        self.reject("--adopt")
+        self.reject("--adopt", "--fixed")
         old = subprocess.run(
             self.replay + ["--record", "Replay", "--head", self.first], capture_output=True, text=True
         )
@@ -205,7 +240,7 @@ class Recovery(unittest.TestCase):
         for key, item in self.policy["operations"].items():
             item["attempt"] = key
         self.save()
-        self.change("--adopt")
+        self.change("--adopt", "--fixed")
         states = self.inspect()["operations"]
         self.assertEqual({k for k, v in states.items() if v == "eligible"}, {"read"})
         self.assertEqual(states["related"], "dependency")
@@ -220,7 +255,7 @@ class Recovery(unittest.TestCase):
     def test_simultaneous_wakes_lost_reply_and_return(self):
         self.policy["operations"]["another"] = task(attempt="read-2")
         self.save()
-        self.change("--adopt")
+        self.change("--adopt", "--fixed")
         args = ["--owner", "coordinator", "--head", self.head, "--claim", "read"]
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(lambda x: self.cli(*args), range(2)))
@@ -243,7 +278,7 @@ class Recovery(unittest.TestCase):
         self.reject("--claim", "another")
 
     def test_lost_external_receipt_is_not_an_invitation_to_retry(self):
-        self.change("--adopt")
+        self.change("--adopt", "--fixed")
         old = self.head
         self.change("--claim", "read")
         self.anchor.write_text(old)
@@ -253,7 +288,7 @@ class Recovery(unittest.TestCase):
         self.assertEqual(self.inspect()["pending"], ["read"])
 
     def test_policy_change_and_journal_advance(self):
-        self.change("--adopt")
+        self.change("--adopt", "--fixed")
         self.policy["state"] = "paused"
         self.save()
         self.reject("--claim", "read")
@@ -270,7 +305,7 @@ class Recovery(unittest.TestCase):
     def test_missing_receipts_and_unknown_budget(self):
         self.policy["remaining_cents"] = None
         self.save()
-        self.change("--adopt")
+        self.change("--adopt", "--fixed")
         self.reject("--claim", "read")
         self.anchor.unlink()
         self.reject()
@@ -278,8 +313,8 @@ class Recovery(unittest.TestCase):
         self.reject()
 
     def test_unknown_control_and_stale_writer(self):
-        self.assertEqual(self.cli("--adopt", "--head", self.head, "--owner", "other").returncode, 2)
-        self.change("--adopt")
+        self.assertEqual(self.cli("--adopt", "--fixed", "--head", self.head, "--owner", "other").returncode, 2)
+        self.change("--adopt", "--fixed")
         self.assertEqual(
             self.cli("--claim", "read", "--head", self.first, "--owner", "coordinator").returncode, 2
         )
@@ -296,18 +331,18 @@ class Recovery(unittest.TestCase):
         for path in ["../outside", str(outside), "link"]:
             self.policy["operations"]["read"]["sources"] = {path: sha(outside)}
             self.save()
-            self.reject("--adopt")
+            self.reject("--adopt", "--fixed")
         self.outcome.write_text("drift")
         self.reject()
 
     def test_tamper_successor(self):
-        self.change("--adopt")
+        self.change("--adopt", "--fixed")
         entry = self.legacy / "v2/00000001.json"
         entry.write_text(entry.read_text().replace("coordinator", "someone"))
         self.reject()
 
     def test_transfer_requires_explicit_prior_owner(self):
-        self.change("--adopt")
+        self.change("--adopt", "--fixed")
         self.change("--claim", "read")
         self.policy["owner"] = "replacement"
         self.save()
@@ -320,14 +355,14 @@ class Recovery(unittest.TestCase):
         self.reject("--record", "Stale writer")
 
     def test_record_cannot_forget_manifest(self):
-        self.change("--adopt")
+        self.change("--adopt", "--fixed")
         self.pin.unlink()
         self.policy["basis"] = self.inspect("--basis")["basis"]
         self.save()
         self.reject("--record", "Refresh")
 
     def test_stale_owner_lock(self):
-        self.change("--adopt")
+        self.change("--adopt", "--fixed")
         (self.root / ".recovery-writer").mkdir()
         self.reject("--claim", "read")
         self.reject("--brief", "read")

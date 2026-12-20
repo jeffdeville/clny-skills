@@ -504,7 +504,9 @@ class Phone(unittest.TestCase):
             for body, headers in [
                 (b"{}", {}),
                 (b"", {"Content-Length": "33000"}),
-                (b"{}", {"Origin": "https://example.org"}),
+                # Reject the Origin header before reading any body. Sending a body
+                # separately can race the server closing an already rejected request.
+                (None, {"Origin": "https://example.org", "Content-Length": "2"}),
             ]:
                 client.request(
                     "POST",
