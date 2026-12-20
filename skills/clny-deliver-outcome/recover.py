@@ -12,6 +12,7 @@ import tempfile
 
 import decision_history as history
 import investigations
+import strategy_review
 import replay
 import work_map
 import tracking
@@ -483,6 +484,8 @@ def recover(args, *, for_review=False, locked=False):
               for e in entries if e["event"]["kind"] == "claim"}
     memory, blocked, bindings = investigations.review(
         policy, last.get("control", {}), snapshot, effects, claims, held_rows=blocked_rows)
+    if memory and args.record is not None:
+        strategy_review.check_trial_ids(policy, entries)
     if memory and not args.write and not for_review:
         report["strategy"] = memory
     statuses = classify(root, snapshot, policy, effects, blocked)

@@ -21,7 +21,7 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 Blocking: no. Evaluate Strategies compares alternatives before a consequential commitment. Deliver Outcome can retain the comparison, owner direction and unresolved alternatives in the same supervised journal.
 
-Acceptance: No project action. Existing journals remain readable. Use the [new comparison format](../../clny-deliver-outcome/evaluation.md) only with a compatible writer.
+Acceptance: No project action. Manual installs need the new sibling directory alongside the existing skills. Existing journals remain readable. Use the [new comparison format](../../clny-deliver-outcome/evaluation.md) only with a compatible writer.
 
 ## 0.18.0 — 2026-12-19
 

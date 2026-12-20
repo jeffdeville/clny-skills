@@ -104,12 +104,14 @@ def validate(node, previous):
     same_epoch = previous.get("epoch") == node["epoch"]
     if card == prior and same_epoch:
         return
+    if prior and prior["surprise"] == "high" and card["surprise"] != "high":
+        fields(card, "consent")
     if prior and same_epoch:
-        if prior["surprise"] == "high" and card["surprise"] != "high":
-            fields(card, "consent")
-        require(prior["stage"] not in ("directed", "selected"), "advance epoch to revisit a choice")
+        require(prior["stage"] not in ("directed", "selected", "inconclusive"),
+                "advance epoch to revisit a decision")
         require(card["direction"] == prior["direction"], "advance epoch for new direction")
         if prior["stage"] == "frozen":
+            require(card["stage"] != "open", "advance epoch before reopening a freeze")
             require(protocol(prior) == protocol(card), "advance epoch for a different comparison")
             for key, option in prior["options"].items():
                 excluded = option["state"] == "excluded"
@@ -119,6 +121,25 @@ def validate(node, previous):
                                        any(o["state"] == "tested" for o in card["options"].values())):
         require(prior and same_epoch and prior["stage"] == "frozen" and protocol(prior) == protocol(card),
                 "record the same freeze before grading")
+
+
+def check_trial_ids(policy, history):
+    """A new epoch cannot recycle a previously frozen trial, even via an open checkpoint."""
+    for key, node in policy.get("investigations", {}).items():
+        card = node.get("evaluation", {})
+        if card.get("stage") != "frozen":
+            continue
+        for entry in reversed(history):
+            earlier = entry["control"].get("investigations", {}).get(key)
+            if not earlier:
+                break
+            old = earlier.get("evaluation", {})
+            if old.get("stage") != "frozen":
+                continue
+            if earlier["epoch"] == node["epoch"]:
+                break
+            require(identity(old["trial"]["id"]) != identity(card["trial"]["id"]),
+                    "use a new trial ID after reopening")
 
 
 def pending(key, nodes, seen):

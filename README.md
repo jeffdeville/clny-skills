@@ -120,11 +120,11 @@ for skill in "$PWD"/skills/clny-*; do
 done
 ```
 
-Alternatively copy all eight directories into the relevant skills directory; copied installations must be refreshed after updates. Restart the client and verify that all eight names appear. In Codex invoke `$clny-find-requirements`; in Claude Code invoke `/clny-find-requirements`. Automatic selection is also allowed.
+Alternatively copy every directory under `skills/` and refresh the copies after updates. Restart the client and verify all nine skill names appear, including `clny-evaluate-strategies`. In Codex invoke `$clny-find-requirements`; in Claude Code invoke `/clny-find-requirements`. Automatic selection is also allowed.
 
-For project-scoped use, copy all eight directories into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code, following your repository's policy. Avoid duplicate installations of the same names.
+For project-scoped use, copy all nine directories into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code, following your repository's policy. Avoid duplicate installations of the same names.
 
-For linked upgrades, rerun the link loop to pick up missing directories, including `skills/clny-deliver-outcome` and `skills/clny-write-for-humans`. When upgrading from 0.8.x, also link the new `skills/clny-implement-change` directory into each client’s skill root alongside its siblings.
+For linked upgrades, rerun the link loop to pick up missing directories, including `skills/clny-evaluate-strategies`, `skills/clny-deliver-outcome` and `skills/clny-write-for-humans`. When upgrading from 0.8.x, also link the new `skills/clny-implement-change` directory into each client’s skill root alongside its siblings.
 
 To update a linked installation, run `git pull --ff-only` in this checkout and start a fresh client session. Keep the checkout at the same location or recreate its links. Each computer has its own clone and installation; no private tickets, credentials, or machine settings belong in this repo.
 

@@ -63,6 +63,7 @@ class Comparisons(unittest.TestCase):
         self.assertNotIn("evaluation", str(self.inspect("--brief", "read")))
         self.change("--claim", "read")
         self.card = comparison()
+        self.card["trial"]["id"] = "T2"
         self.card["options"]["new"] = rival("scout", "calendar joins")
         self.revise("old", "New alternative", evaluation=self.card)
         self.refuse_record()
@@ -142,6 +143,64 @@ class Comparisons(unittest.TestCase):
         self.card["options"]["daily"] = dict(rival("analyst", "daily rollups"), state="excluded")
         self.revise("old", "Drop a comparison after grading")
         self.refuse_record()
+
+    def test_restart_cannot_regrade_the_same_tie_or_reuse_its_trial_id(self):
+        self.setUpComparison()
+        self.card["stage"] = "open"
+        self.revise("old", "Withdraw freeze")
+        self.refuse_record()
+        self.card.update(stage="inconclusive")
+        for o in self.card["options"].values():
+            o.update(state="tested", trial="T1", result="best")
+        self.revise("old", "No winner")
+        self.record()
+        new = comparison()
+        new["trial"]["tie"] = "Prefer daily"
+        self.revise("old", "Choose after seeing scores", evaluation=new)
+        self.refuse_record()
+        self.revise("old", "New study", epoch=2)
+        self.refuse_record()
+        new["trial"]["id"] = "T2"
+        self.record()
+        self.assertEqual(self.inspect()["strategy"]["edition"]["status"], "stale")
+        self.reject("--claim", "read")
+
+    def test_renaming_delivery_does_not_unblock_its_operations(self):
+        self.setUpComparison()
+        self.revise("edition", "Same operation but call it research", mode="experiment")
+        self.refuse_record()
+
+    def test_new_epoch_does_not_resolve_owner_question(self):
+        self.setUpComparison()
+        self.card.update(surprise="high", impact="Requires leaving the application")
+        self.revise("old", "Consumer mismatch discovered")
+        self.record()
+        self.card["trial"]["id"] = "T2"
+        self.card.update(surprise="low")
+        self.revise("old", "Same impact without consent", epoch=2)
+        self.refuse_record()
+
+    def test_effort_has_no_package_quota_and_cannot_override_a_real_limit(self):
+        self.start_tree()
+        card = comparison()
+        card["effort"] = "medium"
+        for key, node in self.tree.items():
+            self.revise(key, "Allow thirteen claims across the entire study", limit=13)
+        self.tree["catalog-1"]["decision"]["by"] = "coordinator"
+        self.revise("edition", "Test every relevant exception", evaluation=card)
+        for index in range(14):
+            key = f"exception-{index}"
+            self.tasks[key] = supervision.recovery.task("edition", attempt=key)
+            self.tree["edition"]["plan"].append(key)
+        self.record()
+        for index in range(13):
+            self.change("--claim", f"exception-{index}")
+            self.finish(f"exception-{index}")
+        card["effort"] = "high"
+        self.revise("edition", "Deeper challenge")
+        self.record()
+        self.assertEqual(self.inspect()["operations"]["exception-13"], "allowance")
+        self.reject("--claim", "exception-13")
 
     def test_ceiling_is_inconclusive_and_owner_direction_is_scoped(self):
         self.setUpComparison()

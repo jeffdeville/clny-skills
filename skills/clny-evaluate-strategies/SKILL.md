@@ -39,6 +39,6 @@ Record low and continue. Flag medium and ask when the answer changes direction. 
 
 ## Return the decision
 
-Give the caller a concise comparison of mechanism, owner, prediction, common results, contrary evidence, disposition and reopening trigger for each option. State what is decided, who decided it, the strongest remaining objection, surprise assessment, pending questions, costs, limitations and next discriminating test. Keep a selection separate from authority to act.
+Even in a short advice-only plan, pair each viable approach with the role that would advocate it and identify the separate grader. Distinguish proposed roles from actual assignments. Give the caller a concise comparison of mechanism, owner, prediction, common results, contrary evidence, disposition and reopening trigger for each option. State what is decided, who decided it, the strongest remaining objection, surprise assessment, pending questions, costs, limitations and next discriminating test. Keep a selection separate from authority to act.
 
 For delivery, update the existing criterion notebook and [supervision record](../clny-deliver-outcome/evaluation.md) at each change. Link permitted evidence and the reason for each consequential decision in the [work map](../clny-deliver-outcome/work-map.md#follow-an-update). Keep withheld evidence private. Standalone advice returns the same reasoning directly without opening a run.
