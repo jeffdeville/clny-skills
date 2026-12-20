@@ -104,14 +104,13 @@ def validate_tree(policy, prior, parents, effects):
     tasks = policy["operations"]
     leads = assignment_leads(tasks, parents, nodes)
     if before:
-        comparing = any("evaluation" in n for n in nodes.values())
         for op, old in prior["operations"].items():
             require(op in tasks and dict(old, state=tasks[op]["state"]) == tasks[op],
                     "use a fresh operation ID for a changed assignment")
             require(leads[op] == assignment_leads({op: old}, parents, before)[op],
                     "cannot move a recorded operation to a different lead")
             key = leads[op]
-            if comparing and before[key]["mode"] == "delivery":
+            if before[key]["mode"] == "delivery":
                 require(nodes[key]["mode"] == "delivery", "keep recorded delivery operations in delivery")
     for key, node in nodes.items():
         for op in node["plan"] + node["accepted"]:

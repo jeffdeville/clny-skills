@@ -170,6 +170,41 @@ class Comparisons(unittest.TestCase):
         self.revise("edition", "Same operation but call it research", mode="experiment")
         self.refuse_record()
 
+    def test_recorded_delivery_stays_delivery_even_before_the_first_comparison(self):
+        self.start_tree()
+        self.revise("edition", "Deliver the chosen method", mode="delivery")
+        self.record()
+        self.revise("edition", "Treat delivery as a pilot", mode="experiment")
+        self.refuse_record()
+        self.revise("edition", "Wait for evidence", mode="delivery")
+        self.revise("old", "Freeze the test", evaluation=comparison())
+        self.record()
+        self.reject("--claim", "read")
+
+    def test_owner_direction_needs_no_trial_but_cannot_supply_unverified_scores(self):
+        self.start_tree()
+        card = comparison()
+        select(card)
+        card.update(stage="directed", consent="Use ranking for this question")
+        del card["basis"]
+        self.revise("old", "Choose without a trial", evaluation=card)
+        self.refuse_record()
+        card["options"] = comparison()["options"]
+        del card["trial"]
+        self.record()
+        self.assertEqual(self.inspect()["strategy"]["old"]["evaluation"], card)
+
+    def test_new_direction_cannot_rewrite_a_previous_grade(self):
+        self.setUpComparison()
+        select(self.card)
+        self.revise("old", "Ranking won")
+        self.record()
+        select(self.card, "raw")
+        self.card.update(stage="directed", consent="Prefer raw for this question")
+        del self.card["basis"]
+        self.revise("old", "Choose raw", epoch=2)
+        self.refuse_record()
+
     def test_new_epoch_does_not_resolve_owner_question(self):
         self.setUpComparison()
         self.card.update(surprise="high", impact="Requires leaving the application")

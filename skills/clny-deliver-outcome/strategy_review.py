@@ -117,8 +117,12 @@ def validate(node, previous):
                 excluded = option["state"] == "excluded"
                 require(excluded == (card["options"][key]["state"] == "excluded"),
                         "advance epoch and refreeze changed eligibility")
-    if card["stage"] == "selected" or (card["stage"] == "inconclusive" and
-                                       any(o["state"] == "tested" for o in card["options"].values())):
+    if not any(o["state"] == "tested" for o in card["options"].values()):
+        return
+    if card["stage"] == "directed":
+        require(prior and all(prior.get(key) == card.get(key) for key in ("baseline", "trial", "options")),
+                "owner direction may carry forward only unchanged grades and their original comparison")
+    else:
         require(prior and same_epoch and prior["stage"] == "frozen" and protocol(prior) == protocol(card),
                 "record the same freeze before grading")
 
