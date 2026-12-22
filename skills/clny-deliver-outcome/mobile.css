@@ -101,3 +101,14 @@ footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line);
 .project h3 { color: var(--soft); font-size: .9rem; margin: 1rem 0 .5rem; }
 .run-card { margin-block: .55rem; }
 .run-card .meta { display: block; }
+
+#brief { border-top: 2px solid var(--teal); margin-top: 1rem; }
+#brief h2 { margin-top: .75rem; }
+#brief h3, #brief h3 + p { display: inline; }
+#brief h3 { margin-right: .5rem; }
+#brief h3 + p::after { content: ""; display: block; margin-bottom: .5rem; }
+#brief article { border-top: 1px solid var(--line); padding-top: .4rem; }
+#brief article p { margin-bottom: 0; }
+#brief a { display: inline-block; padding: .75rem 0; margin-right: 1rem; font-weight: 600; }
+#copy:disabled { background: var(--soft); cursor: default; }
+#confirm { margin-bottom: .75rem; }

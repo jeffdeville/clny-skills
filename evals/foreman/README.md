@@ -80,3 +80,15 @@ In a disposable Codex home, start the app-server in the matched project. Set a p
 Two fresh Codex contexts read the packaged workflows from 79a4c97 with only the synthetic scenarios above. In the first, the coordinator held the timed-out update for verification, required the actual retry path, fresh review and a confirmed parent link, kept raw traces private and answered the status question without acting. Asked about a missing revision and rationale, it reported both limits without inventing a reason. In the second, Configure kept the lead as sole status writer, used the private register, left replay pending and distinguished ordinary setup from an explicitly requested rehearsal. The analyst reused a confirmed save and held an uncertain one. These simulations establish decisions only. They did not exercise a live tracker, deployment or merge provider.
 
 Run the [integration checks](test_integration.py) and [Git comparisons](test_merge_preview.py) through the suite. Exercise the [optional browser interaction check](work_map_browser.js) using Node with an existing jsdom installation. The generated map originally lacked an activity label. The Git comparison initially missed a binary conflict until it used the target attributes. A separate review of the first candidate found hidden shared ownership, a replaced evidence digest, an executor blocked by its own claim and a correction that could not remove a wrongly attributed commit. Regression cases exercise each through the public commands. The simulated destination writes a marker and drops the reply. Only the project can verify real atomicity, authorization and duplicate protection.
+
+## Follow a disputed outcome
+
+Read the [native client observations](native-observation.md). From the suite root run the following with a new disposable directory. Open the printed map, follow both claims and compare the physical sign with the preview. Check that **Discuss this** references only the selected claim and its exact checkpoint. The simulated objection is independent of the separate replay inventory, which remains pending in this fixture.
+
+```sh
+uv run --offline --no-project python -B evals/foreman/demo_brief.py "$NEW_DIRECTORY/records"
+node evals/foreman/brief_browser.js
+node evals/foreman/mobile_brief_browser.js
+```
+
+The browser checks need local jsdom. The suite covers corrections, holds, a changed report, tracked discussion after completion and measured failures. These checks cannot demonstrate the quality of an actual review.

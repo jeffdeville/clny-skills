@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Colony work map v1 -->
-<!-- Display one recorded outcome as a navigable local graph. -->
+<!-- Display one recorded outcome as a local brief and navigable graph. -->
 <html lang="en">
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta
@@ -1289,6 +1289,141 @@
         display: none;
       }
     }
+    header [data-act="map"],
+    .reading header > :not(.brand, [data-act="map"]) {
+      display: none;
+    }
+    .reading header [data-act="map"] {
+      display: block;
+      margin-left: auto;
+      padding: 7px 16px;
+      border: 1px solid #63948b;
+      border-radius: 7px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .reading header {
+      padding-inline: max(5%, (100% - 1040px) / 2);
+    }
+    .reading header .brand b {
+      display: block;
+    }
+    #brief {
+      width: min(90%, 1040px);
+      margin: clamp(22px, 4vh, 52px) auto 48px;
+      overflow-wrap: anywhere;
+      font-size: clamp(16px, 1.25vw, 18px);
+    }
+    #brief .dateline,
+    #brief li > div {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 16px;
+      color: var(--quiet);
+      font-size: 14px;
+    }
+    #brief .dateline b,
+    #brief h2,
+    #brief h3 {
+      color: var(--teal);
+      font-size: 12px;
+      font-weight: 720;
+      letter-spacing: 1.25px;
+      text-transform: uppercase;
+    }
+    #brief h1 {
+      font-size: clamp(30px, 4vw, 52px);
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      margin: 10px 0 20px;
+      padding-bottom: 20px;
+      border-bottom: 2px solid var(--ink);
+      outline: none;
+      text-wrap: balance;
+    }
+    #brief p {
+      margin-top: 5px;
+    }
+    #brief .lead {
+      font: 500 clamp(22px, 2.1vw, 30px)/1.25 Georgia, serif;
+      letter-spacing: -0.01em;
+    }
+    #brief .outlook {
+      display: grid;
+      grid-template-columns: 1.7fr 1fr;
+      gap: clamp(20px, 4vw, 56px);
+    }
+    #brief .outlook h3 {
+      margin-top: 17px;
+    }
+    #brief .next {
+      align-self: start;
+      background: #e3efea;
+      border-top: 3px solid var(--teal);
+      padding: 18px 22px;
+    }
+    #brief .next > div:first-child h3 {
+      margin-top: 0;
+    }
+    #brief .next > div:first-child p {
+      font-size: 1.08em;
+      font-weight: 620;
+      line-height: 1.35;
+    }
+    #brief .assessment {
+      padding: 15px 20px;
+      margin: 22px 0 26px;
+      background: var(--paper);
+      border-left: 3px solid var(--teal);
+      font-size: 0.94em;
+    }
+    #brief .disputed {
+      background: #fff0dc;
+      border-color: var(--gold);
+    }
+    #brief .disputed h2,
+    #brief .risk h3 {
+      color: var(--gold);
+    }
+    #brief ol {
+      list-style: decimal-leading-zero;
+      padding: 0 0 0 32px;
+      margin: 8px 0 0;
+    }
+    #brief li {
+      padding: 12px 0 16px 10px;
+      border-top: 1px solid var(--border);
+    }
+    #brief li::marker {
+      color: var(--teal);
+      font: 18px Georgia, serif;
+    }
+    #brief li > div {
+      margin-top: 8px;
+      font-weight: 600;
+    }
+    #brief footer {
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+      font-size: 14px;
+      color: var(--quiet);
+    }
+    @media (max-width: 735px) {
+      #brief .outlook {
+        grid-template-columns: 1fr;
+      }
+      #brief .dateline {
+        font-size: 12px;
+      }
+      #brief li {
+        padding-left: 3px;
+      }
+      #brief button {
+        min-height: 40px;
+      }
+    }
   </style>
   <header>
     <button class="brand" aria-label="Colony overview" data-act="home">
@@ -1300,6 +1435,7 @@
         <circle cx="15" cy="9" r="4" fill="#efb875" /></svg
       ><b>Colony</b></button
     ><span>Work map</span>
+    <button data-act="map">Open work map →</button>
     <button class="activity" data-act="activity">Activity log<span id="activity"></span></button>
     <div id="lens">
       <button type="button" id="lensButton" data-act="lens" aria-pressed="false">
@@ -1345,6 +1481,7 @@
     </section>
     <aside aria-live="polite"></aside>
   </main>
+  <article id="brief" hidden></article>
   <dialog id="modal" aria-label="Work map tools">
     <button class="exit" aria-label="Close" data-act="close">×</button>
     <section id="content"></section>

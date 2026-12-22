@@ -17,6 +17,12 @@ Compare the recorded version with the installed suite before applying migration 
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
+## 0.20.1 — 2026-12-22
+
+Blocking: no. Deliver Outcome adds a reviewed executive brief, local measurement receipts and claim links on desktop and phone. Discuss Work traces a claim to the recorded assignments. A correction can require a fresh account at each affected level.
+
+Acceptance: No project action. Continue existing adopted runs with their pinned writer and original receipts. Use new fields only with compatible readers and writers. Manual linked installs need the new clny-discuss-work directory for claim follow-up. Keep existing configuration and mobile access choices.
+
 ## 0.20.0 — 2026-12-20
 
 Blocking: no. Evaluate Strategies compares alternatives, and Deliver Outcome supports nested investigations with one coordinator. Deliver Outcome pins the workflow at adoption. Supervised comparisons require independent discovery and challenge returns, assigned advocates and a matching grader report. A fresh challenge precedes expanded discovery. Evaluate Strategies distinguishes owner direction from comparative grades.

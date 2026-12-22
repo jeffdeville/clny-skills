@@ -4,6 +4,8 @@ Use this optional workflow when you want Colony to decide which investigations a
 
 At substantial kickoff and consequential forks the Foreman [compares strategies](../clny-evaluate-strategies/README.md). If the options are unclear, start with [strategy discovery](discover.md). A [child Foreman](investigate.md) can decide which evidence to seek next, change course or stop within an agreed allowance. A reader checking one receipt needs only a task. [Strategic reviews](oversight.md) compare continued work against competing uses of the same effort. [Local supervision records](supervision.md) make these decisions recoverable across interruptions.
 
+Start with the [executive brief](brief.md) to see what changed, what remains disputed and who acts next. Select **Discuss this** to [ask about one claim](../clny-discuss-work/README.md). A [local check](measurement.md) can preserve a failed attempt alongside its repair.
+
 **If work stops**, resume with the pinned workflow. If the research rules change, [keep the old run intact](recovery.md#when-the-workflow-changes). An authorized successor can carry the evidence into a fresh investigation. The prior team's recommended next step remains open to challenge.
 
 Try this with a disposable project and synthetic records.
@@ -37,10 +39,12 @@ flowchart TD
     Choice --> E
     E --> F[Investigate or implement and review]
     F --> G[Record child return in the private journal]
-    G --> Decide{What can change the outcome?}
+    G --> Check[Independently challenge material returns and combined direction]
+    Check --> Account[Update each affected parent and the executive brief]
+    Account --> Decide{What can change the outcome?}
     Decide -->|Local follow-up within allowance| Choice
     Decide -->|Broken premise or renewal| C
-    G --> T{Material milestone?}
+    Account --> T{Material milestone?}
     T -->|Yes| U[Reconcile tracker and verify required updates before readiness]
     T -->|No| R[Append decision and preserve prior owner]
     U --> R

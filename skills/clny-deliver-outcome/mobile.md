@@ -4,6 +4,10 @@ Use the HTTPS link in a browser on a phone connected to Tailscale. Bookmark the 
 
 **Awaiting input** means the coordinator recorded a pending question. **Open** means an assignment has no return. A closed run with outstanding checks or findings shows **Review needed**. **Completed** describes the recorded checks and grants no merge authority. **Restricted** hides the title and counts when part of the map is withheld. A failed verification leaves that run **Unavailable**.
 
+When a run has a reviewed **Executive brief**, it appears above the timeline. Read what changed, the risk, who acts next and the decision. Check the reviewer's challenge. A disputed brief or one pending review keeps a closed run in **Review needed**. A pending brief hides the old account. Restricted runs omit the entire brief. Older runs still open on their timeline.
+
+Tap **Evidence** below a claim to read its block. **Discuss this** opens a copy-only question for that exact claim, run, block and checkpoint. If the checkpoint changes, return to **Work map** and choose the claim again.
+
 Inside a run, **Open** shows assignments without a return. **Latest** locates the latest visible return. Tap a block to read the goal, reported result, remaining questions and evidence. Compare the checkpoint time with the update you are following. An open assignment can be paused.
 
 Under **Ask about this work**, edit a question or choose a review. Check the included evidence and copy the request into the authorized project chat. Select and copy the text manually if the browser blocks clipboard access. The chat can then check the cited receipt and source revisions. Nothing is sent automatically. The viewer cannot record approvals, start workers or merge changes.
@@ -112,6 +116,6 @@ After an interruption, check status and Serve before retrying. A saved plist can
 
 The viewer reads the [work map projection](work-map.md#what-status-only-protects) for each requested checkpoint. It drops hidden assignments and local report paths. It serves a fixed interface and JSON, never a journal directory or arbitrary saved HTML. This costs a running process and a verified read on refresh. Static hosting alone cannot check the current journal, suppress newly restricted entries or check the viewer's identity.
 
-The page rechecks every 30 seconds while visible and when you return. It keeps a draft question in memory through a temporary disconnect for the same work. Changing blocks, losing access or closing the page clears it. Use **Refresh** to check sooner. The snapshot records the last checkpoint. It cannot confirm live worker activity or the latest state on the tracker. Follow [project reconciliation](tracking.md) before acting. Already seen or copied text cannot be retracted.
+The page rechecks every 30 seconds while visible and when you return. It keeps a draft question in memory through a temporary disconnect for the same work. If the receipt changes while you edit an ordinary block question, check the new evidence and tap **Use question with this checkpoint** to enable copying again. Changing blocks, losing access or closing the page clears it. Use **Refresh** to check sooner. The snapshot records the last checkpoint. It cannot confirm live worker activity or the latest state on the tracker. Follow [project reconciliation](tracking.md) before acting. Already seen or copied text cannot be retracted.
 
 If access fails, check Tailscale connectivity, the signed-in account, the host and the Serve route. If a run is unavailable during a checkpoint, retry after its writer finishes. Check the run with the local recovery procedure if the problem persists. A moved or replaced run needs a new session. Never repeat work or overwrite history to fix the display.
