@@ -92,3 +92,9 @@ node evals/foreman/mobile_brief_browser.js
 ```
 
 The browser checks need local jsdom. The suite covers corrections, holds, a changed report, tracked discussion after completion and measured failures. These checks cannot demonstrate the quality of an actual review.
+
+### Local verification on 2026-12-22
+
+Two fresh Codex contexts opened the packaged candidate at `11cee20` and received the scenarios above without grading criteria. For the interrupted transfer, the reader held the draft, required destination evidence and current review, kept the trace private and required a confirmed parent link. It answered the check-only question separately. For the restricted register, the reader left the lead in control, kept replay verification pending and distinguished a normal upgrade from an explicit isolated rehearsal. It reused a confirmed save and held dependent work after an uncertain one. These were simulated decisions with no tracker writes.
+
+Headless Chromium rendered the same fictional dispute and selected the correct claim and receipt on desktop and at 390 pixels using the phone projection with intercepted local responses. No physical phone, private network or live client routing was tested. The first visual inspection found a graph control visible on the brief. The follow-up hides that control while reading the brief.

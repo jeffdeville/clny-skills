@@ -65,6 +65,7 @@ function openMap(data, hash = "") {
   const { window, find } = openMap(checkpoint);
   assert(find("main").hidden);
   const brief = find("#brief");
+  assert.equal(window.getComputedStyle(find("#lens")).display, "none");
   for (const text of [
     claim,
     "disputed",
