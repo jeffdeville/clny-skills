@@ -3,7 +3,7 @@ name: clny-deliver-outcome
 description: >-
   Coordinate a delegated business outcome across multiple investigations or changes. Use when the owner delegates choosing and pursuing the work needed for an outcome, or explicitly requests nested delivery loops. Experimental outcome workflow. Route a bounded change, review or ordinary question directly to its existing workflow.
 metadata:
-  version: "0.20.0"
+  version: "0.20.1"
   status: draft
 ---
 
@@ -40,21 +40,24 @@ For a material gap in standing policy, invoke [Configure](../clny-configure/SKIL
 - Split only where a question or deliverable has its own evidence and can be resumed independently. Map dependencies, shared contracts and integration checks. Choose the work most likely to remove a consequential uncertainty or unblock another result. Track cumulative time, cost and remaining authority across children. Bound parallel work by actual capacity, permissions and conflicts.
 - Give each child a linked journal, owner, bounded mandate, parent baseline and revision, inputs, guidance, exclusions, disproof test, stop rule and permitted writes. For independent edits use isolated worktrees on identified bases when supported. Delegate to separate contexts when available and permitted, otherwise run sequentially. Keep shared edits with one owner. Further subdivision needs the same checks and a strictly smaller scope.
 - Run the child procedure below. Continue other independent work when one child stalls. Collect actual results, including failed trials. Check that guidance, evidence and revisions still apply. Resolve conflicts and redo only affected checks. When evidence changes priorities, update the dependency map and mark invalidated conclusions with reasons.
+- Before synthesizing a material return at any level, obtain [independent challenge and update the affected parent accounts](brief.md). Preserve contrary evidence and distinguish client activity from measured results. Reuse relevant checks.
 - Evaluate the combined result against the parent criteria. For delivery, exercise the actual consumer on the integrated revision under the agreed conditions. Compare before and after and obtain required whole-feature review before merge. For advice, check whether the evidence distinguishes the alternatives and state key limitations. Child completion alone closes no parent criterion.
 - Before continuing, assess the strongest competing path and the parent decision this work could change. Refer material changes, stalled refinements and exhausted allowances to the affected supervisor. Carry uncertainty even when parking a branch.
 - Challenge any proposed stop under [the decision procedure](foreman.md#decide-whether-to-continue). Close this iteration with findings. If a worthwhile authorized attempt remains, open another iteration and choose its work there. Otherwise report the result, evidence by criterion, exceptions, remaining risks and disposition. If work needs a reserved decision, resources are exhausted or no credible remedy remains, report the specific gap and options. Never call a blocked outcome delivered.
 
 ## Follow a report or review a block
 
+For a request to check or upgrade an existing viewer use [clny-update-viewer](../clny-update-viewer/SKILL.md). Keep run registration separate from host maintenance.
+
 For authorized phone access, use the [private viewer](mobile.md) for projects enabled by Configure. Mark a run [awaiting input](work-map.md#follow-an-update) only for a real pending decision. Verify the audience, records, HTTPS route and stop procedure. Only [install the macOS login service](mobile.md#run-at-login-on-a-mac) with explicit authorization for that machine. Never start or install a viewer as a routine side effect of delivery. Keep the normal local map and journal.
 
-Use the [activity log and question procedure](work-map.md#follow-an-update) for progress messages and answers. Link the assignment and block from each permitted progress update. Answer a copied question from the identified sources. A draft or a question authorizes no action.
+Use [Discuss Work](../clny-discuss-work/SKILL.md) for a question about a specific claim. Use the [activity log and question procedure](work-map.md#follow-an-update) for progress messages and answers. Link the assignment and block from each permitted progress update. Answer a copied question from the identified sources. A draft or a question authorizes no action.
 
 When the owner wants to accept a result, review code or integrate work, use [block decisions and integration](integration.md). Separate the result, the exact change and delegated merge authority. Trace the actual Git proposal and competing work, hold conflicts for discussion and reconcile the destination receipt on any uncertain response. Preserve no-merge instructions and project approval requirements.
 
 ## Show the work
 
-Capture the [work map](work-map.md) as part of the same journal. At opening assign stable branch and step IDs, reason, responsibilities and disclosed context. Ask for one return containing the result, example, open limit, a conditional explanation of how the mechanism works and concrete change entries. On receipt reconcile the exact assignments, causal links, decisions and evidence. Keep each indicator tied to its own explanation or source. Reuse unchanged accounts. Update affected summaries and existing dependencies only. Give an independent reviewer the approved source records before the map and have them check coverage both ways.
+At each material checkpoint write or refresh the [executive brief](brief.md) in the journal. If independent review is unavailable, mark it pending and continue permitted work. Capture the [work map](work-map.md) as part of the same journal. At opening assign stable branch and step IDs, reason, responsibilities and disclosed context. Ask for one return containing the result, example, open limit, a conditional explanation of how the mechanism works and concrete change entries. On receipt reconcile the exact assignments, causal links, decisions and evidence. Keep each indicator tied to its own explanation or source. Reuse unchanged accounts. Update affected summaries and existing dependencies only. Give an independent reviewer the approved source records before the map and have them check coverage both ways.
 
 Before dispatch, check that project rules permit the required records, review and replay. If they prohibit the replay, [preserve verification as pending](replay.md#generate-at-each-checkpoint). Continue permitted work in the approved record without exporting restricted material.
 

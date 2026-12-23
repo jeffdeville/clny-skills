@@ -132,7 +132,7 @@ def validate(spec, iterations):
     fields(
         spec,
         required="version",
-        optional="branches steps roles sources withheld overview tracking awaiting_input",
+        optional="branches steps roles sources withheld overview tracking awaiting_input brief",
     )
     require(type(spec["version"]) is int and spec["version"] == 1, "unknown schema")
     require(type(spec.get("awaiting_input", False)) is bool, "expected boolean awaiting_input")
@@ -160,6 +160,8 @@ def validate(spec, iterations):
         )
     branches = graph(spec.get("branches", []))
     steps = graph(spec.get("steps", []), branches=branches)
+    if "brief" in spec:
+        validate_brief(spec["brief"], steps)
     if "tracking" in spec:
         tracking.validate(spec["tracking"], steps)
     assigned = set()
@@ -193,6 +195,37 @@ def validate(spec, iterations):
                 "unbound local evidence " + str(path),
             )
     return spec
+
+
+def validate_brief(brief, steps):
+    labels = "promise change risk owner next decision"
+    fields(brief, required=labels + " claims", optional="review binding")
+    require(all(text(brief[k]) for k in labels.split()), "incomplete brief")
+    claims = items(brief["claims"])
+    require(1 <= len(claims) <= 5, "provide one to five claims")
+    seen = set()
+    for claim in claims:
+        fields(claim, required="block text")
+        key = claim["block"]
+        require(text(key) and key in steps and key not in seen and text(claim["text"]),
+                "invalid or duplicate claim block")
+        seen.add(key)
+    if "review" in brief:
+        review = brief["review"]
+        fields(review, required="by verdict challenge")
+        require(all(map(text, review.values())) and review["verdict"] in ("supported", "disputed"),
+                "invalid brief review")
+    if "binding" in brief:
+        require(text(brief["binding"]) and re.fullmatch("[a-f0-9]{64}", brief["binding"]),
+                "invalid brief binding")
+
+
+def brief_binding(snapshot):
+    """Bind the assessed checkpoint and exact wording. No history, clock or self-reference."""
+    keys = "title summary revision iterations work_map reviewer sources issues"
+    payload = deepcopy({k: snapshot.get(k) for k in keys.split()})
+    payload["work_map"]["brief"].pop("binding", None)
+    return sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
 def validate_decisions(step, seen):
@@ -252,6 +285,14 @@ def outdated(chain):
         if before and after:
             old = {row["id"]: row for row in previous["iterations"]}
             changed = {r["id"] for r in current["iterations"] if old.get(r["id"]) != r}
+            if "brief" in after:
+                # A corrected lower-level result invalidates unchanged parent
+                # explanations even when the leaf account was updated with it.
+                parents = {r["id"]: r["parent"] for r in current["iterations"]}
+                for key in list(changed):
+                    while parents[key] and parents[key] not in changed:
+                        key = parents[key]
+                        changed.add(key)
             prior = {s["id"]: s for s in before.get("steps", [])}
             for step in after.get("steps", []):
                 key = step["id"]
@@ -374,6 +415,25 @@ def project(snapshot, *, head, root, policy, stale, at=None, updates=()):
         set(stale) | {k for k, paths in references.items() if drift & paths},
     )
     hidden = held.intersection(row["id"] for row in rows)
+    if "brief" in spec:
+        # A parent account can repeat a protected child result. Restrict the
+        # synthesis up the tree without treating siblings as descendants of a hold.
+        def ancestors(keys, restricted_rows):
+            while True:
+                before = len(keys), len(restricted_rows)
+                for step in steps:
+                    if step["id"] in keys:
+                        restricted_rows.update(step["members"])
+                restricted_rows.update(r["parent"] for r in rows
+                                       if r["id"] in restricted_rows and r["parent"])
+                keys.update(s["id"] for s in steps if restricted_rows.intersection(s["members"]))
+                keys.update(downstream(steps, branches, keys))
+                if before == (len(keys), len(restricted_rows)):
+                    hidden.update(restricted_rows)
+                    break
+
+        ancestors(blocked, set(hidden))
+        ancestors(stale, set())
     affected = set()
     warnings = []
     if missing:
@@ -408,6 +468,10 @@ def project(snapshot, *, head, root, policy, stale, at=None, updates=()):
             branch["title"] = "Restricted branch"
             for k in STORY.split():
                 branch.pop(k, None)
+    brief = spec.get("brief")
+    current = bool(brief and not held and not blocked and not missing and not stale
+                   and "review" in brief and brief.get("binding") == brief_binding(snapshot)
+                   and not changed_reports(root, spec.get("sources", {})))
     visible = []
     for row in rows:
         key = row["id"]
@@ -432,6 +496,12 @@ def project(snapshot, *, head, root, policy, stale, at=None, updates=()):
         }
         item["findings"] = [visible_finding(f, hidden) for f in row["findings"]]
         item.update(spec.get("roles", {}).get(key, {}))
+        if brief and not current and key in roots:
+            # A pending aggregate must not repeat the previous executive account.
+            item.update(title="Outcome under review", result="Review pending" if row["end"] else None,
+                        next="Check the latest evidence.", trigger="Review the outcome.")
+            for name in ("job", "context"):
+                item.pop(name, None)
         visible.append(item)
     by_id = {r["id"]: r for r in visible}
     scopes = {s["id"]: block_scope(s, by_id, snapshot.get("revision"), spec.get("sources", {}), spec.get("tracking"))
@@ -443,6 +513,14 @@ def project(snapshot, *, head, root, policy, stale, at=None, updates=()):
             for choice in decisions:
                 choice["current"] = choice is decisions[-1] and choice["scope"] == scope
     project_records = {}
+    if brief and not held and not blocked:
+        if current:
+            project_records["brief"] = {k: v for k, v in brief.items() if k != "binding"}
+            project_records["revision"] = snapshot.get("revision")
+        else:
+            project_records["brief_pending"] = True
+            warnings.append("Brief needs review")
+    suppress = hidden or project_records.get("brief_pending")
     if not hidden and spec.get("awaiting_input"):
         project_records["awaiting_input"] = True
     if not hidden and "tracking" in spec:
@@ -456,8 +534,8 @@ def project(snapshot, *, head, root, policy, stale, at=None, updates=()):
         revisions=[c for c in updates if c["id"] in by_id and c["id"] not in hidden],
         roots=roots,
         title="Work map" if hidden else snapshot["title"],
-        summary="" if hidden else snapshot["summary"],
-        overview={} if hidden else spec.get("overview", {}),
+        summary="" if suppress else snapshot["summary"],
+        overview={} if suppress else spec.get("overview", {}),
         branches=branches,
         steps=steps,
         rows=visible,

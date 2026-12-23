@@ -447,6 +447,10 @@ def recover(args, *, for_review=False, locked=False):
                   for op, effect in effects.items()}
         if record:
             data["tracker_blocks"] = sorted(blocked_steps)
+            if "brief" in data:
+                # Reading a settled result requires a current observation.
+                # Completion still blocks writes and merge selection.
+                data["tracker_current"] = not holds
         return data, snapshot["revision"], policy, active
 
     if not entries and for_review:

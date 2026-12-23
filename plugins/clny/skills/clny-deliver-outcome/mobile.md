@@ -4,6 +4,10 @@ Use the HTTPS link in a browser on a phone connected to Tailscale. Bookmark the 
 
 **Awaiting input** means the coordinator recorded a pending question. **Open** means an assignment has no return. A closed run with outstanding checks or findings shows **Review needed**. **Completed** describes the recorded checks and grants no merge authority. **Restricted** hides the title and counts when part of the map is withheld. A failed verification leaves that run **Unavailable**.
 
+When a run has a reviewed **Executive brief**, it appears above the timeline. Read what changed, the risk, who acts next and the decision. Check the reviewer's challenge. A disputed brief or one pending review keeps a closed run in **Review needed**. A pending brief hides the old account. Restricted runs omit the entire brief. Older runs still open on their timeline.
+
+Tap **Evidence** below a claim to read its block. **Discuss this** opens a copy-only question for that exact claim, run, block and checkpoint. If the checkpoint changes, return to **Work map** and choose the claim again.
+
 Inside a run, **Open** shows assignments without a return. **Latest** locates the latest visible return. Tap a block to read the goal, reported result, remaining questions and evidence. Compare the checkpoint time with the update you are following. An open assignment can be paused.
 
 Under **Ask about this work**, edit a question or choose a review. Check the included evidence and copy the request into the authorized project chat. Select and copy the text manually if the browser blocks clipboard access. The chat can then check the cited receipt and source revisions. Nothing is sent automatically. The viewer cannot record approvals, start workers or merge changes.
@@ -57,7 +61,7 @@ The [client](mobile_registration.py) calls `POST /v1/runs` over a Unix socket ac
 
 A single local registry also supports offline work. If the viewer is stopped, local sockets are unavailable or a reply is lost, the writer uses the same transaction directly. An explicit rejection stays rejected. A later viewer sees committed pointers on refresh. If registration fails, check the grant, checkout and receipt before retrying registration. Never replay the underlying work to fix the display.
 
-Upgrade both the writing tools and viewer. An older viewer still reads its original managed sessions and cannot show external pointers. [Reinstall a login service](#remove-or-update-the-service) from the updated package. Rolling back the viewer leaves the new pointers dormant. Disable the project first if those permissions must be withdrawn.
+Upgrade both the writing tools and viewer. An older viewer still reads its original managed sessions and cannot show external pointers. Use [clny-update-viewer](../clny-update-viewer/README.md) from the updated package. Rolling back the viewer leaves the new pointers dormant. Disable the project first if those permissions must be withdrawn.
 
 ## Start a private session
 
@@ -96,13 +100,25 @@ Bookmark each computer's [MagicDNS address](https://tailscale.com/docs/features/
 
 ### Remove or update the service
 
+Run [clny-update-viewer](../clny-update-viewer/SKILL.md) on this host after upgrading the skills. The existing login item keeps its port, interpreter, Tailscale identity and registry. Updating briefly stops the job when files differ. The helper first checks the new copy with the pinned interpreter.
+
+```sh
+uv run --offline --no-project python -B mobile_service.py status
+uv run --offline --no-project python -B mobile_service.py update
+uv run --offline --no-project python -B mobile_service.py status
+```
+
+Verify the original HTTPS bookmark, served assets and a permitted checkpoint on the phone. A rejected restart with confirmed shutdown attempts to restore the previous copy. If status reports an interrupted update, stop and inspect the job, receipt, Serve route and `~/Library/Application Support/CLNY/mobile-update/` with the machine owner. An active update may own that directory. Preserve any `previous` and `candidate` copies. Confirm which copy is running before further action. With the job confirmed unloaded and route closed, a verified `previous` matching the original plist can be moved back to `mobile` after setting any replacement aside. Bootstrap only the matching original plist. Verify the restored service before retiring the pending directory. Never blindly retry or uninstall during recovery.
+
+For removal use the separate command below.
+
 ```sh
 uv run --offline --no-project python -B mobile_service.py uninstall
 ```
 
 Verify the job is absent with `status` and check the route is closed. Uninstall keeps project settings and journals. To change project visibility use [Configure](#choose-visible-projects-with-clny-configure). To change port, registry location, account, hostname or runtime, uninstall first. Recheck visibility and authority before installing from the desired release. The job checks the original login and address at each launch. Stop it before switching the laptop's account.
 
-The per-user LaunchAgent `~/Library/LaunchAgents/dev.clny.work-maps.plist` supervises the same foreground proxy with throttled retries. It pins the Python and CLI paths, the private mobile directory and a copy of the viewer files in `~/Library/Application Support/CLNY/mobile/`. This keeps the running viewer independent of plugin cache cleanup. Reinstall after upgrading the viewer or replacing its interpreter or CLI. Use the foreground session for temporary access or if login items are unavailable.
+The per-user LaunchAgent `~/Library/LaunchAgents/dev.clny.work-maps.plist` supervises the same foreground proxy with throttled retries. It pins the Python and CLI paths, the private mobile directory and a copy of the viewer files in `~/Library/Application Support/CLNY/mobile/`. This keeps the running viewer independent of plugin cache cleanup. Reinstall after replacing its interpreter or CLI. Use the foreground session for temporary access or if login items are unavailable.
 
 After an interruption, check status and Serve before retrying. A saved plist can start on the next login. A failed bootstrap can leave a loaded job or an incomplete copy. Run uninstall to reconcile the managed files, then verify shutdown. If the paths, receipt or loaded origin disagree, inspect that specific job with the machine administrator. Preserve unrelated jobs, routes and records.
 
@@ -112,6 +128,6 @@ After an interruption, check status and Serve before retrying. A saved plist can
 
 The viewer reads the [work map projection](work-map.md#what-status-only-protects) for each requested checkpoint. It drops hidden assignments and local report paths. It serves a fixed interface and JSON, never a journal directory or arbitrary saved HTML. This costs a running process and a verified read on refresh. Static hosting alone cannot check the current journal, suppress newly restricted entries or check the viewer's identity.
 
-The page rechecks every 30 seconds while visible and when you return. It keeps a draft question in memory through a temporary disconnect for the same work. Changing blocks, losing access or closing the page clears it. Use **Refresh** to check sooner. The snapshot records the last checkpoint. It cannot confirm live worker activity or the latest state on the tracker. Follow [project reconciliation](tracking.md) before acting. Already seen or copied text cannot be retracted.
+The page rechecks every 30 seconds while visible and when you return. It keeps a draft question in memory through a temporary disconnect for the same work. If the receipt changes while you edit an ordinary block question, check the new evidence and tap **Use question with this checkpoint** to enable copying again. Changing blocks, losing access or closing the page clears it. Use **Refresh** to check sooner. The snapshot records the last checkpoint. It cannot confirm live worker activity or the latest state on the tracker. Follow [project reconciliation](tracking.md) before acting. Already seen or copied text cannot be retracted.
 
 If access fails, check Tailscale connectivity, the signed-in account, the host and the Serve route. If a run is unavailable during a checkpoint, retry after its writer finishes. Check the run with the local recovery procedure if the problem persists. A moved or replaced run needs a new session. Never repeat work or overwrite history to fix the display.

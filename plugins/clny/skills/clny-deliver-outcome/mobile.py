@@ -82,6 +82,15 @@ def phone_view(view, revision):
     if not restricted and "tracking" in view:
         result["tracking"] = view["tracking"]
     if not restricted:
+        if view.get("brief_pending"):
+            result["brief_pending"] = True
+        elif "brief" in view:
+            brief = view["brief"]
+            result["brief"] = dict(
+                select(brief, "promise change risk owner next decision"),
+                claims=[select(claim, "block text") for claim in brief["claims"]],
+                review=select(brief["review"], "by verdict challenge"),
+            )
         for step, original in zip(steps, view["steps"]):
             for edge in ("after", "informed_by"):
                 step[edge] = [k for k in original.get(edge, []) if k in shown]
@@ -144,7 +153,13 @@ def summary(key, run, label):
         state = "Awaiting input"
     elif any(not row["end"] for row in data["rows"]):
         state = "Open"
-    elif data["issues"] or data["gaps"] or data.get("unsettled"):
+    elif (
+        data["issues"]
+        or data["gaps"]
+        or data.get("unsettled")
+        or data.get("brief_pending")
+        or ("brief" in data and data["brief"]["review"]["verdict"] != "supported")
+    ):
         state = "Review needed"
     else:
         state = "Completed"
@@ -279,7 +294,7 @@ def command(cli, *args):
     return json.loads(subprocess.check_output([cli, *args, "--json"], timeout=15))
 
 
-def account(cli, port):
+def connected_account(cli, port):
     status = command(cli, "status")
     node = status["Self"]
     login = status["User"][str(node["UserID"])]["LoginName"]
@@ -294,13 +309,18 @@ def account(cli, port):
         or node.get("Tags")
     ):
         raise ValueError("expected a connected, user-owned device")
+    return name + ("" if port == 443 else f":{port}"), login
+
+
+def account(cli, port):
+    owner = connected_account(cli, port)
     config = command(cli, "serve", "status") or {}
     if any(
         str(port) in c.get("TCP", {})
         for c in [config, *config.get("Foreground", {}).values()]
     ):
         raise ValueError("choose an unused Serve port")
-    return name + ("" if port == 443 else f":{port}"), login
+    return owner
 
 
 def identity(host, login):
