@@ -294,7 +294,7 @@ def command(cli, *args):
     return json.loads(subprocess.check_output([cli, *args, "--json"], timeout=15))
 
 
-def account(cli, port):
+def connected_account(cli, port):
     status = command(cli, "status")
     node = status["Self"]
     login = status["User"][str(node["UserID"])]["LoginName"]
@@ -309,13 +309,18 @@ def account(cli, port):
         or node.get("Tags")
     ):
         raise ValueError("expected a connected, user-owned device")
+    return name + ("" if port == 443 else f":{port}"), login
+
+
+def account(cli, port):
+    owner = connected_account(cli, port)
     config = command(cli, "serve", "status") or {}
     if any(
         str(port) in c.get("TCP", {})
         for c in [config, *config.get("Foreground", {}).values()]
     ):
         raise ValueError("choose an unused Serve port")
-    return name + ("" if port == 443 else f":{port}"), login
+    return owner
 
 
 def identity(host, login):

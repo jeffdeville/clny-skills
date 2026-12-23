@@ -6,6 +6,8 @@ At substantial kickoff and consequential forks the Foreman [compares strategies]
 
 Start with the [executive brief](brief.md) to see what changed, what remains disputed and who acts next. Select **Discuss this** to [ask about one claim](../clny-discuss-work/README.md). A [local check](measurement.md) can preserve a failed attempt alongside its repair.
 
+For the hosted phone view, [update the viewer](../clny-update-viewer/README.md) on each serving Mac when the release notes call for it. Existing bookmarks stay the same.
+
 **If work stops**, resume with the pinned workflow. If the research rules change, [keep the old run intact](recovery.md#when-the-workflow-changes). An authorized successor can carry the evidence into a fresh investigation. The prior team's recommended next step remains open to challenge.
 
 Try this with a disposable project and synthetic records.

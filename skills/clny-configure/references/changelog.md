@@ -11,17 +11,23 @@ Compare the recorded version with the installed suite before applying migration 
 - **Repository version is older.** Read every intervening entry from the installed package. Compare each criterion with this project’s adopted components, pins and local exceptions. Report the recorded and installed versions, relevant change, blocking status and the action for this project. Offer `clny-configure` when adoption needs attention. When the entries require no action here, say so and continue. Apply blocking criteria only to the affected work. Preserve the marker until authorized configuration verifies the criteria.
 - **Marker present without a version.** First configuration is unfinished. Within configuration scope, resume from the saved decisions and assess the release criteria.
 
+Surface any **Viewer update** instructions separately for hosts serving private work maps, even when the release requires no project action. Offer [clny-update-viewer](../../clny-update-viewer/SKILL.md) once from the newest installed release. Only update a host on request. Repository markers track project guidance independently of the viewer.
+
 `clny-configure` brings a repository up to date by checking each intervening entry's acceptance criteria against the repository, interviewing the owner only on criteria that fail, and recording the new version when all are met.
 
 ## Writing an entry
 
 Every release adds one entry, newest first: the version and date, what changed, whether it is blocking, and acceptance criteria. Criteria are statements about a configured repository that an agent can check and, where they fail, turn into interview questions. A release that asks nothing of configured repositories says so.
 
-## 0.20.1 — 2026-12-22
+For a viewer change, include a separate line beginning ``Viewer update: Run `clny-update-viewer` `` with affected hosts, the reason and how to verify the result.
+
+## 0.20.1 — 2026-12-23
 
 Blocking: no. Deliver Outcome adds a reviewed executive brief, local measurement receipts and claim links on desktop and phone. Discuss Work traces a claim to the recorded assignments. A correction can require a fresh account at each affected level.
 
-Acceptance: No project action. Continue existing adopted runs with their pinned writer and original receipts. Use new fields only with compatible readers and writers. Manual linked installs need the new clny-discuss-work directory for claim follow-up. Keep existing configuration and mobile access choices.
+Viewer update: Run `clny-update-viewer` on each Mac hosting work maps after updating the skills. The login viewer keeps a separate copy. Refresh it to see executive briefs and claim links. Check your existing private bookmark against a reviewed run. Foreground viewers need a restart with their original settings.
+
+Acceptance: No project action. Continue existing adopted runs with their pinned writer and original receipts. Use new fields only with compatible readers and writers. Manual linked installs need the new clny-discuss-work and clny-update-viewer directories. Keep existing configuration and mobile access choices.
 
 ## 0.20.0 — 2026-12-20
 

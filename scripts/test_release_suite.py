@@ -37,11 +37,14 @@ class ReleaseTests(unittest.TestCase):
         if tuple(map(int, version.split("."))) >= (0, 19, 0):
             skills.append("evaluate-strategies")
         if tuple(map(int, version.split("."))) >= (0, 20, 1):
-            skills.append("discuss-work")
+            skills.extend(["discuss-work", "update-viewer"])
         for skill in skills:
             path = Path(f"skills/clny-{skill}/SKILL.md")
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(f'---\nmetadata:\n  version: "{version}"\n---\n')
+        helper = Path("skills/clny-deliver-outcome/mobile_service.py")
+        if helper.parent.exists() and not helper.exists():
+            helper.write_text('FILES = ("mobile.js", "recover.py")')
         changelog = Path(suite.CHANGELOG)
         changelog.parent.mkdir(exist_ok=True)
         old = changelog.read_text() if changelog.exists() else ""
@@ -63,6 +66,7 @@ class ReleaseTests(unittest.TestCase):
         outcome.unlink()
         writing.unlink()
         Path("skills/clny-discuss-work/SKILL.md").unlink()
+        Path("skills/clny-update-viewer/SKILL.md").unlink()
         self.write_suite("0.10.9")
         previous = self.commit()
         self.write_suite("0.11.0")
@@ -86,6 +90,7 @@ class ReleaseTests(unittest.TestCase):
         entry = Path("skills/clny-evaluate-strategies/SKILL.md")
         entry.unlink()
         Path("skills/clny-discuss-work/SKILL.md").unlink()
+        Path("skills/clny-update-viewer/SKILL.md").unlink()
         self.write_suite("0.18.0")
         old = self.commit()
         self.write_suite("0.19.0")
@@ -99,6 +104,7 @@ class ReleaseTests(unittest.TestCase):
     def test_discuss_skill_required_only_from_0201(self):
         entry = Path("skills/clny-discuss-work/SKILL.md")
         entry.unlink()
+        Path("skills/clny-update-viewer/SKILL.md").unlink()
         self.write_suite("0.20.0")
         old = self.commit()
         self.write_suite("0.20.1")
@@ -107,6 +113,42 @@ class ReleaseTests(unittest.TestCase):
         entry.unlink()
         with self.assertRaisesRegex(SystemExit, "discuss-work"):
             suite.candidate(old, self.commit())
+
+    def test_viewer_changes_require_update_instruction_in_published_entry(self):
+        delivery = Path("skills/clny-deliver-outcome")
+        (delivery / "mobile.js").write_text("old")
+        self.write_suite("0.20.0")
+        Path("skills/clny-update-viewer/SKILL.md").unlink()
+        Path("skills/clny-discuss-work/SKILL.md").unlink()
+        old = self.commit()
+        note = "Viewer update: Run `clny-update-viewer` on each host to see briefs."
+        changelog = Path(suite.CHANGELOG)
+        changelog.write_text(changelog.read_text() + note + "\n")
+        self.write_suite("0.20.1")
+        (delivery / "mobile.js").rename(delivery / "desktop.js")
+        with self.assertRaisesRegex(SystemExit, "Viewer update"):
+            suite.candidate(old, self.commit())
+        changelog.write_text(changelog.read_text().replace("Acceptance:", note + "\n\nAcceptance:", 1))
+        head = self.commit()
+        self.assertIn(note, suite.candidate(old, head).notes)
+        entry = Path("skills/clny-update-viewer/SKILL.md")
+        self.assertIn("0.20.1", suite.file_at(suite.package_tree(head), f"plugins/clny/{entry}"))
+        entry.unlink()
+        with self.assertRaisesRegex(SystemExit, "update-viewer"):
+            suite.candidate(old, self.commit())
+
+    def test_viewer_dependency_and_copy_list_changes_need_notice_but_docs_do_not(self):
+        self.write_suite("1.1.0")
+        delivery = Path("skills/clny-deliver-outcome")
+        (delivery / "mobile.md").touch()
+        self.assertEqual(suite.candidate(self.base, self.commit()).version, "1.1.0")
+        (delivery / "recover.py").touch()
+        with self.assertRaisesRegex(SystemExit, "Viewer update"):
+            suite.candidate(self.base, self.commit())
+        (delivery / "recover.py").unlink()
+        (delivery / "mobile_service.py").write_text('FILES = ("new.js",)')
+        with self.assertRaisesRegex(SystemExit, "Viewer update"):
+            suite.candidate(self.base, self.commit())
 
     def test_housekeeping_then_unversioned_asset(self):
         Path("README.md").touch()

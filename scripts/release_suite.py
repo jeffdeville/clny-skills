@@ -1,5 +1,6 @@
 """Verify a reviewed release and deliver missing main revisions in first-parent order."""
 import argparse
+import ast
 from dataclasses import dataclass
 import json
 import os
@@ -60,7 +61,7 @@ def suite_version(revision):
     if numbers >= (0, 19, 0):
         expected.add("evaluate-strategies")
     if numbers >= (0, 20, 1):
-        expected.add("discuss-work")
+        expected.update({"discuss-work", "update-viewer"})
     expected_paths = {f"skills/clny-{name}/SKILL.md" for name in expected}
     if set(entries) != expected_paths:
         raise SystemExit(f"Unexpected skills for suite {version}: {sorted(expected_paths ^ set(entries))}")
@@ -75,6 +76,24 @@ class Release:
     @property
     def tag(self):
         return f"v{self.version}"
+
+
+def viewer_changed(base, head):
+    # A changed installer covers changes to the copy list itself. Otherwise
+    # both revisions share one list. Read the candidate without importing it.
+    directory = "skills/clny-deliver-outcome/"
+    helper = directory + "mobile_service.py"
+    changed = set(git("diff", "--no-renames", "--name-only", "-z", base, head,
+                      "--", directory).split("\0"))
+    tree = ast.parse(file_at(head, helper))
+    assignments = [node.value for node in tree.body if isinstance(node, ast.Assign)
+                   and any(isinstance(t, ast.Name) and t.id == "FILES" for t in node.targets)]
+    if len(assignments) != 1 or not isinstance(assignments[0], ast.Tuple):
+        raise SystemExit("Expected one literal viewer FILES tuple in mobile_service.py")
+    names = ast.literal_eval(assignments[0])
+    if not names or not all(isinstance(name, str) and Path(name).name == name for name in names):
+        raise SystemExit("Expected viewer file names in mobile_service.py")
+    return helper in changed or any(directory + name in changed for name in names)
 
 
 def candidate(base, head):
@@ -107,6 +126,9 @@ def candidate(base, head):
         raise SystemExit("Use a dated release heading without draft qualifiers")
     if not re.search(r"^Blocking: (yes|no)\b", notes, re.M) or not re.search(r"^Acceptance: \S", notes, re.M):
         raise SystemExit("Release notes require blocking status and project migration advice")
+    if tuple(map(int, version.split("."))) >= (0, 20, 1) and viewer_changed(base, head):
+        if not re.search(r"^Viewer update: Run `clny-update-viewer` [^\s].+", notes, re.M):
+            raise SystemExit("Viewer update: Run `clny-update-viewer` ... is required in this release. Explain who needs it and why.")
     return Release(version, notes.strip())
 
 

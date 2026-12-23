@@ -61,7 +61,7 @@ The [client](mobile_registration.py) calls `POST /v1/runs` over a Unix socket ac
 
 A single local registry also supports offline work. If the viewer is stopped, local sockets are unavailable or a reply is lost, the writer uses the same transaction directly. An explicit rejection stays rejected. A later viewer sees committed pointers on refresh. If registration fails, check the grant, checkout and receipt before retrying registration. Never replay the underlying work to fix the display.
 
-Upgrade both the writing tools and viewer. An older viewer still reads its original managed sessions and cannot show external pointers. [Reinstall a login service](#remove-or-update-the-service) from the updated package. Rolling back the viewer leaves the new pointers dormant. Disable the project first if those permissions must be withdrawn.
+Upgrade both the writing tools and viewer. An older viewer still reads its original managed sessions and cannot show external pointers. Use [clny-update-viewer](../clny-update-viewer/README.md) from the updated package. Rolling back the viewer leaves the new pointers dormant. Disable the project first if those permissions must be withdrawn.
 
 ## Start a private session
 
@@ -100,13 +100,25 @@ Bookmark each computer's [MagicDNS address](https://tailscale.com/docs/features/
 
 ### Remove or update the service
 
+Run [clny-update-viewer](../clny-update-viewer/SKILL.md) on this host after upgrading the skills. The existing login item keeps its port, interpreter, Tailscale identity and registry. Updating briefly stops the job when files differ. The helper first checks the new copy with the pinned interpreter.
+
+```sh
+uv run --offline --no-project python -B mobile_service.py status
+uv run --offline --no-project python -B mobile_service.py update
+uv run --offline --no-project python -B mobile_service.py status
+```
+
+Verify the original HTTPS bookmark, served assets and a permitted checkpoint on the phone. A rejected restart with confirmed shutdown attempts to restore the previous copy. If status reports an interrupted update, stop and inspect the job, receipt, Serve route and `~/Library/Application Support/CLNY/mobile-update/` with the machine owner. An active update may own that directory. Preserve any `previous` and `candidate` copies. Confirm which copy is running before further action. With the job confirmed unloaded and route closed, a verified `previous` matching the original plist can be moved back to `mobile` after setting any replacement aside. Bootstrap only the matching original plist. Verify the restored service before retiring the pending directory. Never blindly retry or uninstall during recovery.
+
+For removal use the separate command below.
+
 ```sh
 uv run --offline --no-project python -B mobile_service.py uninstall
 ```
 
 Verify the job is absent with `status` and check the route is closed. Uninstall keeps project settings and journals. To change project visibility use [Configure](#choose-visible-projects-with-clny-configure). To change port, registry location, account, hostname or runtime, uninstall first. Recheck visibility and authority before installing from the desired release. The job checks the original login and address at each launch. Stop it before switching the laptop's account.
 
-The per-user LaunchAgent `~/Library/LaunchAgents/dev.clny.work-maps.plist` supervises the same foreground proxy with throttled retries. It pins the Python and CLI paths, the private mobile directory and a copy of the viewer files in `~/Library/Application Support/CLNY/mobile/`. This keeps the running viewer independent of plugin cache cleanup. Reinstall after upgrading the viewer or replacing its interpreter or CLI. Use the foreground session for temporary access or if login items are unavailable.
+The per-user LaunchAgent `~/Library/LaunchAgents/dev.clny.work-maps.plist` supervises the same foreground proxy with throttled retries. It pins the Python and CLI paths, the private mobile directory and a copy of the viewer files in `~/Library/Application Support/CLNY/mobile/`. This keeps the running viewer independent of plugin cache cleanup. Reinstall after replacing its interpreter or CLI. Use the foreground session for temporary access or if login items are unavailable.
 
 After an interruption, check status and Serve before retrying. A saved plist can start on the next login. A failed bootstrap can leave a loaded job or an incomplete copy. Run uninstall to reconcile the managed files, then verify shutdown. If the paths, receipt or loaded origin disagree, inspect that specific job with the machine administrator. Preserve unrelated jobs, routes and records.
 
