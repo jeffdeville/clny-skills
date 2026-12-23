@@ -2,6 +2,8 @@
 
 Use this procedure inside the parent loop. The Foreman owns the parent and reconciles differences. A reviewer can test several criteria independently in one pass. Keep a section per material criterion in the existing record. Split out a child only for independently resumable work.
 
+Before a consequential roll-up, apply the [brief procedure](brief.md) at this level. The commissioning Foreman owns the account and propagation to its parent. Record an independent challenge of the child result, the combined promise and the direction before drafting. Reuse a relevant current comparison. Revisit the project's measures with Configure when evidence exposes a standing gap. The owner decides whether to make a new rule permanent.
+
 ## Reconstruct the promise
 
 Preserve the original request, requested mode, consumer, contract revision, constraints and authority. Before showing the plan, ask a fresh reviewer to derive the necessary journeys, inputs, failure paths and observable results from that request and common facts. Trace each promised result backwards across boundaries to its real prerequisites. Mark demonstrations, substitutes and excluded populations explicitly. Compare the two inventories. Investigate omissions even if all listed tests pass. Only the owner can narrow the promise. Record amendments with source, reason, revision and affected judgments.

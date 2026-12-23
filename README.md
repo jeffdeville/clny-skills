@@ -22,8 +22,10 @@ Try “Use clny-write-for-humans to rewrite this issue so a maintainer can decid
 
 | Skill | Responsibility |
 | --- | --- |
-| [clny-deliver-outcome](skills/clny-deliver-outcome/README.md) | [Delegate research decisions](skills/clny-deliver-outcome/investigate.md), [discover strategies](skills/clny-deliver-outcome/discover.md) and [review priorities](skills/clny-deliver-outcome/oversight.md). [Explore the work map](skills/clny-deliver-outcome/work-map.md), [register local journals in place](skills/clny-deliver-outcome/mobile.md#register-a-journal-in-place), [switch between projects and runs on your phone](skills/clny-deliver-outcome/mobile.md), [start the viewer at macOS login](skills/clny-deliver-outcome/mobile.md#run-at-login-on-a-mac) or [recover assignments after an interruption](skills/clny-deliver-outcome/recovery.md). Follow a progress update to a block, ask about the evidence and [preview what would land](skills/clny-deliver-outcome/integration.md). Challenge each criterion and verify the combined result. |
+| [clny-deliver-outcome](skills/clny-deliver-outcome/README.md) | [Delegate research decisions](skills/clny-deliver-outcome/investigate.md), [discover strategies](skills/clny-deliver-outcome/discover.md) and [review priorities](skills/clny-deliver-outcome/oversight.md). [Read the executive brief](skills/clny-deliver-outcome/brief.md), [explore the work map](skills/clny-deliver-outcome/work-map.md), [register local journals in place](skills/clny-deliver-outcome/mobile.md#register-a-journal-in-place), [switch between projects and runs on your phone](skills/clny-deliver-outcome/mobile.md), [start the viewer at macOS login](skills/clny-deliver-outcome/mobile.md#run-at-login-on-a-mac) or [recover assignments after an interruption](skills/clny-deliver-outcome/recovery.md). Follow a progress update to a block, ask about the evidence and [preview what would land](skills/clny-deliver-outcome/integration.md). Challenge each criterion and verify the combined result. |
 | [clny-evaluate-strategies](skills/clny-evaluate-strategies/README.md) | At substantial kickoff or a consequential fork, discover credible alternatives, delegate comparisons and decide what the evidence supports. Also available for standalone advice before planning. |
+| [clny-discuss-work](skills/clny-discuss-work/README.md) | Follow up on a reported claim during or after delivery. Check its evidence, responsible assignments and disagreement without changing the work. |
+| [clny-update-viewer](skills/clny-update-viewer/README.md) | After a suite upgrade, check or refresh the existing private work map viewer on each host. Also runs independently. |
 
 **Change workflow.** Start at the first unresolved decision. Answer read-only questions directly. A small authorized edit with settled intent can proceed directly to implementation and proportionate verification. See the [routing guidance](skills/clny-find-requirements/references/intent-contract.md#choose-the-smallest-useful-next-step).
 
@@ -81,6 +83,10 @@ Codex checks out the catalog and plugin directories explicitly because the sourc
 
 In Claude Code open `/plugin`, select **Marketplaces → clny-skills** and turn auto-update on. Start a fresh session and invoke `/clny:clny-configure` in Claude Code or `$clny:clny-configure` in Codex. The [two-version walkthrough](evals/client-walkthrough/marketplace-updates.md) records the observed startup and background refresh behavior. A machine can keep its previous version while offline. Project-specific migration advice comes from the installed changelog when you next use a workflow.
 
+### Update the hosted viewer
+
+Marketplace updates leave the macOS login viewer on its own copy. When the [changelog](skills/clny-configure/references/changelog.md) calls for a viewer update, run [clny-update-viewer](skills/clny-update-viewer/README.md) on each host from the updated suite. Use `$clny:clny-update-viewer` in Codex or `/clny:clny-update-viewer` in Claude Code. A phone that only opens the bookmark needs no install.
+
 ### Linked or copied development installs
 
 Clone the release or review revision you intend to use:
@@ -120,11 +126,11 @@ for skill in "$PWD"/skills/clny-*; do
 done
 ```
 
-Alternatively copy every directory under `skills/` and refresh the copies after updates. Restart the client and verify all nine skill names appear, including `clny-evaluate-strategies`. In Codex invoke `$clny-find-requirements`; in Claude Code invoke `/clny-find-requirements`. Automatic selection is also allowed.
+Alternatively copy every directory under `skills/` and refresh the copies after updates. Restart the client and verify all eleven skill names appear, including `clny-discuss-work` and `clny-update-viewer`. In Codex invoke `$clny-find-requirements`. In Claude Code invoke `/clny-find-requirements`. Automatic selection is also allowed.
 
-For project-scoped use, copy all nine directories into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code, following your repository's policy. Avoid duplicate installations of the same names.
+For project-scoped use, copy all eleven directories into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code, following your repository's policy. Avoid duplicate installations of the same names.
 
-For linked upgrades, rerun the link loop to pick up missing directories, including `skills/clny-evaluate-strategies`, `skills/clny-deliver-outcome` and `skills/clny-write-for-humans`. When upgrading from 0.8.x, also link the new `skills/clny-implement-change` directory into each client’s skill root alongside its siblings.
+For linked upgrades, rerun the link loop to pick up missing directories, including `skills/clny-update-viewer`, `skills/clny-discuss-work`, `skills/clny-evaluate-strategies`, `skills/clny-deliver-outcome` and `skills/clny-write-for-humans`. When upgrading from 0.8.x, also link the new `skills/clny-implement-change` directory into each client’s skill root alongside its siblings.
 
 To update a linked installation, run `git pull --ff-only` in this checkout and start a fresh client session. Keep the checkout at the same location or recreate its links. Each computer has its own clone and installation; no private tickets, credentials, or machine settings belong in this repo.
 

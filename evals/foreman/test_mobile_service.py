@@ -104,6 +104,120 @@ fi
         self.assertFalse(self.agent.folder.exists())
         self.assertFalse(self.agent.plist.exists())
 
+    def test_update_preserves_custom_job_and_records_and_retries_without_restart(self):
+        self.install()
+        old = self.agent.plist.read_bytes()
+        self.registry.mkdir()
+        journal = self.registry / "journal"
+        journal.write_text("unchanged")
+        (self.agent.folder / "mobile.js").write_text("older")
+        # A viewer from before pointer registration lacks this module.
+        (self.agent.folder / "mobile_registration.py").unlink()
+        with patch.dict(os.environ, CLNY_MOBILE_HOME=str(self.home / "wrong")):
+            self.assertIn("https://books.example.ts.net:14449/", self.call("update"))
+        self.assertEqual(old, self.agent.plist.read_bytes())
+        self.assertEqual(old, self.agent.receipt.read_bytes())
+        self.assertEqual(journal.read_text(), "unchanged")
+        for name in service.FILES:
+            self.assertEqual((self.agent.folder / name).read_bytes(), (SKILL / name).read_bytes())
+        self.assertIn("already current", self.call("update"))
+        self.assertEqual(self.calls.count("bootout"), 1)
+        self.assertEqual(self.calls.count("bootstrap"), 2)
+
+    def test_update_requires_existing_live_matching_job_and_identity(self):
+        with self.assertRaises(ValueError):
+            self.call("update")
+        self.install()
+        (self.agent.folder / "mobile.js").write_text("old")
+        self.origin = None
+        with self.assertRaises(ValueError):
+            self.call("update")
+        self.origin = str(self.agent.plist)
+        self.cli.write_text(self.cli.read_text().replace("reader@", "different@"))
+        with self.assertRaisesRegex(ValueError, "account or address"):
+            self.call("update")
+        self.agent.plist.write_text("unexpected")
+        with self.assertRaisesRegex(ValueError, "differs"):
+            self.call("update")
+        self.assertNotIn("bootout", self.calls)
+
+    def test_update_refuses_foreign_files_and_broken_staged_runtime(self):
+        self.install()
+        foreign = self.agent.folder / "custom.txt"
+        foreign.write_text("keep")
+        with self.assertRaises(ValueError):
+            self.call("update")
+        self.assertEqual(foreign.read_text(), "keep")
+        foreign.unlink()
+        (self.agent.folder / "mobile.js").write_text("old")
+        with patch.object(service, "FILES", tuple(n for n in service.FILES if n != "recover.py")):
+            # Simulate a bad release missing a required import.
+            (self.agent.folder / "recover.py").unlink()
+            with self.assertRaises((ValueError, subprocess.CalledProcessError)):
+                self.call("update")
+        self.assertNotIn("bootout", self.calls)
+
+    def test_briefly_loaded_job_reaches_running_without_a_second_bootstrap(self):
+        self.install()
+        (self.agent.folder / "mobile.js").write_text("old")
+        starting = False
+
+        def slow_start(action, *args):
+            nonlocal starting
+            result = self.launch(action, *args)
+            if action == "bootstrap":
+                starting = True
+            elif starting and action == "print":
+                starting = False
+                result.stdout = result.stdout.replace("running", "starting")
+            return result
+
+        with patch.object(service, "launch", side_effect=slow_start):
+            self.assertIn("updated", self.call("update"))
+        self.assertFalse(self.agent.pending.exists())
+        self.assertEqual(self.calls.count("bootstrap"), 2)
+
+    def test_uncertain_update_bootstrap_keeps_both_copies_and_refuses_blind_retry(self):
+        self.install()
+        (self.agent.folder / "mobile.js").write_text("old")
+        self.failure = "bootstrap"  # fake launchd loads it but reports failure
+        with self.assertRaises(ValueError):
+            self.call("update")
+        with self.assertRaisesRegex(ValueError, "interrupted"):
+            self.call("status")
+        with self.assertRaisesRegex(ValueError, "interrupted"):
+            self.call("update")
+        self.assertEqual(self.calls.count("bootout"), 1)
+        self.assertEqual(self.calls.count("bootstrap"), 2)
+        self.assertEqual((self.agent.pending / "previous/mobile.js").read_text(), "old")
+
+    def test_unconfirmed_shutdown_never_replaces_files_or_starts_another_job(self):
+        self.install()
+        script = self.agent.folder / "mobile.js"
+        script.write_text("old")
+        self.failure = "bootout"
+        with self.assertRaisesRegex(ValueError, "shutdown"):
+            self.call("update")
+        self.assertEqual(script.read_text(), "old")
+        self.assertEqual(self.calls.count("bootstrap"), 1)
+        with self.assertRaisesRegex(ValueError, "interrupted"):
+            self.call("uninstall")
+
+    def test_rejected_bootstrap_restores_previous_copy_and_reports_failure(self):
+        self.install()
+        script = self.agent.folder / "mobile.js"
+        script.write_text("old")
+        def reject_once(action, *args):
+            if action == "bootstrap" and script.read_text() != "old":
+                return subprocess.CompletedProcess([], 1)
+            return self.launch(action, *args)
+        with patch.object(service, "launch", side_effect=reject_once):
+            with self.assertRaisesRegex(ValueError, "restored"):
+                self.call("update")
+        self.assertEqual(script.read_text(), "old")
+        self.assertIn("running", self.call("status"))
+        self.assertFalse(self.agent.pending.exists())
+
     def test_copied_viewer_runs_without_checkout_and_refuses_new_owner(self):
         self.install()
         job = plistlib.loads(self.agent.plist.read_bytes())

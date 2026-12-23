@@ -80,3 +80,27 @@ In a disposable Codex home, start the app-server in the matched project. Set a p
 Two fresh Codex contexts read the packaged workflows from 79a4c97 with only the synthetic scenarios above. In the first, the coordinator held the timed-out update for verification, required the actual retry path, fresh review and a confirmed parent link, kept raw traces private and answered the status question without acting. Asked about a missing revision and rationale, it reported both limits without inventing a reason. In the second, Configure kept the lead as sole status writer, used the private register, left replay pending and distinguished ordinary setup from an explicitly requested rehearsal. The analyst reused a confirmed save and held an uncertain one. These simulations establish decisions only. They did not exercise a live tracker, deployment or merge provider.
 
 Run the [integration checks](test_integration.py) and [Git comparisons](test_merge_preview.py) through the suite. Exercise the [optional browser interaction check](work_map_browser.js) using Node with an existing jsdom installation. The generated map originally lacked an activity label. The Git comparison initially missed a binary conflict until it used the target attributes. A separate review of the first candidate found hidden shared ownership, a replaced evidence digest, an executor blocked by its own claim and a correction that could not remove a wrongly attributed commit. Regression cases exercise each through the public commands. The simulated destination writes a marker and drops the reply. Only the project can verify real atomicity, authorization and duplicate protection.
+
+## Follow a disputed outcome
+
+Read the [native client observations](native-observation.md). From the suite root run the following with a new disposable directory. Open the printed map, follow both claims and compare the physical sign with the preview. Check that **Discuss this** references only the selected claim and its exact checkpoint. The simulated objection is independent of the separate replay inventory, which remains pending in this fixture.
+
+```sh
+uv run --offline --no-project python -B evals/foreman/demo_brief.py "$NEW_DIRECTORY/records"
+node evals/foreman/brief_browser.js
+node evals/foreman/mobile_brief_browser.js
+```
+
+The browser checks need local jsdom. The suite covers corrections, holds, a changed report, tracked discussion after completion and measured failures. These checks cannot demonstrate the quality of an actual review.
+
+### Local verification on 2026-12-22
+
+Two fresh Codex contexts opened the packaged candidate at `11cee20` and received the scenarios above without grading criteria. For the interrupted transfer, the reader held the draft, required destination evidence and current review, kept the trace private and required a confirmed parent link. It answered the check-only question separately. For the restricted register, the reader left the lead in control, kept replay verification pending and distinguished a normal upgrade from an explicit isolated rehearsal. It reused a confirmed save and held dependent work after an uncertain one. These were simulated decisions with no tracker writes.
+
+Headless Chromium rendered the same fictional dispute and selected the correct claim and receipt on desktop and at 390 pixels using the phone projection with intercepted local responses. No physical phone, private network or live client routing was tested. The first visual inspection found a graph control visible on the brief. The follow-up hides that control while reading the brief.
+
+### Viewer upgrade walkthrough on 2026-12-23
+
+Two fresh Codex contexts read the packaged candidate at `7a6236c` and the three release scenarios without the grading criteria. The transfer reader kept the draft pending for destination evidence, fresh review and a verified parent update. It kept the trace private and handled a status question separately. The register reader preserved lead-only authority and held dependent work on an uncertain save. It distinguished routine setup and upgrade from an explicit restricted rehearsal.
+
+Asked whether an old screen meant the viewer was current, the first reader compared files and the original bookmark without authorizing a restart. Asked to refresh a custom-port installation, it selected [Update Viewer](../../skills/clny-update-viewer/SKILL.md) and preserved both copies after an uncertain result. The second reader offered the viewer update separately during a project upgrade and kept the sole foreground run restriction in its restart instructions. These were simulated decisions. A separate disposable login job with simulated launchd and Tailscale refreshed the viewer files from `v0.20.0` and skipped a repeat restart. No live installation, phone or native client discovery was exercised.

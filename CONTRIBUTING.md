@@ -20,6 +20,12 @@ For changes to Configure or delegated work, run the [manual release evaluations]
 
 ## Publish and recover a release
 
+When a host needs a viewer refresh, put a separate line like this in the newest changelog entry even when no project migration is due.
+
+> Viewer update: Run `clny-update-viewer` on each host to see executive briefs. Check the existing bookmark against a reviewed run.
+
+The integrated candidate check requires that prefix and an explanation for changes to the [installer or any file it copies](skills/clny-deliver-outcome/mobile_service.py). Review indirect changes such as a new journal format for reader compatibility too. Include the same notice whenever they require a refresh. Exercise [the update skill](skills/clny-update-viewer/SKILL.md) with an older isolated copy and verify a second update leaves the job running.
+
 The deliverable consists of every tracked file under `skills/` plus the two catalogs and plugin manifests under `marketplace/`. On a shipped change, bump all skill versions and both manifest versions, and add one dated entry at the top of the shipped changelog with blocking status and acceptance or explicit “No project action.” Show the version, notes and relevant migration advice in the PR. An edit entirely outside these two roots is housekeeping.
 
 The PR workflow checks the integrated head against the target revision. Before merging, require the **candidate** check against current main (use GitHub branch protection for automatic enforcement). Recheck a stale PR if another release merged first. To reproduce the check locally, run `python3 scripts/release_suite.py check origin/main HEAD` from a checkout containing both revisions. Run the full suite as described above.
