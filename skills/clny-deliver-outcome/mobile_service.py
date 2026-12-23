@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 import mobile
 
@@ -200,12 +201,22 @@ class Service:
                 "Service account or address changed. Inspect before updating.")
         return args, "https://" + host + "/"
 
+    def wait_for_job(self, expected):
+        # launchd may acknowledge a transition before the matching job settles.
+        # Observe the original request without sending a second one.
+        deadline = time.monotonic() + 5
+        while self.live() != expected:
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.2)
+        return True
+
     def replace_viewer(self, stage, saved):
         previous = self.pending / "previous"
         require(self.inspect() == "running" and self.plist.read_bytes() == saved,
                 "Login item changed during update")
         result = launch("bootout", self.target)
-        require(result.returncode == 0 and self.live() is None,
+        require(result.returncode == 0 and self.wait_for_job(None),
                 "Cannot confirm shutdown. Inspect the pending update.")
         self.folder.rename(previous)
         try:
@@ -218,10 +229,9 @@ class Service:
             if self.live() is None and self.plist.read_bytes() == saved:
                 self.restore_viewer(previous, stage)
             raise
-        state = self.live()
-        if result.returncode and state is None and self.plist.read_bytes() == saved:
+        if result.returncode and self.live() is None and self.plist.read_bytes() == saved:
             self.restore_viewer(previous, stage)
-        require(result.returncode == 0 and state == "running",
+        require(result.returncode == 0 and self.wait_for_job("running"),
                 "Cannot confirm restart. Keep both copies and inspect the pending update.")
         shutil.rmtree(previous)
         self.pending.rmdir()
@@ -231,7 +241,7 @@ class Service:
             self.folder.rename(stage)
         previous.rename(self.folder)
         result = launch("bootstrap", self.domain, str(self.plist))
-        require(result.returncode == 0 and self.live() == "running",
+        require(result.returncode == 0 and self.wait_for_job("running"),
                 "Previous files restored. Cannot confirm restart.")
         shutil.rmtree(self.pending)
         raise ValueError("Update failed. Previous viewer restored. Verify the original URL.")

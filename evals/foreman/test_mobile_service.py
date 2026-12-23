@@ -157,6 +157,26 @@ fi
                 self.call("update")
         self.assertNotIn("bootout", self.calls)
 
+    def test_briefly_loaded_job_reaches_running_without_a_second_bootstrap(self):
+        self.install()
+        (self.agent.folder / "mobile.js").write_text("old")
+        starting = False
+
+        def slow_start(action, *args):
+            nonlocal starting
+            result = self.launch(action, *args)
+            if action == "bootstrap":
+                starting = True
+            elif starting and action == "print":
+                starting = False
+                result.stdout = result.stdout.replace("running", "starting")
+            return result
+
+        with patch.object(service, "launch", side_effect=slow_start):
+            self.assertIn("updated", self.call("update"))
+        self.assertFalse(self.agent.pending.exists())
+        self.assertEqual(self.calls.count("bootstrap"), 2)
+
     def test_uncertain_update_bootstrap_keeps_both_copies_and_refuses_blind_retry(self):
         self.install()
         (self.agent.folder / "mobile.js").write_text("old")
