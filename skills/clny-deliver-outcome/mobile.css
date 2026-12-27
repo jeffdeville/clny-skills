@@ -104,9 +104,9 @@ footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line);
 
 #brief { border-top: 2px solid var(--teal); margin-top: 1rem; }
 #brief h2 { margin-top: .75rem; }
-#brief h3, #brief h3 + p { display: inline; }
-#brief h3 { margin-right: .5rem; }
-#brief h3 + p::after { content: ""; display: block; margin-bottom: .5rem; }
+#brief h3:not(.brief-subhead), #brief h3:not(.brief-subhead) + p { display: inline; }
+#brief h3:not(.brief-subhead) { margin-right: .5rem; }
+#brief h3:not(.brief-subhead) + p::after { content: ""; display: block; margin-bottom: .5rem; }
 #brief .brief-subhead { display: block; font-size: 1.05rem; margin: 1.2rem 0 .45rem; }
 #brief .mandate { background: #fffefa; border: 1px solid var(--line); border-left: 3px solid var(--teal); border-radius: .65rem; padding: .65rem .85rem; margin: .7rem 0; }
 #brief .mandate p { margin: .25rem 0 0; }

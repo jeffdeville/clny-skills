@@ -113,19 +113,41 @@ window.eval(read("mobile.js"));
   assert(!find("#brief").textContent.includes("Keep both copies?"));
   assert(find("#brief .verdict-gate button"));
 
-  // Pick Option B (disagrees with agent A) -> reveals rationale and unlocks verdict.
+  // Discussing an unpicked fork must omit agent_choice, rationale, and gated review.
+  const [, unpickedForkDiscuss] = find("#brief .fork").querySelectorAll("a");
+  assert(!decodeURIComponent(unpickedForkDiscuss.hash).includes("MOBILE_SECRET_RATIONALE"));
+  await navigate(unpickedForkDiscuss.hash);
+  assert(find("#ask").open);
+  find("#copy").click();
+  assert(copied.includes("Use clny-discuss-work"));
+  assert(copied.includes("dup-policy"));
+  assert(!copied.includes("MOBILE_SECRET_RATIONALE"));
+  assert(!copied.includes("agent_choice"));
+  assert(!copied.includes("Check the count"));
+
+  // Return to brief: toggle verdict gate and confirm focus is preserved.
+  await navigate("#run=demo");
+  find("#brief .verdict-gate button").click();
+  assert.equal(window.document.activeElement?.dataset.focusKey, "verdict-toggle");
+  assert(find("#brief").textContent.includes("Keep both copies?"));
+  find("#brief .verdict-toggle").click();
+  assert.equal(window.document.activeElement?.dataset.focusKey, "verdict-toggle");
+  assert(!find("#brief").textContent.includes("Keep both copies?"));
+
+  // Pick Option B (disagrees with agent A) -> reveals rationale, keeps focus, and unlocks verdict.
   find('#brief .fork [data-pick="B"]').click();
+  assert.equal(window.document.activeElement?.dataset.focusKey, "pick:dup-policy:B");
   assert(find("#brief").textContent.includes("Flip needed · Agent chose A"));
   assert(find("#brief").textContent.includes("MOBILE_SECRET_RATIONALE"));
   assert(find("#brief").textContent.includes("Keep both copies?"));
 
-  // Discuss this on the fork carries owner_pick and fails closed on checkpoint drift.
+  // Discuss this on the picked fork carries owner_pick, rationale, and unlocked review; fails closed on drift.
   const [, forkDiscuss] = find("#brief .fork").querySelectorAll("a");
-  assert(!decodeURIComponent(forkDiscuss.hash).includes("MOBILE_SECRET_RATIONALE"));
   await navigate(forkDiscuss.hash);
   assert(find("#ask").open);
   find("#copy").click();
-  for (const value of ["Use clny-discuss-work", "dup-policy", '"owner_pick": "B"', "MOBILE_SECRET_RATIONALE"]) {
+  for (const value of ["Use clny-discuss-work", "dup-policy", '"owner_pick": "B"',
+    "MOBILE_SECRET_RATIONALE", "Check the count"]) {
     assert(copied.includes(value));
   }
   data.head = "d".repeat(64);
@@ -133,18 +155,35 @@ window.eval(read("mobile.js"));
   assert(!find("#prompt"));
   assert.match(find("h1").textContent, /Judgment fork unavailable/);
 
-  // Discuss this on the blind spot works and fails closed on checkpoint drift.
+  // Discuss this on the blind spot carries blind_spot_index and fails closed on checkpoint drift.
   await navigate("#run=demo");
   const [, spotDiscuss] = find("#brief .spot").querySelectorAll("a");
   await navigate(spotDiscuss.hash);
   assert(find("#ask").open);
   find("#copy").click();
-  for (const value of ["Use clny-discuss-work", "Physical shelf labels were not inspected."]) {
+  for (const value of ["Use clny-discuss-work", '"blind_spot_index": 0',
+    "Physical shelf labels were not inspected."]) {
     assert(copied.includes(value));
   }
   data.head = "e".repeat(64);
   await refresh();
   assert(!find("#prompt"));
   assert.match(find("h1").textContent, /Blind spot unavailable/);
+
+  // Multi-topic reference fails closed.
+  await navigate("#run=demo&block=books&registration=library&receipt=" + data.head + "&claim=0&fork=dup-policy&discuss=1");
+  assert(!find("#prompt"));
+  assert.match(find("h1").textContent, /Brief reference unavailable/);
+
+  // pagehide clears in-memory fork picks; Skip & reveal moves focus to Discuss this.
+  await navigate("#run=demo");
+  find('#brief .fork [data-pick="A"]').click();
+  assert(find("#brief").textContent.includes("Aligned · Keep"));
+  window.dispatchEvent(new window.Event("pagehide"));
+  await refresh();
+  assert(!find("#brief").innerHTML.includes("MOBILE_SECRET_RATIONALE"));
+  find("#brief .fork-skip").click();
+  assert.equal(window.document.activeElement?.dataset.focusKey, "discuss-fork:dup-policy");
+  assert(find("#brief").textContent.includes("MOBILE_SECRET_RATIONALE"));
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => window.close());
 

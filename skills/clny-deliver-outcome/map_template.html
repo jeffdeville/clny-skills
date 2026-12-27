@@ -1316,7 +1316,7 @@
       font-size: clamp(16px, 1.25vw, 18px);
     }
     #brief .dateline,
-    #brief li > div {
+    #brief ol li > div {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -1393,15 +1393,15 @@
       padding: 0 0 0 32px;
       margin: 8px 0 0;
     }
-    #brief li {
+    #brief ol li {
       padding: 12px 0 16px 10px;
       border-top: 1px solid var(--border);
     }
-    #brief li::marker {
+    #brief ol li::marker {
       color: var(--teal);
       font: 18px Georgia, serif;
     }
-    #brief li > div {
+    #brief ol li > div {
       margin-top: 8px;
       font-weight: 600;
     }
@@ -1418,6 +1418,14 @@
       border-left: 3px solid var(--teal);
       padding: 14px 18px;
       margin: 0 0 16px;
+    }
+    #brief .mandate b {
+      display: block;
+      font-size: 12px;
+      letter-spacing: 1.1px;
+      text-transform: uppercase;
+      color: var(--teal);
+      margin-bottom: 4px;
     }
     #brief .rev {
       display: flex;
@@ -1574,15 +1582,6 @@
     #brief .fork-reveal.aligned {
       border-left-color: var(--teal);
     }
-    #brief .fork-reveal .actions {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 8px 16px;
-      margin-top: 8px;
-      font-size: 13px;
-      font-weight: 600;
-    }
     #brief .verdict-gate {
       margin: 22px 0;
       padding: 14px 18px;
@@ -1691,7 +1690,7 @@
       #brief .dateline {
         font-size: 12px;
       }
-      #brief li {
+      #brief ol li {
         padding-left: 3px;
       }
       #brief button {

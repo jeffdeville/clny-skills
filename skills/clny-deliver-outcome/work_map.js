@@ -513,11 +513,12 @@ function reviewPrompt(n, kind, question, topic) {
     receipt: D.head,
     checkpoint: D.at,
     revision: isBrief ? D.revision : undefined,
-    review: isBrief ? D.brief.review : undefined,
+    review: isBrief && verdictVisible(D.brief) ? D.brief.review : undefined,
     claim,
     fork,
     owner_pick: topic?.ownerPick,
     blind_spot: blindSpot,
+    blind_spot_index: topic?.blindSpotIndex,
     project: projectRecords(step),
     proposal: D.preview?.change.selected.includes(step.id) ? D.preview.proposal : undefined,
     branch: identify(branches.get(step.branch)),
@@ -1088,9 +1089,16 @@ const spotKinds = {
   irreversible: "Irreversible",
   low_confidence: "Low confidence",
 };
+function verdictVisible(brief) {
+  const forks = brief?.forks || [];
+  if (!forks.length || briefState.revealSummary) return true;
+  return forks.every((f) => briefState.picks.has(f.id));
+}
 function reversibilityBanner(rev) {
   if (!rev) return "";
-  const [label, cls] = reversibilityLabels[rev.status] || [rev.status, ""];
+  const [label, cls] = Object.hasOwn(reversibilityLabels, rev.status)
+    ? reversibilityLabels[rev.status]
+    : [rev.status, ""];
   return '<div class="rev' + cls + '"><b>' + esc(label) + "</b><span>" + esc(rev.note) + "</span></div>";
 }
 function forkCard(fork, index) {
@@ -1161,13 +1169,14 @@ function forkCard(fork, index) {
 }
 function blindSpotRow(spot, index) {
   const step = steps.get(spot.block);
+  const kindLabel = Object.hasOwn(spotKinds, spot.kind) ? spotKinds[spot.kind] : spot.kind;
   return (
     '<li class="spot"><div class="spot-head"><span class="blast blast-' +
     esc(spot.blast_radius) +
     '">' +
     esc(spot.blast_radius) +
     " blast</span><strong>" +
-    esc(spotKinds[spot.kind] || spot.kind) +
+    esc(kindLabel) +
     "</strong></div><p>" +
     esc(spot.gap) +
     '</p><p class="spot-check"><strong>Cheapest check:</strong> ' +
@@ -1198,7 +1207,7 @@ function briefBody(brief) {
   const forks = brief.forks || [];
   const blindSpots = brief.blind_spots || [];
   const unresolved = forks.filter((f) => !briefState.picks.has(f.id)).length;
-  const showVerdict = !forks.length || unresolved === 0 || briefState.revealSummary;
+  const showVerdict = verdictVisible(brief);
   const disputed = review.verdict === "disputed";
   const verdict =
     '<div class="outlook"><div>' +
@@ -1214,7 +1223,7 @@ function briefBody(brief) {
     "<h2>Result " + esc(review.verdict) + " · " + esc(review.by) + "</h2>" +
     "<p>" + esc(review.challenge) + "</p></div>";
   let out = "";
-  if (brief.mandate) out += '<div class="mandate"><b>Mandate</b>' + esc(brief.mandate) + "</div>";
+  if (brief.mandate) out += '<div class="mandate"><b>Mandate</b><p>' + esc(brief.mandate) + "</p></div>";
   out += reversibilityBanner(brief.reversibility);
   if (forks.length) {
     const resolved = forks.length - unresolved;
@@ -1248,10 +1257,10 @@ function briefBody(brief) {
   if (brief.folded_count) {
     out +=
       '<p class="folded">' +
-      brief.folded_count +
+      esc(brief.folded_count) +
       " routine verified " +
       (brief.folded_count === 1 ? "step" : "steps") +
-      " folded out of this brief." +
+      " folded out of this brief. " +
       button("map", "Inspect all steps in work map →", "inline") +
       "</p>";
   }
@@ -1407,9 +1416,10 @@ function act(action) {
     });
   }
   if (cmd === "discuss-spot") {
-    const blindSpot = D.brief?.blind_spots?.[Number(k)];
+    const index = Number(k);
+    const blindSpot = D.brief?.blind_spots?.[index];
     if (!blindSpot) return;
-    return requestDialog(steps.get(blindSpot.block), "ask", { blindSpot });
+    return requestDialog(steps.get(blindSpot.block), "ask", { blindSpot, blindSpotIndex: index });
   }
   if (!$("#brief").hidden && ["home", "map", "locate"].includes(cmd)) {
     showMap();

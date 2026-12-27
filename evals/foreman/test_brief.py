@@ -155,18 +155,31 @@ class Brief(unittest.TestCase):
 
     def test_catchup_brief_rejects_invalid_fields(self):
         self.add_catchup_fields()
+        high_spot = self.brief["blind_spots"][0]
+        low_spot = dict(high_spot, blast_radius="low")
+        five_forks = [dict(self.brief["forks"][0], id=f"f-{i}") for i in range(5)]
+        six_spots = [dict(high_spot, gap=f"gap-{i}") for i in range(6)]
         cases = [
+            ("mandate", "   "),
             ("reversibility", dict(status="unknown", note="bad")),
+            ("reversibility", dict(status="flagged", note="ok", extra="nope")),
             ("forks", []),
+            ("forks", five_forks),
             ("forks", [dict(self.brief["forks"][0], agent_choice="C")]),
             ("forks", [dict(self.brief["forks"][0], block="missing")]),
+            ("forks", [dict(self.brief["forks"][0], extra="nope")]),
             ("forks", [self.brief["forks"][0], self.brief["forks"][0]]),
             ("blind_spots", []),
-            ("blind_spots", [dict(self.brief["blind_spots"][0], kind="guess")]),
-            ("blind_spots", [dict(self.brief["blind_spots"][0], blast_radius="critical")]),
-            ("blind_spots", [dict(self.brief["blind_spots"][0], block="missing")]),
+            ("blind_spots", six_spots),
+            ("blind_spots", [low_spot, high_spot]),
+            ("blind_spots", [dict(high_spot, kind="guess")]),
+            ("blind_spots", [dict(high_spot, blast_radius="critical")]),
+            ("blind_spots", [dict(high_spot, block="missing")]),
+            ("blind_spots", [dict(high_spot, extra="nope")]),
             ("folded_count", -1),
             ("folded_count", True),
+            ("folded_count", False),
+            ("folded_count", 1.5),
         ]
         for key, bad_value in cases:
             with self.subTest(key=key, bad_value=bad_value):
@@ -175,6 +188,9 @@ class Brief(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.view()
                 self.brief[key] = saved
+        self.brief["folded_count"] = 0
+        self.bind()
+        self.assertEqual(self.view()["brief"]["folded_count"], 0)
 
     def test_discussion_resolves_fork_and_blind_spot(self):
         import discuss
@@ -196,6 +212,10 @@ class Brief(unittest.TestCase):
             discuss.resolve(records, head, head, "walk", fork_id="missing")
         with self.assertRaises(ValueError):
             discuss.resolve(records, head, head, "walk", blind_spot_index=5)
+        with self.assertRaises(ValueError):
+            discuss.resolve(records, head, head, "walk", blind_spot_index=-1)
+        with self.assertRaises(ValueError):
+            discuss.resolve(records, head, head, "walk", blind_spot_index=True)
         with self.assertRaises(ValueError):
             discuss.resolve(records, head, head, "walk", fork_id="west-sign-fix", blind_spot_index=0)
 

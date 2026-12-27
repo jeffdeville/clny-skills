@@ -4,9 +4,9 @@ Use the HTTPS link in a browser on a phone connected to Tailscale. Bookmark the 
 
 **Awaiting input** means the coordinator recorded a pending question. **Open** means an assignment has no return. A closed run with outstanding checks or findings shows **Review needed**. **Completed** describes the recorded checks and grants no merge authority. **Restricted** hides the title and counts when part of the map is withheld. A failed verification leaves that run **Unavailable**.
 
-When a run has a reviewed **Executive brief**, it appears above the timeline. Read what changed, the risk, who acts next and the decision. Check the reviewer's challenge. A disputed brief or one pending review keeps a closed run in **Review needed**. A pending brief hides the old account. Restricted runs omit the entire brief. Older runs still open on their timeline.
+When a run has a reviewed **Executive brief**, it appears above the timeline. When the brief includes judgment forks, weigh in on each fork (or select **Show agent recommendation & review**) before seeing the agent's choice, rationale, recommendation and review verdict. Fork picks stay in memory only and clear when you leave the page or the checkpoint changes. A disputed brief, a pending brief, unresolved judgment forks or irreversible changes keep a closed run in **Review needed**. A pending brief hides the old account. Restricted runs omit the entire brief. Older runs still open on their timeline.
 
-Tap **Evidence** below a claim to read its block. **Discuss this** opens a copy-only question for that exact claim, run, block and checkpoint. If the checkpoint changes, return to **Work map** and choose the claim again.
+Tap **Evidence** below a claim, judgment fork or blind spot to read its block. **Discuss this** opens a copy-only question for that exact item, run, block and checkpoint. If the checkpoint changes, return to **Work map** and choose the item again.
 
 Inside a run, **Open** shows assignments without a return. **Latest** locates the latest visible return. Tap a block to read the goal, reported result, remaining questions and evidence. Compare the checkpoint time with the update you are following. An open assignment can be paused.
 

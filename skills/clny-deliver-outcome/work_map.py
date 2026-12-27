@@ -233,13 +233,18 @@ def validate_blind_spots(blind_spots, steps):
         "irreversible",
         "low_confidence",
     )
+    ranks = {"high": 0, "medium": 1, "low": 2}
     required = "block kind blast_radius gap cheapest_check"
+    last_rank = 0
     for spot in items_list:
         fields(spot, required=required)
         require(all(text(spot[k]) for k in required.split()), "incomplete blind spot")
         require(spot["block"] in steps, "unknown blind spot block")
         require(spot["kind"] in kinds, "invalid blind spot kind")
-        require(spot["blast_radius"] in ("high", "medium", "low"), "invalid blind spot blast_radius")
+        require(spot["blast_radius"] in ranks, "invalid blind spot blast_radius")
+        rank = ranks[spot["blast_radius"]]
+        require(rank >= last_rank, "order blind spots by blast_radius from high to low")
+        last_rank = rank
 
 
 def validate_brief(brief, steps):

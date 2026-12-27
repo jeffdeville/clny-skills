@@ -80,6 +80,11 @@ const spotKinds = {
 function resetForkState() {
   forkState = {key: null, picks: new Map(), revealSummary: false};
 }
+function verdictVisible(brief) {
+  const forks = brief?.forks || [];
+  if (!forks.length || forkState.revealSummary) return true;
+  return forks.every(fork => forkState.picks.has(fork.id));
+}
 function preparePrompt(context) {
   const section = panel("Ask about this work");
   section.id = "ask";
@@ -101,7 +106,7 @@ function preparePrompt(context) {
   const hasBriefTopic = Boolean(context.claim || context.fork || context.blind_spot);
   const target = JSON.stringify([
     context.registration, context.run, context.block, context.assignment,
-    context.claim, context.fork?.id, context.blind_spot,
+    context.claim, context.fork?.id, context.blind_spot_index, context.blind_spot,
   ]);
   if (draft?.target !== target) draft = null;
   const confirm = element("button", "Use question with this checkpoint");
@@ -241,7 +246,8 @@ function detail(data, entry, assignment, topic) {
     fork: topic?.fork,
     owner_pick: topic?.ownerPick,
     blind_spot: topic?.blindSpot,
-    review: topic ? data.brief.review : undefined,
+    blind_spot_index: topic?.blindSpotIndex,
+    review: topic && verdictVisible(data.brief) ? data.brief.review : undefined,
     registration: data.registration, run: run.value, receipt: data.head, checkpoint: data.at, revision: data.revision,
     branch: branch?.id, block: step?.id, step, assignment, reports: rows, revisions,
   }));
@@ -292,13 +298,13 @@ function entriesFor(data) {
   return entries.map((item, i) => ({...item, number: String(i + 1).padStart(2, "0")}));
 }
 
-function renderBriefSection(section, data, filter) {
+function renderBriefSection(section, data, filter, focusKey) {
   section.replaceChildren();
   const {brief} = data;
   const forks = brief.forks || [];
   const blindSpots = brief.blind_spots || [];
   const unresolved = forks.filter(fork => !forkState.picks.has(fork.id)).length;
-  const showVerdict = !forks.length || unresolved === 0 || forkState.revealSummary;
+  const showVerdict = verdictVisible(brief);
 
   section.append(element("h2", "Executive brief"));
   if (brief.mandate) {
@@ -307,7 +313,9 @@ function renderBriefSection(section, data, filter) {
     section.append(mandate);
   }
   if (brief.reversibility) {
-    const [label, cls] = reversibilityLabels[brief.reversibility.status] || [brief.reversibility.status, ""];
+    const [label, cls] = Object.hasOwn(reversibilityLabels, brief.reversibility.status)
+      ? reversibilityLabels[brief.reversibility.status]
+      : [brief.reversibility.status, ""];
     const rev = element("p", "", "rev" + cls);
     rev.append(element("strong", label + ": "), document.createTextNode(brief.reversibility.note));
     section.append(rev);
@@ -342,6 +350,8 @@ function renderBriefSection(section, data, filter) {
         const btn = element("button", "", "fork-choice" + (built ? " agent-built" : ""));
         btn.type = "button";
         btn.dataset.pick = letter;
+        const key = "pick:" + fork.id + ":" + letter;
+        btn.dataset.focusKey = key;
         btn.setAttribute("aria-pressed", String(pick === letter));
         btn.append(
           element("strong", "Option " + letter + (built ? " · Agent built" : "")),
@@ -349,7 +359,7 @@ function renderBriefSection(section, data, filter) {
         );
         btn.onclick = () => {
           forkState.picks.set(fork.id, letter);
-          renderBriefSection(section, data, filter);
+          renderBriefSection(section, data, filter, key);
         };
         card.append(btn);
       }
@@ -359,7 +369,7 @@ function renderBriefSection(section, data, filter) {
         skip.type = "button";
         skip.onclick = () => {
           forkState.picks.set(fork.id, "reveal");
-          renderBriefSection(section, data, filter);
+          renderBriefSection(section, data, filter, "discuss-fork:" + fork.id);
         };
         card.append(skip);
       } else {
@@ -374,8 +384,9 @@ function renderBriefSection(section, data, filter) {
         run: run.value, filter, block: fork.block,
         registration: data.registration, receipt: data.head, fork: fork.id,
       };
-      card.append(link("Evidence · " + fork.block, route(target)),
-        link("Discuss this", route({...target, discuss: 1})));
+      const discussLink = link("Discuss this", route({...target, discuss: 1}));
+      discussLink.dataset.focusKey = "discuss-fork:" + fork.id;
+      card.append(link("Evidence · " + fork.block, route(target)), discussLink);
       section.append(card);
     });
   }
@@ -384,9 +395,10 @@ function renderBriefSection(section, data, filter) {
     if (forks.length && unresolved > 0) {
       const hide = element("button", "Hide agent recommendation", "verdict-toggle");
       hide.type = "button";
+      hide.dataset.focusKey = "verdict-toggle";
       hide.onclick = () => {
         forkState.revealSummary = false;
-        renderBriefSection(section, data, filter);
+        renderBriefSection(section, data, filter, "verdict-toggle");
       };
       section.append(hide);
     }
@@ -411,9 +423,10 @@ function renderBriefSection(section, data, filter) {
       (unresolved === 1 ? "the remaining judgment fork." : "all " + unresolved + " judgment forks.")));
     const revealBtn = element("button", "Show agent recommendation & review");
     revealBtn.type = "button";
+    revealBtn.dataset.focusKey = "verdict-toggle";
     revealBtn.onclick = () => {
       forkState.revealSummary = true;
-      renderBriefSection(section, data, filter);
+      renderBriefSection(section, data, filter, "verdict-toggle");
     };
     gate.append(revealBtn);
     section.append(gate);
@@ -424,8 +437,9 @@ function renderBriefSection(section, data, filter) {
     blindSpots.forEach((spot, index) => {
       const card = element("div", "", "spot");
       const head = element("p");
+      const kindLabel = Object.hasOwn(spotKinds, spot.kind) ? spotKinds[spot.kind] : spot.kind;
       head.append(element("span", spot.blast_radius + " blast", "blast blast-" + spot.blast_radius),
-        element("strong", spotKinds[spot.kind] || spot.kind));
+        element("strong", kindLabel));
       const check = element("p", "", "meta");
       check.append(element("strong", "Cheapest check: "), document.createTextNode(spot.cheapest_check));
       const target = {
@@ -450,6 +464,10 @@ function renderBriefSection(section, data, filter) {
   if (brief.folded_count) {
     section.append(element("p", brief.folded_count + " routine verified " +
       (brief.folded_count === 1 ? "step" : "steps") + " folded out of this brief.", "folded"));
+  }
+  if (focusKey) {
+    Array.from(section.querySelectorAll("[data-focus-key]"))
+      .find(node => node.dataset.focusKey === focusKey)?.focus({preventScroll: true});
   }
 }
 
@@ -500,8 +518,11 @@ function timeline(data, entries, filter) {
 
 function render(data, query) {
   view.replaceChildren();
-  const stateKey = JSON.stringify([data.registration, run.value, data.head]);
-  if (forkState.key !== stateKey) forkState = {key: stateKey, picks: new Map(), revealSummary: false};
+  const stateKey = JSON.stringify([
+    data.registration, run.value, data.head, Boolean(data.restricted), Boolean(data.brief_pending),
+  ]);
+  if (data.restricted || data.brief_pending) resetForkState();
+  else if (forkState.key !== stateKey) forkState = {key: stateKey, picks: new Map(), revealSummary: false};
   const filter = ["latest", "open"].includes(query.get("filter")) ? query.get("filter") : "all";
   const entries = entriesFor(data);
   if (data.restricted) view.append(element("p", "Some work is withheld.", "warn"));
@@ -540,10 +561,11 @@ function render(data, query) {
       }
     } else if (query.has("spot")) {
       const idx = query.get("spot");
-      const spot = /^\d+$/.test(idx || "") ? data.brief?.blind_spots?.[Number(idx)] : undefined;
+      const spotIndex = /^\d+$/.test(idx || "") ? Number(idx) : -1;
+      const spot = spotIndex >= 0 ? data.brief?.blind_spots?.[spotIndex] : undefined;
       if (briefMismatch || !spot || spot.block !== entry?.step?.id) {
         unavailable = ["Blind spot unavailable", "This checkpoint or access changed. Return to the work map to choose a current blind spot."];
-      } else if (query.has("discuss")) topic = {blindSpot: spot};
+      } else if (query.has("discuss")) topic = {blindSpot: spot, blindSpotIndex: spotIndex};
     }
     if (unavailable) {
       draft = null;

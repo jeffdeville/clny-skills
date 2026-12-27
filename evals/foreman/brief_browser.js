@@ -188,11 +188,11 @@ function openMap(data, hash = "") {
   };
   const { window, find } = openMap(catchup);
   const brief = find("#brief");
-  assert(brief.textContent.includes(catchup.brief.mandate));
+  assert.equal(find("#brief .mandate p").textContent, catchup.brief.mandate);
   assert(brief.textContent.includes("Flagged reversibility"));
   assert(brief.textContent.includes("How should duplicate donated titles be listed?"));
   assert(brief.textContent.includes("Spot-check three physical spines"));
-  assert(brief.textContent.includes("4 routine verified steps folded out of this brief."));
+  assert(brief.textContent.includes("4 routine verified steps folded out of this brief. Inspect"));
   assert(!find("#brief index"));
 
   // Before any pick: neither agent rationale nor top-level verdict is in the DOM.
@@ -202,46 +202,54 @@ function openMap(data, hash = "") {
   assert(!brief.textContent.includes("One receipt is absent."));
   assert(find('#brief [data-act="reveal-summary"]'));
 
-  // Discussing an unpicked fork must not leak agent_rationale in the prompt.
+  // Discussing an unpicked fork must not leak agent_choice, agent_rationale, or gated review.
   find('#brief [data-act="discuss-fork/0"]').click();
   assert(find("#prompt").value.includes("clny-discuss-work"));
   assert(find("#prompt").value.includes("dup-handling"));
   assert(!find("#prompt").value.includes("SECRET_RATIONALE_FORK_ZERO"));
+  assert(!find("#prompt").value.includes("agent_choice"));
+  assert(!find("#prompt").value.includes("One receipt is absent."));
   find(".exit").click();
 
-  // Manual reveal shows verdict and offers Hide button while forks remain unresolved.
+  // Manual reveal shows verdict, preserves focus, and offers Hide button while forks remain unresolved.
   find('#brief [data-act="reveal-summary"]').click();
+  assert.equal(window.document.activeElement?.dataset.act, "reveal-summary");
   assert(brief.textContent.includes("Hold the sale?"));
   assert(brief.textContent.includes("Hide agent recommendation"));
   find('#brief [data-act="reveal-summary"]').click();
   assert(!brief.textContent.includes("Hold the sale?"));
 
-  // Pick disagreeing Option B on fork 0 -> reveals Flip needed + rationale; verdict stays gated.
+  // Pick disagreeing Option B on fork 0 -> reveals Flip needed + rationale, keeps focus; verdict stays gated.
   find('#brief [data-act="pick/0/B"]').click();
+  assert.equal(window.document.activeElement?.dataset.act, "pick/0/B");
   assert(brief.textContent.includes("Flip needed · Agent chose A"));
   assert(brief.textContent.includes("SECRET_RATIONALE_FORK_ZERO"));
   assert(!brief.innerHTML.includes("SECRET_RATIONALE_FORK_ONE"));
   assert(!brief.textContent.includes("Hold the sale?"));
 
-  // Discussing fork 0 after picking B includes owner_pick and flip question.
+  // Discussing fork 0 after picking B includes owner_pick and flip question, while review remains gated.
   find('#brief [data-act="discuss-fork/0"]').click();
   assert(find("#question").value.includes("Option B"));
   assert(find("#prompt").value.includes('"owner_pick": "B"'));
   assert(find("#prompt").value.includes("SECRET_RATIONALE_FORK_ZERO"));
+  assert(!find("#prompt").value.includes("One receipt is absent."));
   find(".exit").click();
 
-  // Pick aligned Option B on fork 1 -> unlocks verdict automatically.
-  find('#brief [data-act="pick/1/B"]').click();
-  assert(brief.textContent.includes("Aligned · Keep"));
+  // Skip & reveal on fork 1 unlocks verdict automatically and moves focus to Discuss this.
+  find('#brief [data-act="pick/1/reveal"]').click();
+  assert.equal(window.document.activeElement?.dataset.act, "discuss-fork/1");
+  assert(brief.textContent.includes("Agent: Option B"));
   assert(brief.textContent.includes("SECRET_RATIONALE_FORK_ONE"));
   assert(brief.textContent.includes("Hold the sale?"));
   assert(brief.textContent.includes("One receipt is absent."));
   assert(!find('#brief [data-act="reveal-summary"]'));
 
-  // Discussing blind spot 0 prepares a clny-discuss-work prompt.
+  // Discussing blind spot 0 prepares a clny-discuss-work prompt with blind_spot_index and revealed review.
   find('#brief [data-act="discuss-spot/0"]').click();
   assert(find("#prompt").value.includes("clny-discuss-work"));
+  assert(find("#prompt").value.includes('"blind_spot_index": 0'));
   assert(find("#prompt").value.includes("Spot-check three physical spines"));
+  assert(find("#prompt").value.includes("One receipt is absent."));
   find(".exit").click();
   window.close();
 }
