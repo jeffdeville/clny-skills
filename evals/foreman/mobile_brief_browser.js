@@ -75,4 +75,76 @@ window.eval(read("mobile.js"));
   find("#copy").click();
   assert(copied.includes("Does this count both copies?"));
   assert(copied.includes(data.head));
+
+  // Exercise catch-up fields (mandate, reversibility, judgment forks, blind spots, verdict gate).
+  data.brief_pending = false;
+  data.brief = {
+    ...data.brief,
+    mandate: "Verify all six donated books before opening the catalog.",
+    reversibility: {status: "flagged", note: "Index updated; donation ledger untouched."},
+    forks: [{
+      id: "dup-policy",
+      block: "books",
+      question: "Keep both donated copies in the main catalog?",
+      context: "Two copies share an identical title with separate donation receipts.",
+      option_a: "Keep both copies with distinct barcodes.",
+      option_b: "Archive the duplicate copy in overflow storage.",
+      flip_condition: "Shelf space runs low.",
+      rework_cost: "5 minutes to relabel.",
+      agent_choice: "A",
+      agent_rationale: "MOBILE_SECRET_RATIONALE preserves donation counts.",
+    }],
+    blind_spots: [{
+      block: "books",
+      kind: "unverified",
+      blast_radius: "high",
+      gap: "Physical shelf labels were not inspected.",
+      cheapest_check: "Inspect the donation shelf directly.",
+    }],
+    folded_count: 3,
+  };
+  await navigate("#run=demo");
+  assert(find("#brief").textContent.includes(data.brief.mandate));
+  assert(find("#brief").textContent.includes("Flagged reversibility"));
+  assert(find("#brief").textContent.includes("3 routine verified steps folded out of this brief."));
+  assert.equal(window.document.querySelectorAll("#brief article").length, 2);
+  // Anti-anchoring: rationale and verdict stay out of DOM until resolved or revealed.
+  assert(!find("#brief").innerHTML.includes("MOBILE_SECRET_RATIONALE"));
+  assert(!find("#brief").textContent.includes("Keep both copies?"));
+  assert(find("#brief .verdict-gate button"));
+
+  // Pick Option B (disagrees with agent A) -> reveals rationale and unlocks verdict.
+  find('#brief .fork [data-pick="B"]').click();
+  assert(find("#brief").textContent.includes("Flip needed · Agent chose A"));
+  assert(find("#brief").textContent.includes("MOBILE_SECRET_RATIONALE"));
+  assert(find("#brief").textContent.includes("Keep both copies?"));
+
+  // Discuss this on the fork carries owner_pick and fails closed on checkpoint drift.
+  const [, forkDiscuss] = find("#brief .fork").querySelectorAll("a");
+  assert(!decodeURIComponent(forkDiscuss.hash).includes("MOBILE_SECRET_RATIONALE"));
+  await navigate(forkDiscuss.hash);
+  assert(find("#ask").open);
+  find("#copy").click();
+  for (const value of ["Use clny-discuss-work", "dup-policy", '"owner_pick": "B"', "MOBILE_SECRET_RATIONALE"]) {
+    assert(copied.includes(value));
+  }
+  data.head = "d".repeat(64);
+  await refresh();
+  assert(!find("#prompt"));
+  assert.match(find("h1").textContent, /Judgment fork unavailable/);
+
+  // Discuss this on the blind spot works and fails closed on checkpoint drift.
+  await navigate("#run=demo");
+  const [, spotDiscuss] = find("#brief .spot").querySelectorAll("a");
+  await navigate(spotDiscuss.hash);
+  assert(find("#ask").open);
+  find("#copy").click();
+  for (const value of ["Use clny-discuss-work", "Physical shelf labels were not inspected."]) {
+    assert(copied.includes(value));
+  }
+  data.head = "e".repeat(64);
+  await refresh();
+  assert(!find("#prompt"));
+  assert.match(find("h1").textContent, /Blind spot unavailable/);
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => window.close());
+

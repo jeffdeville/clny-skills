@@ -101,3 +101,101 @@ class Brief(unittest.TestCase):
             discuss.resolve(records, head, head, "walk")
         with self.assertRaises(ValueError):
             discuss.resolve(records, head, "0"*64, "walk", observed)
+
+    def add_catchup_fields(self):
+        self.brief["mandate"] = "Verify both entrance signs before opening the hall."
+        self.brief["reversibility"] = dict(
+            status="flagged", note="Preview updated; physical sign reprint pending."
+        )
+        self.brief["forks"] = [
+            dict(
+                id="west-sign-fix",
+                block="walk",
+                question="Hold opening until the west sign is reprinted?",
+                context="The digital preview shows Room 4 while the corridor sign still reads Room 3.",
+                option_a="Hold doors until the printed sign is replaced and walked.",
+                option_b="Open on schedule with a staff member stationed at the west door.",
+                flip_condition="Delaying doors costs more than staffing the west entrance.",
+                rework_cost="15 minutes to assign a host.",
+                agent_choice="A",
+                agent_rationale="Holding prevents unescorted guests from reaching the wrong room.",
+            )
+        ]
+        self.brief["blind_spots"] = [
+            dict(
+                block="walk",
+                kind="substitute",
+                blast_radius="high",
+                gap="Automated check verified the preview screen, not the printed corridor sign.",
+                cheapest_check="Walk the west entrance after mounting the new sign.",
+            )
+        ]
+        self.brief["folded_count"] = 2
+
+    def test_catchup_brief_validation_binding_and_holds(self):
+        self.add_catchup_fields()
+        self.bind()
+        projected = self.view()
+        self.assertEqual(projected["brief"]["mandate"], self.brief["mandate"])
+        self.assertEqual(projected["brief"]["reversibility"]["status"], "flagged")
+        self.assertEqual(projected["brief"]["forks"][0]["id"], "west-sign-fix")
+        self.assertEqual(projected["brief"]["blind_spots"][0]["kind"], "substitute")
+        self.assertEqual(projected["brief"]["folded_count"], 2)
+
+        self.brief["forks"][0]["option_a"] = "Changed wording after binding."
+        self.assertTrue(self.view()["brief_pending"])
+        self.bind()
+        self.brief["blind_spots"][0]["gap"] = "Changed gap after binding."
+        self.assertTrue(self.view()["brief_pending"])
+        self.bind()
+        held = self.view(holds=["walk"])
+        self.assertNotIn("brief", held)
+        self.assertNotIn("west-sign-fix", json.dumps(held))
+        self.assertNotIn("printed corridor sign", json.dumps(held))
+
+    def test_catchup_brief_rejects_invalid_fields(self):
+        self.add_catchup_fields()
+        cases = [
+            ("reversibility", dict(status="unknown", note="bad")),
+            ("forks", []),
+            ("forks", [dict(self.brief["forks"][0], agent_choice="C")]),
+            ("forks", [dict(self.brief["forks"][0], block="missing")]),
+            ("forks", [self.brief["forks"][0], self.brief["forks"][0]]),
+            ("blind_spots", []),
+            ("blind_spots", [dict(self.brief["blind_spots"][0], kind="guess")]),
+            ("blind_spots", [dict(self.brief["blind_spots"][0], blast_radius="critical")]),
+            ("blind_spots", [dict(self.brief["blind_spots"][0], block="missing")]),
+            ("folded_count", -1),
+            ("folded_count", True),
+        ]
+        for key, bad_value in cases:
+            with self.subTest(key=key, bad_value=bad_value):
+                saved = self.brief[key]
+                self.brief[key] = bad_value
+                with self.assertRaises(ValueError):
+                    self.view()
+                self.brief[key] = saved
+
+    def test_discussion_resolves_fork_and_blind_spot(self):
+        import discuss
+        from demo_brief import demo
+
+        self.add_catchup_fields()
+        records = self.root / "records"
+        demo(records, self.journal)
+        head = (records / "checkpoint.md").read_text().split()[-1]
+        fork_res = discuss.resolve(records, head, head, "walk", fork_id="west-sign-fix")
+        self.assertEqual(fork_res["fork"]["id"], "west-sign-fix")
+        self.assertNotIn("claim", fork_res)
+        spot_res = discuss.resolve(records, head, head, "walk", blind_spot_index=0)
+        self.assertEqual(spot_res["blind_spot"]["kind"], "substitute")
+        self.assertNotIn("claim", spot_res)
+        with self.assertRaises(ValueError):
+            discuss.resolve(records, head, head, "west", fork_id="west-sign-fix")
+        with self.assertRaises(ValueError):
+            discuss.resolve(records, head, head, "walk", fork_id="missing")
+        with self.assertRaises(ValueError):
+            discuss.resolve(records, head, head, "walk", blind_spot_index=5)
+        with self.assertRaises(ValueError):
+            discuss.resolve(records, head, head, "walk", fork_id="west-sign-fix", blind_spot_index=0)
+

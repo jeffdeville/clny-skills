@@ -197,9 +197,58 @@ def validate(spec, iterations):
     return spec
 
 
+def validate_reversibility(reversibility):
+    fields(reversibility, required="status note")
+    require(
+        reversibility["status"] in ("revertible", "flagged", "irreversible_present")
+        and text(reversibility["note"]),
+        "invalid brief reversibility",
+    )
+
+
+def validate_forks(forks, steps):
+    items_list = items(forks)
+    require(1 <= len(items_list) <= 4, "provide one to four judgment forks")
+    seen = set()
+    required = (
+        "id block question context option_a option_b "
+        "flip_condition rework_cost agent_choice agent_rationale"
+    )
+    for fork in items_list:
+        fields(fork, required=required)
+        require(all(text(fork[k]) for k in required.split()), "incomplete judgment fork")
+        require(fork["id"] not in seen, "duplicate judgment fork id")
+        require(fork["block"] in steps, "unknown judgment fork block")
+        require(fork["agent_choice"] in ("A", "B"), "invalid judgment fork agent_choice")
+        seen.add(fork["id"])
+
+
+def validate_blind_spots(blind_spots, steps):
+    items_list = items(blind_spots)
+    require(1 <= len(items_list) <= 5, "provide one to five blind spots")
+    kinds = (
+        "unverified",
+        "substitute",
+        "unresolved_disagreement",
+        "irreversible",
+        "low_confidence",
+    )
+    required = "block kind blast_radius gap cheapest_check"
+    for spot in items_list:
+        fields(spot, required=required)
+        require(all(text(spot[k]) for k in required.split()), "incomplete blind spot")
+        require(spot["block"] in steps, "unknown blind spot block")
+        require(spot["kind"] in kinds, "invalid blind spot kind")
+        require(spot["blast_radius"] in ("high", "medium", "low"), "invalid blind spot blast_radius")
+
+
 def validate_brief(brief, steps):
     labels = "promise change risk owner next decision"
-    fields(brief, required=labels + " claims", optional="review binding")
+    fields(
+        brief,
+        required=labels + " claims",
+        optional="review binding mandate reversibility forks blind_spots folded_count",
+    )
     require(all(text(brief[k]) for k in labels.split()), "incomplete brief")
     claims = items(brief["claims"])
     require(1 <= len(claims) <= 5, "provide one to five claims")
@@ -210,6 +259,17 @@ def validate_brief(brief, steps):
         require(text(key) and key in steps and key not in seen and text(claim["text"]),
                 "invalid or duplicate claim block")
         seen.add(key)
+    if "mandate" in brief:
+        require(text(brief["mandate"]), "invalid brief mandate")
+    if "reversibility" in brief:
+        validate_reversibility(brief["reversibility"])
+    if "forks" in brief:
+        validate_forks(brief["forks"], steps)
+    if "blind_spots" in brief:
+        validate_blind_spots(brief["blind_spots"], steps)
+    if "folded_count" in brief:
+        folded = brief["folded_count"]
+        require(type(folded) is int and folded >= 0, "invalid brief folded_count")
     if "review" in brief:
         review = brief["review"]
         fields(review, required="by verdict challenge")

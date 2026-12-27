@@ -141,3 +141,108 @@ function openMap(data, hash = "") {
   assert(find("aside").textContent.includes(preview.proposal));
   window.close();
 }
+{
+  const catchup = {
+    ...checkpoint,
+    brief: {
+      ...checkpoint.brief,
+      mandate: "Verify all donated titles before opening the catalog.",
+      reversibility: { status: "flagged", note: "Catalog index rebuilt; archive untouched." },
+      forks: [
+        {
+          id: "dup-handling",
+          block,
+          question: "How should duplicate donated titles be listed?",
+          context: "Two boxes contain copies of the same edition with separate receipts.",
+          option_a: "List each copy under its own barcode so audits match receipts.",
+          option_b: "Collapse identical editions into one title row with a quantity counter.",
+          flip_condition: "Readers prefer fewer rows over per-copy receipt traceability.",
+          rework_cost: "20 minutes to regroup the index.",
+          agent_choice: "A",
+          agent_rationale: "SECRET_RATIONALE_FORK_ZERO keeps receipt audits one-to-one.",
+        },
+        {
+          id: "shelf-hold",
+          block,
+          question: "Hold display until the missing receipt is found?",
+          context: "Nine of ten receipts matched; one donation slip is missing.",
+          option_a: "Keep the shelf closed until the tenth slip is verified.",
+          option_b: "Publish the nine matched titles and quarantine the tenth.",
+          flip_condition: "Opening today matters more than complete first-day coverage.",
+          rework_cost: "5 minutes to toggle quarantine.",
+          agent_choice: "B",
+          agent_rationale: "SECRET_RATIONALE_FORK_ONE unblocks nine verified titles.",
+        },
+      ],
+      blind_spots: [
+        {
+          block,
+          kind: "substitute",
+          blast_radius: "high",
+          gap: "Automated check scanned the <index> file, not the physical shelf.",
+          cheapest_check: "Spot-check three physical spines against the catalog.",
+        },
+      ],
+      folded_count: 4,
+    },
+  };
+  const { window, find } = openMap(catchup);
+  const brief = find("#brief");
+  assert(brief.textContent.includes(catchup.brief.mandate));
+  assert(brief.textContent.includes("Flagged reversibility"));
+  assert(brief.textContent.includes("How should duplicate donated titles be listed?"));
+  assert(brief.textContent.includes("Spot-check three physical spines"));
+  assert(brief.textContent.includes("4 routine verified steps folded out of this brief."));
+  assert(!find("#brief index"));
+
+  // Before any pick: neither agent rationale nor top-level verdict is in the DOM.
+  assert(!brief.innerHTML.includes("SECRET_RATIONALE_FORK_ZERO"));
+  assert(!brief.innerHTML.includes("SECRET_RATIONALE_FORK_ONE"));
+  assert(!brief.textContent.includes("Hold the sale?"));
+  assert(!brief.textContent.includes("One receipt is absent."));
+  assert(find('#brief [data-act="reveal-summary"]'));
+
+  // Discussing an unpicked fork must not leak agent_rationale in the prompt.
+  find('#brief [data-act="discuss-fork/0"]').click();
+  assert(find("#prompt").value.includes("clny-discuss-work"));
+  assert(find("#prompt").value.includes("dup-handling"));
+  assert(!find("#prompt").value.includes("SECRET_RATIONALE_FORK_ZERO"));
+  find(".exit").click();
+
+  // Manual reveal shows verdict and offers Hide button while forks remain unresolved.
+  find('#brief [data-act="reveal-summary"]').click();
+  assert(brief.textContent.includes("Hold the sale?"));
+  assert(brief.textContent.includes("Hide agent recommendation"));
+  find('#brief [data-act="reveal-summary"]').click();
+  assert(!brief.textContent.includes("Hold the sale?"));
+
+  // Pick disagreeing Option B on fork 0 -> reveals Flip needed + rationale; verdict stays gated.
+  find('#brief [data-act="pick/0/B"]').click();
+  assert(brief.textContent.includes("Flip needed · Agent chose A"));
+  assert(brief.textContent.includes("SECRET_RATIONALE_FORK_ZERO"));
+  assert(!brief.innerHTML.includes("SECRET_RATIONALE_FORK_ONE"));
+  assert(!brief.textContent.includes("Hold the sale?"));
+
+  // Discussing fork 0 after picking B includes owner_pick and flip question.
+  find('#brief [data-act="discuss-fork/0"]').click();
+  assert(find("#question").value.includes("Option B"));
+  assert(find("#prompt").value.includes('"owner_pick": "B"'));
+  assert(find("#prompt").value.includes("SECRET_RATIONALE_FORK_ZERO"));
+  find(".exit").click();
+
+  // Pick aligned Option B on fork 1 -> unlocks verdict automatically.
+  find('#brief [data-act="pick/1/B"]').click();
+  assert(brief.textContent.includes("Aligned · Keep"));
+  assert(brief.textContent.includes("SECRET_RATIONALE_FORK_ONE"));
+  assert(brief.textContent.includes("Hold the sale?"));
+  assert(brief.textContent.includes("One receipt is absent."));
+  assert(!find('#brief [data-act="reveal-summary"]'));
+
+  // Discussing blind spot 0 prepares a clny-discuss-work prompt.
+  find('#brief [data-act="discuss-spot/0"]').click();
+  assert(find("#prompt").value.includes("clny-discuss-work"));
+  assert(find("#prompt").value.includes("Spot-check three physical spines"));
+  find(".exit").click();
+  window.close();
+}
+

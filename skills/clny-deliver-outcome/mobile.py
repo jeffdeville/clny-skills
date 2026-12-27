@@ -86,11 +86,28 @@ def phone_view(view, revision):
             result["brief_pending"] = True
         elif "brief" in view:
             brief = view["brief"]
-            result["brief"] = dict(
-                select(brief, "promise change risk owner next decision"),
+            projected = dict(
+                select(brief, "mandate promise change risk owner next decision folded_count"),
                 claims=[select(claim, "block text") for claim in brief["claims"]],
                 review=select(brief["review"], "by verdict challenge"),
             )
+            if "reversibility" in brief:
+                projected["reversibility"] = select(brief["reversibility"], "status note")
+            if "forks" in brief:
+                projected["forks"] = [
+                    select(
+                        fork,
+                        "id block question context option_a option_b "
+                        "flip_condition rework_cost agent_choice agent_rationale",
+                    )
+                    for fork in brief["forks"]
+                ]
+            if "blind_spots" in brief:
+                projected["blind_spots"] = [
+                    select(spot, "block kind blast_radius gap cheapest_check")
+                    for spot in brief["blind_spots"]
+                ]
+            result["brief"] = projected
         for step, original in zip(steps, view["steps"]):
             for edge in ("after", "informed_by"):
                 step[edge] = [k for k in original.get(edge, []) if k in shown]
@@ -149,6 +166,15 @@ def summary(key, run, label):
         return dict(item, label="Unavailable run", state="Unavailable")
     if data["restricted"]:
         return dict(item, label="Work map", state="Restricted", at=data["at"])
+    brief = data.get("brief")
+    needs_brief_review = bool(
+        brief
+        and (
+            brief["review"]["verdict"] != "supported"
+            or brief.get("forks")
+            or brief.get("reversibility", {}).get("status") == "irreversible_present"
+        )
+    )
     if data.get("awaiting_input"):
         state = "Awaiting input"
     elif any(not row["end"] for row in data["rows"]):
@@ -158,7 +184,7 @@ def summary(key, run, label):
         or data["gaps"]
         or data.get("unsettled")
         or data.get("brief_pending")
-        or ("brief" in data and data["brief"]["review"]["verdict"] != "supported")
+        or needs_brief_review
     ):
         state = "Review needed"
     else:
