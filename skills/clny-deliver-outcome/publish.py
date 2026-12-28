@@ -9,7 +9,10 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
+import ssl
 import subprocess
+import sys
 import tempfile
 from threading import Thread
 from urllib.error import HTTPError
@@ -26,6 +29,24 @@ TAIL = 256 * 1024
 REPLAY = b"<title>Colony replay</title>"
 
 
+class Problem(ValueError):
+    """A reason that is safe to print: it names no address or key."""
+
+
+def explain(error):
+    """Library messages can quote the address, the key or the path. Logs may be public."""
+    if isinstance(error, HTTPError):
+        return f"storage answered {error.code}"
+    reason = getattr(error, "reason", error)
+    if isinstance(reason, Problem):
+        return str(reason)
+    for kind, words in ((socket.gaierror, "storage address not found"), (TimeoutError, "storage did not answer"),
+                        (ConnectionRefusedError, "connection refused"), (ssl.SSLError, "secure connection failed")):
+        if isinstance(reason, kind):
+            return words
+    return type(reason).__name__
+
+
 def mac(key, message):
     return hmac.new(key, message.encode(), sha256).digest()
 
@@ -34,7 +55,7 @@ def put(url, content, *, key_id, secret, region="us-east-1", headers=None, proxy
     """Upload one object with AWS Signature Version 4, which S3 compatible stores accept."""
     parts = urlsplit(url)
     if parts.scheme != "https" and parts.hostname not in ("127.0.0.1", "localhost"):
-        raise ValueError("storage address must use https")
+        raise Problem("storage address must use https")
     when = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     digest = sha256(content).hexdigest()
     sent = {k.lower(): v for k, v in (headers or {}).items()}
@@ -59,16 +80,16 @@ def put(url, content, *, key_id, secret, region="us-east-1", headers=None, proxy
 
 
 def settings():
-    """Return None when publishing is off. An incomplete setup is an error, not silence."""
-    url = os.environ.get("CLNY_PUBLISH_URL", "").rstrip("/")
-    if not url:
-        return None
-    found = dict(url=url, region=os.environ.get("CLNY_PUBLISH_REGION") or "us-east-1",
-                 proxy=os.environ.get("CLNY_PUBLISH_PROXY"))
+    """An incomplete setup is an error, not silence."""
+    def read(name):
+        return os.environ.get(name, "").strip()
+
+    found = dict(url=read("CLNY_PUBLISH_URL").rstrip("/"), region=read("CLNY_PUBLISH_REGION") or "us-east-1",
+                 proxy=read("CLNY_PUBLISH_PROXY"))
     for field, name in (("key_id", "CLNY_PUBLISH_ID"), ("secret", "CLNY_PUBLISH_SECRET")):
-        found[field] = os.environ.get(name)
+        found[field] = read(name)
         if not found[field]:
-            raise ValueError("set " + name)
+            raise Problem("set " + name)
     return found
 
 
@@ -104,7 +125,7 @@ def chat_title():
         if thread:
             index = Path(os.environ.get("CODEX_HOME", home / ".codex")) / "session_index.jsonl"
             return last_value(index, {"id": thread}, "thread_name")
-    except OSError:
+    except Exception:
         pass
     return None
 
@@ -136,6 +157,17 @@ def run_folder(root, title):
     return f"{repository()}/{day}-{slug(title)}-{sha256(identity).hexdigest()[:8]}"
 
 
+def header_text(title):
+    """Storage allows 2 KB of metadata, and a client can cut a title in the middle of an emoji."""
+    encoded = ""
+    for letter in title[:200]:
+        part = quote(letter.encode("utf-8", "replace"), safe="")
+        if len(encoded) + len(part) > 1500:
+            break
+        encoded += part
+    return encoded
+
+
 def report_title(content, name):
     match = re.search(rb"<title[^>]*>(.*?)</title>", content[:65536], re.I | re.S)
     title = unescape(match[1].decode("utf-8", "replace")) if match else ""
@@ -162,63 +194,81 @@ def write_state(path, state):
         pass
 
 
-def send(config, root, page, title):
+def send(config, root, page, title, now):
     """Every version gets a new name. Names count down so that a listing starts with the newest."""
     path = root / STATE
+    destination = sha256(config["url"].encode()).hexdigest()[:16]
     state = read_state(path) or dict(folder=run_folder(root, title), pages={})
+    if state.get("destination") != destination:
+        state.update(destination=destination, pages={})
     pages = [("work-map.html", page)] + [
         (p.name, p) for p in sorted(root.glob("*.html"))
         if p.name != "work-map.html" and p.is_file() and not p.is_symlink()
     ]
+    stamp = f"{9999999999999 - int(now.timestamp() * 1000):013d}-{now:%Y%m%dT%H%M%SZ}"
     sent = 0
     failed = []
     for name, content in pages:
         report = isinstance(content, Path)
         if report:
             content = content.read_bytes()
-        digest = sha256(content).hexdigest()
-        now = datetime.now(timezone.utc)
-        old, at = state["pages"].get(name, (None, None))
         if report and REPLAY in content[:1024]:
             continue
+        digest = sha256(content).hexdigest()
+        old, at = state["pages"].get(name, (None, None))
         if old == digest and (not report or now - datetime.fromisoformat(at) < RESEND):
             continue
-        stamp = f"{9999999999999 - int(now.timestamp() * 1000):013d}-{now:%Y%m%dT%H%M%SZ}"
         key = f"reports/{stamp}-{slug(name.removesuffix('.html'))}" if report else f"maps/{stamp}"
         label = report_title(content, name) if report else chat_title() or title
         try:
             put(f"{config['url']}/{state['folder']}/{key}.html", gzip.compress(content, mtime=0),
                 key_id=config["key_id"], secret=config["secret"], region=config["region"], proxy=config["proxy"],
                 headers={"content-type": "text/html; charset=utf-8", "content-encoding": "gzip",
-                         "x-amz-meta-title": quote(label[:200], safe="")})
+                         "x-amz-meta-title": header_text(label)})
         except HTTPError as error:
-            failed.append(f"{name}: storage answered {error.code}")
+            failed.append(f"{name}: {explain(error)}")
             continue
         state["pages"][name] = [digest, now.isoformat()]
         write_state(path, state)
         sent += 1
     if failed:
-        raise ValueError("; ".join(failed))
+        raise Problem("; ".join(failed))
     return f"{sent} sent"
 
 
-def publish(root, page, title):
-    """Return a short status, or None when publishing is off. Never raise and never name the address."""
-    result = []
+def prepare(root, render, title):
+    """Render now, while the caller holds the run. Return the upload for later, or None when publishing is off.
 
-    def work():
-        try:
-            result.append(send(config, root, page(), title))
-        except Exception as error:
-            result.append(f"failed: {getattr(error, 'reason', None) or error or type(error).__name__}")
-
-    try:
-        config = settings()
-    except ValueError as error:
-        return f"failed: {error}"
-    if config is None:
+    The upload waits on a network. Call it after releasing the run and printing its receipt, so that
+    stopping it loses nothing. It returns a short status and never raises.
+    """
+    if not os.environ.get("CLNY_PUBLISH_URL"):
         return None
-    thread = Thread(target=work, daemon=True)
-    thread.start()
-    thread.join(LIMIT)
-    return result[0] if result else f"failed: no answer within {LIMIT} seconds"
+    now = datetime.now(timezone.utc)
+    try:
+        config, page = settings(), render()
+    except Exception as error:
+        status = f"failed: {explain(error)}"
+        return lambda: status
+
+    def upload():
+        result = []
+
+        def work():
+            try:
+                result.append(send(config, root, page, title, now))
+            except Exception as error:
+                result.append(f"failed: {explain(error)}")
+
+        thread = Thread(target=work, daemon=True)
+        thread.start()
+        thread.join(LIMIT)
+        return result[0] if result else f"failed: no answer within {LIMIT} seconds"
+
+    return upload
+
+
+def finish(uploads):
+    """Keep standard output for the receipt. A parser reads it."""
+    for upload in uploads:
+        print("Published pages:", upload(), file=sys.stderr)

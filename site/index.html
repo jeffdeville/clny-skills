@@ -23,6 +23,7 @@ a { color: inherit }
 .more { white-space: nowrap; padding: 12px 0; font-size: .85rem }
 button { font: inherit; min-height: 44px; padding: 0 16px; margin-top: 16px }
 nav { display: flex; gap: 20px; align-items: center; min-height: var(--bar) }
+.bare { --bar: 0px }
 .open nav { position: fixed; inset: 0 0 auto; height: var(--bar); padding: 0 16px; background: Canvas; border-bottom: 1px solid var(--line); z-index: 1 }
 iframe { position: fixed; inset: var(--bar) 0 0; width: 100%; height: calc(100% - var(--bar)); border: 0; background: Canvas }
 [hidden] { display: none !important }
@@ -37,7 +38,15 @@ iframe { position: fixed; inset: var(--bar) 0 0; width: 100%; height: calc(100% 
 "use strict";
 const C = __CONFIG__;
 const BUCKET = new URL(C.pages);
+const BASE = BUCKET.pathname.replace(/\/$/, "");
 const PAGE = 50;
+// Put the way back in the map's own header. Reports have no common header, so they keep the bar above.
+const MAP = "Colony work map v1 -->";
+const BACK = `<style>
+#clny-runs { display: block !important; white-space: nowrap; font-size: 14px }
+@media (max-width: 735px) { #clny-runs { font-size: 13px } body:not(.reading) header .brand { display: none } }
+</style><button id="clny-runs" type="button">‹ All runs</button>
+<script>document.getElementById("clny-runs").onclick = () => parent.postMessage("clny:runs", "*")<\/script>`;
 const $ = id => document.getElementById(id);
 const utf8 = new TextEncoder();
 const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
@@ -52,7 +61,7 @@ async function mac(key, text) {
 // Read-only requests, signed with AWS Signature Version 4.
 async function storage(key, query = {}, method = "GET") {
   const when = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
-  const path = BUCKET.pathname + (key ? "/" + key.split("/").map(encode).join("/") : "");
+  const path = key ? BASE + "/" + key.split("/").map(encode).join("/") : BASE || "/";
   const search = Object.keys(query).sort().map(k => encode(k) + "=" + encode(query[k])).join("&");
   const empty = await sha("");
   const names = "host;x-amz-content-sha256;x-amz-date";
@@ -175,16 +184,21 @@ async function showHistory(folder, current) {
 }
 
 async function showPage(key, current) {
-  const html = await (await storage(key)).text();
+  let html = await (await storage(key)).text();
   if (!current()) return;
+  const map = html.includes(MAP) && html.includes("<header>");
+  if (map) html = html.replace("<header>", () => "<header>" + BACK);
+  $("bar").hidden = map;
   blob = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
   // A new frame each time keeps its first load out of the Back button's history.
   frame = document.createElement("iframe");
   frame.title = "Page from this run";
-  frame.sandbox = "allow-scripts";
+  // Links to evidence open in a new tab. The page itself stays cut off from this one and its key.
+  frame.sandbox = "allow-scripts allow-popups allow-popups-to-escape-sandbox";
   frame.src = blob;
   document.body.append(frame);
   $("head").hidden = true;
+  document.body.classList.toggle("bare", map);
   document.body.classList.add("open");
 }
 
@@ -212,6 +226,9 @@ async function show() {
   }
 }
 addEventListener("hashchange", show);
+addEventListener("message", event => {
+  if (frame && event.source === frame.contentWindow && event.data === "clny:runs") location.hash = "";
+});
 show();
 </script>
 </body>

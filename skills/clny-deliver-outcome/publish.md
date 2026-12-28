@@ -19,12 +19,12 @@ Claude Code reads variables from `env` in its user settings. Codex takes them fr
 
 ## Read the status
 
-The work-map status after a checkpoint gains `published`:
+After saving a checkpoint and printing its receipt, the command prints `Published pages:` on standard error with one of these:
 
-- `2 sent` counts the uploaded pages. `0 sent` means nothing changed.
-- `failed: …` gives the reason. The checkpoint and local map are safe. Carry on with the work and tell the owner that the published copy is behind. The next checkpoint sends the then-current map and any missing report. `--refresh-map` retries at once. Never repeat an operation to repair an upload.
+- `2 sent` counts the uploaded pages. `0 sent` means that this storage already has the current pages.
+- `failed: …` gives the reason. The checkpoint and local map are safe, even if the command is stopped during the upload. Carry on with the work and tell the owner that the published copy is behind. The next checkpoint sends the then-current map and any missing report. `--refresh-map` retries at once. Never repeat an operation to repair an upload.
 
-An upload can delay a checkpoint by at most 45 seconds. Reviews and inspections never upload.
+An upload can keep the command running for up to 45 more seconds. The run is already unlocked by then. Reviews and inspections never upload.
 
 ## What is stored
 

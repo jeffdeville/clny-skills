@@ -3,12 +3,11 @@ import json
 import os
 from pathlib import Path
 import sys
-from urllib.error import URLError
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/clny-deliver-outcome"))
-from publish import put  # noqa: E402
+from publish import explain, put  # noqa: E402
 
 NAMES = ("CLNY_SITE_URL", "CLNY_SITE_ID", "CLNY_SITE_SECRET", "CLNY_PAGES_URL", "CLNY_LIST_ID", "CLNY_LIST_SECRET")
 
@@ -28,7 +27,7 @@ def page(values, region):
 
 
 def main():
-    values = {name: os.environ.get(name) for name in NAMES}
+    values = {name: os.environ.get(name, "").strip() for name in NAMES}
     missing = [name for name, value in values.items() if not value]
     if missing:
         raise SystemExit("Set " + ", ".join(missing))
@@ -37,9 +36,9 @@ def main():
         put(values["CLNY_SITE_URL"].rstrip("/") + "/index.html", page(values, region),
             key_id=values["CLNY_SITE_ID"], secret=values["CLNY_SITE_SECRET"], region=region,
             headers={"content-type": "text/html; charset=utf-8", "cache-control": "no-cache"})
-    except URLError as error:
-        # Public logs. Never print the address.
-        raise SystemExit(f"Front page not deployed: {getattr(error, 'code', None) or error.reason}") from None
+    except Exception as error:
+        # Public logs. A library message can quote the address.
+        raise SystemExit(f"Front page not deployed: {explain(error)}") from None
     print("Front page deployed.")
 
 

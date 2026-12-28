@@ -78,7 +78,8 @@ class Publishing(unittest.TestCase):
         return json.JSONDecoder().raw_decode(self.html().split("const D=")[1])[0]
 
     def send(self, page=b"map", title="Find books"):
-        return publish.publish(self.root, lambda: page, title)
+        upload = publish.prepare(self.root, lambda: page, title)
+        return upload and upload()
 
     def test_each_checkpoint_adds_a_page_to_the_same_run(self):
         self.record_original()
@@ -108,8 +109,29 @@ class Publishing(unittest.TestCase):
         self.inspect("--role", "Catalog reviewer")
         self.inspect()
         self.assertEqual(len(self.paths), count, "a read-only review must not publish")
-        self.assertEqual(self.refresh()["published"], "0 sent")
-        self.assertEqual(len(self.paths), count)
+        self.assertEqual(self.refresh()["status"], "current")
+        self.assertEqual(len(self.paths), count, "an unchanged map is sent once")
+
+    def test_stopping_an_upload_leaves_the_run_unlocked_with_its_receipt(self):
+        self.adopt()
+        self.page.write_text(self.page.read_text() + "\n")
+        (self.root / publish.STATE).unlink()
+        self.server.hold.clear()
+        run = subprocess.Popen([sys.executable, "-B", str(maps.recovery.SKILL / "recover.py"), str(self.root),
+                                "--head", self.head, "--owner", "coordinator", "--refresh-map"],
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        output = ""
+        while not output.endswith("\n}\n"):
+            line = run.stdout.readline()
+            self.assertTrue(line, output)
+            output += line
+        run.terminate()
+        run.wait()
+        run.stdout.close()
+        self.server.hold.set()
+        self.assertEqual(json.loads(output)["work_map"]["head"], self.head)
+        self.assertEqual(self.refresh()["status"], "current")
+        self.assertGreaterEqual(len(self.paths), 2)
 
     def test_failure_is_reported_and_retried_without_undoing_the_checkpoint(self):
         self.server.refuse = {"/maps/": 403}
@@ -122,7 +144,7 @@ class Publishing(unittest.TestCase):
 
     def test_unreachable_and_silent_storage(self):
         with patch.dict(os.environ, CLNY_PUBLISH_URL="http://127.0.0.1:9/pages"):
-            self.assertRegex(self.send(), "^failed: .*refused")
+            self.assertRegex(self.send(), "^failed: connection refused$")
         self.server.hold.clear()
         with patch.object(publish, "LIMIT", 0.2):
             self.assertEqual(self.send(), "failed: no answer within 0.2 seconds")
@@ -140,6 +162,8 @@ class Publishing(unittest.TestCase):
             self.assertEqual(self.send(), "failed: set CLNY_PUBLISH_SECRET")
         with patch.dict(os.environ, CLNY_PUBLISH_URL="http://storage.example/pages"):
             self.assertEqual(self.send(), "failed: storage address must use https")
+        with patch.dict(os.environ, CLNY_PUBLISH_ID="writer\nodd"):
+            self.assertEqual(self.send(), "failed: ValueError", "a library message can quote the key")
         with patch.dict(os.environ, CLNY_PUBLISH_URL=""):
             self.assertIsNone(self.send())
         self.assertEqual(self.paths, [])
@@ -163,6 +187,13 @@ class Publishing(unittest.TestCase):
         state.write_text(json.dumps(record))
         self.assertEqual(self.send(b"new map"), "1 sent")
         self.assertIn("/reports/", self.paths[-1])
+
+    def test_a_new_destination_receives_everything_again(self):
+        self.assertEqual(self.send(), "1 sent")
+        self.assertEqual(self.send(), "0 sent")
+        with patch.dict(os.environ, CLNY_PUBLISH_URL=os.environ["CLNY_PUBLISH_URL"] + "new"):
+            self.assertEqual(self.send(), "1 sent")
+        self.assertEqual(self.paths[0].split("/")[2:4], self.paths[1].split("/")[3:5])
 
     def test_one_refused_report_does_not_hold_up_the_next(self):
         for name in "ab":
@@ -188,6 +219,11 @@ class Publishing(unittest.TestCase):
                 stream.write('\n{"type":"custom-title","customTitle":"Bücher"}\n')
             self.send()
             self.assertEqual(unquote(self.server.objects[-1][1]["x-amz-meta-title"]), "Bücher")
+            with log.open("a") as stream:
+                stream.write(r'{"type":"custom-title","customTitle":"Books \ud83d"}' + "\n")
+            self.assertEqual(self.send(b"cut emoji"), "1 sent")
+            self.assertEqual(unquote(self.server.objects[-1][1]["x-amz-meta-title"]), "Books ?")
+        self.assertLess(len(publish.header_text("\N{BOOKS}" * 300)), 1501)
         with patch.dict(os.environ, CODEX_THREAD_ID="two"):
             self.assertEqual(publish.chat_title(), "Shelves")
 
@@ -222,7 +258,7 @@ class Publishing(unittest.TestCase):
             self.assertIn(f'"pages": "{base}/pages"', body.decode())
             self.assertIn(f"connect-src {base};", body.decode())
             self.server.refuse = {"/site/": 403}
-            with self.assertRaisesRegex(SystemExit, "^Front page not deployed: 403$"):
+            with self.assertRaisesRegex(SystemExit, "^Front page not deployed: storage answered 403$"):
                 deploy_site.main()
 
 

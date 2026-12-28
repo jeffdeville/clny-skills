@@ -625,9 +625,12 @@ def render(data):
 
 
 def refresh(
-    snapshot, *, root, head, policy=None, stale=(), protected=(), inspect=False, at=None, updates=()
+    snapshot, *, root, head, policy=None, stale=(), protected=(), inspect=False, at=None, updates=(), uploads=None
 ):
-    """A projection failure never undoes a successful receipt or authorizes repeating the operation."""
+    """A projection failure never undoes a successful receipt or authorizes repeating the operation.
+
+    Pages to publish are added to uploads. The caller sends them after it releases the run.
+    """
     try:
         path = root / FILE
         require(
@@ -671,16 +674,16 @@ def refresh(
             except Exception:
                 # Registration cannot roll back a receipt or invalidate an offline map.
                 mobile["mobile"] = "unavailable"
-        published = None
-        if not inspect:
-            from publish import publish
+            if uploads is not None:
+                from publish import prepare
 
-            published = publish(root, lambda: render(project(
-                snapshot, head=head, root=root, policy={}, stale=stale, at=at, updates=updates, full=True,
-            )).encode(), snapshot["title"])
+                upload = prepare(root, lambda: render(project(
+                    snapshot, head=head, root=root, policy={}, stale=stale, at=at, updates=updates, full=True,
+                )).encode(), snapshot["title"])
+                if upload:
+                    uploads.append(upload)
         return dict(
             **mobile,
-            **({"published": published} if published else {}),
             status="stale" if inspect and not same else "current",
             warnings=len(data["warnings"]),
             head=head,
