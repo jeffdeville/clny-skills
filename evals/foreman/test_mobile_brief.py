@@ -57,7 +57,7 @@ class PhoneBrief(unittest.TestCase):
             self.assertNotIn("brief", json.dumps(data))
             self.assertEqual(self.listed_state(data), "Restricted")
 
-    def test_catchup_brief_allowlists_fields_and_flags_review_needed(self):
+    def test_catchup_brief_allowlists_fields_without_pinning_completed_runs(self):
         fork = dict(
             id="dup-policy", block="books", question="Keep both donated copies?",
             context="Two copies share an identical catalog entry.",
@@ -87,14 +87,9 @@ class PhoneBrief(unittest.TestCase):
         self.assertEqual(data["brief"]["blind_spots"], [spot])
         self.assertEqual(data["brief"]["folded_count"], 4)
         self.assertNotIn("internal", json.dumps(data))
-        self.assertEqual(self.listed_state(data), "Review needed")
-
-        irrev_brief = dict(
-            self.brief,
-            reversibility=dict(status="irreversible_present", note="Dropped legacy column."),
-        )
-        irrev = mobile.phone_view(dict(self.view, brief=irrev_brief), "r1")
-        self.assertEqual(self.listed_state(irrev), "Review needed")
+        self.assertEqual(self.listed_state(data), "Completed")
+        waiting = mobile.phone_view(dict(self.view, brief=raw_brief, awaiting_input=True), "r1")
+        self.assertEqual(self.listed_state(waiting), "Awaiting input")
 
         self.view["rows"].append(dict(id="other", hidden=True))
         held = mobile.phone_view(dict(self.view, brief=raw_brief), "r1")

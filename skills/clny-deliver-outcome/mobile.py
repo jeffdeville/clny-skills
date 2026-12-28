@@ -167,14 +167,7 @@ def summary(key, run, label):
     if data["restricted"]:
         return dict(item, label="Work map", state="Restricted", at=data["at"])
     brief = data.get("brief")
-    needs_brief_review = bool(
-        brief
-        and (
-            brief["review"]["verdict"] != "supported"
-            or brief.get("forks")
-            or brief.get("reversibility", {}).get("status") == "irreversible_present"
-        )
-    )
+    needs_brief_review = bool(brief and brief["review"]["verdict"] != "supported")
     if data.get("awaiting_input"):
         state = "Awaiting input"
     elif any(not row["end"] for row in data["rows"]):

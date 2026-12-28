@@ -195,19 +195,24 @@ function openMap(data, hash = "") {
   assert(brief.textContent.includes("4 routine verified steps folded out of this brief. Inspect"));
   assert(!find("#brief index"));
 
-  // Before any pick: neither agent rationale nor top-level verdict is in the DOM.
+  // Before any pick: rationale, flip_condition, rework_cost, and top-level verdict stay out of the DOM.
   assert(!brief.innerHTML.includes("SECRET_RATIONALE_FORK_ZERO"));
   assert(!brief.innerHTML.includes("SECRET_RATIONALE_FORK_ONE"));
+  assert(!brief.innerHTML.includes("Readers prefer fewer rows"));
+  assert(!brief.innerHTML.includes("20 minutes to regroup"));
   assert(!brief.textContent.includes("Hold the sale?"));
   assert(!brief.textContent.includes("One receipt is absent."));
   assert(find('#brief [data-act="reveal-summary"]'));
 
-  // Discussing an unpicked fork must not leak agent_choice, agent_rationale, or gated review.
+  // Discussing an unpicked fork omits agent_choice, rationale, switch trigger, rework, step result, and gated review.
   find('#brief [data-act="discuss-fork/0"]').click();
   assert(find("#prompt").value.includes("clny-discuss-work"));
   assert(find("#prompt").value.includes("dup-handling"));
+  assert(find("#prompt").value.includes('"unanchored": true'));
   assert(!find("#prompt").value.includes("SECRET_RATIONALE_FORK_ZERO"));
   assert(!find("#prompt").value.includes("agent_choice"));
+  assert(!find("#prompt").value.includes("Readers prefer fewer rows"));
+  assert(!find("#prompt").value.includes("20 minutes to regroup"));
   assert(!find("#prompt").value.includes("One receipt is absent."));
   find(".exit").click();
 
@@ -219,11 +224,13 @@ function openMap(data, hash = "") {
   find('#brief [data-act="reveal-summary"]').click();
   assert(!brief.textContent.includes("Hold the sale?"));
 
-  // Pick disagreeing Option B on fork 0 -> reveals Flip needed + rationale, keeps focus; verdict stays gated.
+  // Pick disagreeing Option B on fork 0 -> reveals Flip needed, rationale, switch trigger & rework; verdict stays gated.
   find('#brief [data-act="pick/0/B"]').click();
   assert.equal(window.document.activeElement?.dataset.act, "pick/0/B");
   assert(brief.textContent.includes("Flip needed · Agent chose A"));
   assert(brief.textContent.includes("SECRET_RATIONALE_FORK_ZERO"));
+  assert(brief.textContent.includes("Readers prefer fewer rows"));
+  assert(brief.textContent.includes("20 minutes to regroup"));
   assert(!brief.innerHTML.includes("SECRET_RATIONALE_FORK_ONE"));
   assert(!brief.textContent.includes("Hold the sale?"));
 
@@ -231,6 +238,7 @@ function openMap(data, hash = "") {
   find('#brief [data-act="discuss-fork/0"]').click();
   assert(find("#question").value.includes("Option B"));
   assert(find("#prompt").value.includes('"owner_pick": "B"'));
+  assert(find("#prompt").value.includes('"unanchored": true'));
   assert(find("#prompt").value.includes("SECRET_RATIONALE_FORK_ZERO"));
   assert(!find("#prompt").value.includes("One receipt is absent."));
   find(".exit").click();

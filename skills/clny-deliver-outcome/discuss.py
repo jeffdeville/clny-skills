@@ -39,7 +39,20 @@ def match_brief_item(brief, block, fork_id=None, blind_spot_index=None):
     raise ValueError("unavailable claim")
 
 
-def resolve(root, head, receipt, block, tracker=None, *, fork_id=None, blind_spot_index=None):
+FORK_PUBLIC_FIELDS = ("id", "block", "question", "context", "option_a", "option_b")
+
+
+def resolve(
+    root,
+    head,
+    receipt,
+    block,
+    tracker=None,
+    *,
+    fork_id=None,
+    blind_spot_index=None,
+    revealed=False,
+):
     if head != receipt:
         raise ValueError("checkpoint changed")
     data, revision, _, _ = recover.review_view(root, head, tracker=tracker)
@@ -47,6 +60,9 @@ def resolve(root, head, receipt, block, tracker=None, *, fork_id=None, blind_spo
     if not brief or ("tracking" in data and not data.get("tracker_current")):
         raise ValueError("unavailable claim")
     subject = match_brief_item(brief, block, fork_id=fork_id, blind_spot_index=blind_spot_index)
+    withhold = bool(brief.get("forks")) and not revealed
+    if withhold and "fork" in subject:
+        subject = {"fork": {k: subject["fork"][k] for k in FORK_PUBLIC_FIELDS}}
     step = next(s for s in data["steps"] if s["id"] == block and not s.get("status"))
     rows = {r["id"]: r for r in data["rows"] if not r.get("hidden")}
     members = [rows[key] for key in step["members"]]
@@ -57,8 +73,19 @@ def resolve(root, head, receipt, block, tracker=None, *, fork_id=None, blind_spo
             row = rows[parent]
             leads[parent] = {k: row[k] for k in ("id", "title", "role", "parent")}
             parent = row["parent"]
-    return dict(receipt=head, revision=revision, **subject, review=brief["review"],
-                step=step, assignments=members, leads=list(leads.values()))
+    result = dict(
+        receipt=head,
+        revision=revision,
+        **subject,
+        step=step,
+        assignments=members,
+        leads=list(leads.values()),
+    )
+    if withhold:
+        result["unanchored"] = True
+    else:
+        result["review"] = brief["review"]
+    return result
 
 
 def main():
@@ -70,11 +97,22 @@ def main():
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--fork", dest="fork_id", help="judgment fork ID from the brief")
     scope.add_argument("--blind-spot", dest="blind_spot_index", type=int, help="0-based blind spot index")
+    parser.add_argument(
+        "--revealed",
+        action="store_true",
+        help="include agent fork choice, rework details and brief review once the reader revealed them",
+    )
     args = parser.parse_args()
     try:
         data = resolve(
-            args.records, args.head, args.receipt, args.block, args.tracker,
-            fork_id=args.fork_id, blind_spot_index=args.blind_spot_index,
+            args.records,
+            args.head,
+            args.receipt,
+            args.block,
+            args.tracker,
+            fork_id=args.fork_id,
+            blind_spot_index=args.blind_spot_index,
+            revealed=args.revealed,
         )
     except (KeyError, ValueError, TypeError, RuntimeError, StopIteration, OSError):
         parser.exit(1, "Claim unavailable. Check current access, receipt and evidence.\n")
@@ -83,3 +121,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

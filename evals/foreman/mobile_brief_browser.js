@@ -106,40 +106,64 @@ window.eval(read("mobile.js"));
   await navigate("#run=demo");
   assert(find("#brief").textContent.includes(data.brief.mandate));
   assert(find("#brief").textContent.includes("Flagged reversibility"));
+  assert(find("#brief").textContent.includes("2 replay review issues · 1 open finding"));
   assert(find("#brief").textContent.includes("3 routine verified steps folded out of this brief."));
   assert.equal(window.document.querySelectorAll("#brief article").length, 2);
-  // Anti-anchoring: rationale and verdict stay out of DOM until resolved or revealed.
+  // Anti-anchoring: rationale, switch trigger, rework, verdict, and timeline results stay withheld until resolved.
   assert(!find("#brief").innerHTML.includes("MOBILE_SECRET_RATIONALE"));
+  assert(!find("#brief").innerHTML.includes("Shelf space runs low."));
+  assert(!find("#brief").innerHTML.includes("5 minutes to relabel."));
   assert(!find("#brief").textContent.includes("Keep both copies?"));
+  assert(!find("#timeline").textContent.includes("Six books"));
   assert(find("#brief .verdict-gate button"));
 
-  // Discussing an unpicked fork must omit agent_choice, rationale, and gated review.
+  // Discussing an unpicked fork collapses reports and omits answer, switch trigger, rework, step result, and gated review.
   const [, unpickedForkDiscuss] = find("#brief .fork").querySelectorAll("a");
   assert(!decodeURIComponent(unpickedForkDiscuss.hash).includes("MOBILE_SECRET_RATIONALE"));
   await navigate(unpickedForkDiscuss.hash);
   assert(find("#ask").open);
+  assert(!Array.from(window.document.querySelectorAll("#view details")).some(d => d.id !== "ask" && d.open));
   find("#copy").click();
   assert(copied.includes("Use clny-discuss-work"));
   assert(copied.includes("dup-policy"));
+  assert(copied.includes('"unanchored": true'));
   assert(!copied.includes("MOBILE_SECRET_RATIONALE"));
   assert(!copied.includes("agent_choice"));
+  assert(!copied.includes("Shelf space runs low."));
+  assert(!copied.includes("5 minutes to relabel."));
+  assert(!copied.includes("Six books"));
   assert(!copied.includes("Check the count"));
 
-  // Return to brief: toggle verdict gate and confirm focus is preserved.
+  // Return to brief: toggle verdict gate and confirm focus is preserved and timeline unlocks/re-hides.
   await navigate("#run=demo");
   find("#brief .verdict-gate button").click();
   assert.equal(window.document.activeElement?.dataset.focusKey, "verdict-toggle");
   assert(find("#brief").textContent.includes("Keep both copies?"));
+  assert(find("#timeline").textContent.includes("Six books"));
   find("#brief .verdict-toggle").click();
   assert.equal(window.document.activeElement?.dataset.focusKey, "verdict-toggle");
   assert(!find("#brief").textContent.includes("Keep both copies?"));
+  assert(!find("#timeline").textContent.includes("Six books"));
 
-  // Pick Option B (disagrees with agent A) -> reveals rationale, keeps focus, and unlocks verdict.
+  // Pick Option B (disagrees with agent A) -> reveals rationale, switch trigger, rework, keeps focus, and unlocks verdict & timeline.
   find('#brief .fork [data-pick="B"]').click();
   assert.equal(window.document.activeElement?.dataset.focusKey, "pick:dup-policy:B");
   assert(find("#brief").textContent.includes("Flip needed · Agent chose A"));
   assert(find("#brief").textContent.includes("MOBILE_SECRET_RATIONALE"));
+  assert(find("#brief").textContent.includes("Shelf space runs low."));
+  assert(find("#brief").textContent.includes("5 minutes to relabel."));
   assert(find("#brief").textContent.includes("Keep both copies?"));
+  assert(find("#timeline").textContent.includes("Six books"));
+
+  // Failed refresh followed by Try again preserves picks on the same checkpoint.
+  const goodFetch = window.fetch;
+  window.fetch = async () => { throw new Error("offline"); };
+  await refresh();
+  assert(find("#view button").textContent === "Try again");
+  window.fetch = goodFetch;
+  find("#view button").click();
+  await done();
+  assert(find("#brief").textContent.includes("Flip needed · Agent chose A"));
 
   // Discuss this on the picked fork carries owner_pick, rationale, and unlocked review; fails closed on drift.
   const [, forkDiscuss] = find("#brief .fork").querySelectorAll("a");
