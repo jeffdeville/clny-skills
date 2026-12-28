@@ -126,7 +126,8 @@ window.eval(read("mobile.js"));
   find("#copy").click();
   assert(copied.includes("Use clny-discuss-work"));
   assert(copied.includes("dup-policy"));
-  assert(copied.includes('"unanchored": true'));
+  assert(copied.includes('"fork_withheld": true'));
+  assert(copied.includes('"verdict_withheld": true'));
   assert(!copied.includes("MOBILE_SECRET_RATIONALE"));
   assert(!copied.includes("agent_choice"));
   assert(!copied.includes("Shelf space runs low."));
@@ -209,5 +210,30 @@ window.eval(read("mobile.js"));
   find("#brief .fork-skip").click();
   assert.equal(window.document.activeElement?.dataset.focusKey, "discuss-fork:dup-policy");
   assert(find("#brief").textContent.includes("MOBILE_SECRET_RATIONALE"));
+
+  // Two-fork partial pick: discussing picked fork 0 while fork 1 is unresolved sets verdict_withheld without fork_withheld.
+  data.head = "f".repeat(64);
+  data.brief.forks.push({
+    id: "shelf-order",
+    block: "books",
+    question: "Sort shelf by title or author?",
+    context: "Both layouts fit the existing signage.",
+    option_a: "Sort by title.",
+    option_b: "Sort by author.",
+    flip_condition: "Volunteers prefer author order.",
+    rework_cost: "10 minutes.",
+    agent_choice: "A",
+    agent_rationale: "SECOND_FORK_RATIONALE",
+  });
+  await refresh();
+  find('#brief .fork[data-fork="dup-policy"] [data-pick="B"]').click();
+  const [, partialForkDiscuss] = find('#brief .fork[data-fork="dup-policy"]').querySelectorAll("a");
+  await navigate(partialForkDiscuss.hash);
+  find("#copy").click();
+  assert(copied.includes('"owner_pick": "B"'));
+  assert(copied.includes('"verdict_withheld": true'));
+  assert(!copied.includes('"fork_withheld"'));
+  assert(!copied.includes("without disclosing which option was implemented"));
+  assert(!copied.includes("Check the count"));
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => window.close());
 

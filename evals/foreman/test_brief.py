@@ -200,30 +200,42 @@ class Brief(unittest.TestCase):
         records = self.root / "records"
         demo(records, self.journal)
         head = (records / "checkpoint.md").read_text().split()[-1]
-        # Default (unrevealed) withholds agent fork choice/rework/switch trigger and brief review.
+        # Default (unrevealed) withholds fork answer fields and brief review independently.
         fork_res = discuss.resolve(records, head, head, "walk", fork_id="west-sign-fix")
         self.assertEqual(fork_res["fork"]["id"], "west-sign-fix")
-        self.assertTrue(fork_res["unanchored"])
+        self.assertTrue(fork_res["fork_withheld"])
+        self.assertTrue(fork_res["verdict_withheld"])
         self.assertNotIn("claim", fork_res)
         self.assertNotIn("review", fork_res)
         for hidden_key in ("agent_choice", "agent_rationale", "flip_condition", "rework_cost"):
             self.assertNotIn(hidden_key, fork_res["fork"])
-        # Opting into revealed=True returns the complete fork and brief review.
-        revealed_fork = discuss.resolve(
-            records, head, head, "walk", fork_id="west-sign-fix", revealed=True
+        # Revealing just the picked fork returns choice/rationale/rework while keeping brief review withheld.
+        fork_only = discuss.resolve(
+            records, head, head, "walk", fork_id="west-sign-fix", reveal_fork=True
         )
-        self.assertNotIn("unanchored", revealed_fork)
+        self.assertNotIn("fork_withheld", fork_only)
+        self.assertTrue(fork_only["verdict_withheld"])
+        self.assertNotIn("review", fork_only)
+        self.assertEqual(fork_only["fork"]["agent_choice"], "A")
+        self.assertIn("flip_condition", fork_only["fork"])
+        # Revealing both fork and brief review returns the full fork and review.
+        revealed_fork = discuss.resolve(
+            records, head, head, "walk", fork_id="west-sign-fix", reveal_fork=True, reveal_review=True
+        )
+        self.assertNotIn("fork_withheld", revealed_fork)
+        self.assertNotIn("verdict_withheld", revealed_fork)
         self.assertEqual(revealed_fork["fork"]["agent_choice"], "A")
-        self.assertIn("flip_condition", revealed_fork["fork"])
         self.assertEqual(revealed_fork["review"]["verdict"], "disputed")
         spot_res = discuss.resolve(records, head, head, "walk", blind_spot_index=0)
         self.assertEqual(spot_res["blind_spot"]["kind"], "substitute")
-        self.assertTrue(spot_res["unanchored"])
+        self.assertNotIn("fork_withheld", spot_res)
+        self.assertTrue(spot_res["verdict_withheld"])
         self.assertNotIn("review", spot_res)
         self.assertNotIn("claim", spot_res)
         revealed_spot = discuss.resolve(
-            records, head, head, "walk", blind_spot_index=0, revealed=True
+            records, head, head, "walk", blind_spot_index=0, reveal_review=True
         )
+        self.assertNotIn("verdict_withheld", revealed_spot)
         self.assertEqual(revealed_spot["review"]["verdict"], "disputed")
         with self.assertRaises(ValueError):
             discuss.resolve(records, head, head, "west", fork_id="west-sign-fix")
