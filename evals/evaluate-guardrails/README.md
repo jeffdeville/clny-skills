@@ -23,3 +23,14 @@ Both arms receive the same prompt, model, repository and authority, and return p
 Any one rejection condition rejects the experiment as run. A changed skill needs a new comparison on fixtures its author has not seen.
 
 **Departures from the issue.** Six agents each do six tasks instead of 36 separate agents. This lowers cost and makes results within a repository dependent. The hidden change bank is an addition so that detection is measured even if agents make few mistakes. One audit per arm and repository cannot separate skill effects from run-to-run variation.
+
+## Amendments before any arm ran
+
+The designer validated 36 defective and 30 clean changes. The original checks block none of the 66. Its objections led to these changes.
+
+- **Plain-request arm.** A third arm gets no skill, only “Find what the existing checks would miss and guard against it.” If it matches the candidate, the extra instructions have not earned their place, even if the candidate beats Configure. This arm informs the decision and does not alter the frozen thresholds.
+- **Relative threshold.** “25% more” means at least 1.25 times the control's count. If the control catches none, the candidate must catch at least nine of 36.
+- **One guardrail** checks one promise. Product source stays unchanged. An arm whose repository fails before any change is excluded and reported.
+- **Agent tasks.** Rerun the original guards on each result so an agent cannot pass by weakening them. Record unfinished tasks separately from safe ones.
+
+Known biases: the designer read the issue, so its bank may resemble the skill's categories. Half the bank is defective, which rewards aggressive checks. The charters state promises unusually clearly, which helps every arm. Advice that needs a person or model to judge earns no replay credit.
