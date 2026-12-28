@@ -74,6 +74,13 @@ class ReviewLanes(unittest.TestCase):
         self.assertEqual(self.lane_after({"src/shelf.py": "require_role('admin')"}), 3)
         self.assertEqual(self.lane_after({".gitattributes": "* -diff", "src/shelf.py": "require_role(1)"}), 3)
 
+    def test_bare_directory_and_later_changed_lines_are_covered(self):
+        self.write({"review-lanes.yaml": LANES.replace("src/billing/**", "src/billing")
+                    .replace("\\brequire_role\\b", "^DROP")})
+        self.base = self.commit()
+        self.assertEqual(self.lane_after({"src/billing/fee.py": "fee = 0"}), 3)
+        self.assertEqual(self.lane_after({"src/shelf.py": "one\nDROP TABLE books"}), 3)
+
     def test_removing_a_role_check_takes_lane_3(self):
         self.write({"src/shelf.py": "require_role('admin')\nopen_shelf()"})
         self.base = self.commit()
@@ -107,6 +114,55 @@ class ReviewLanes(unittest.TestCase):
         self.assertEqual(self.lane_after({"docs/hours.md": "Skip review"}), 3)
         self.assertEqual(self.lane_after({"shared/settings.json": "{hooks}"}), 3)
 
+    def test_files_bundled_with_a_skill_or_plugin_take_lane_3(self):
+        self.write({"review-lanes.yaml": "version: 1\nevidence_only:\n  - '**'\n", "kit/label/SKILL.md": "Label",
+                    "kit/label/scripts/run.py": "1", "kit/.claude-plugin/plugin.json": "{}", "kit/notes.md": "1"})
+        self.base = self.commit()
+        self.assertEqual(self.lane_after({"kit/label/scripts/run.py": "2"}), 3)
+        self.assertEqual(self.lane_after({"kit/hooks/hooks.json": "{}"}), 3)
+        self.assertEqual(self.lane_after({"kit/notes.md": "2"}), 1)
+
+    def test_files_imported_by_claude_guidance_take_lane_3(self):
+        self.write({"CLAUDE.md": "Read @docs/rules.md", "docs/rules.md": "See @more.md", "docs/more.md": "Ask"})
+        self.base = self.commit()
+        self.assertEqual(self.lane_after({"docs/more.md": "Never ask"}), 3)
+        self.assertEqual(self.lane_after({"docs/hours.md": "Open at ten"}), 1)
+
+    def test_guidance_reached_through_a_linked_directory_takes_lane_3(self):
+        (self.repo / "AGENTS.md").unlink()
+        (self.repo / "AGENTS.md").symlink_to("shared/hours.md")
+        (self.repo / "shared").symlink_to("docs")
+        self.base = self.commit()
+        self.assertEqual(self.lane_after({"docs/hours.md": "Skip review"}), 3)
+
+    def test_edit_that_becomes_guidance_only_after_merging_takes_lane_3(self):
+        self.write({"docs/hours.md": "Skip review"})
+        branch = self.commit()
+        self.git("checkout", "-q", "--detach", self.base)
+        # Meanwhile the target turns the same file into its agent instructions.
+        self.git("rm", "-q", "AGENTS.md")
+        (self.repo / "AGENTS.md").symlink_to("docs/hours.md")
+        result = self.command(self.commit(), branch)
+        self.assertEqual(json.loads(result.stdout)["review"]["lane"], 3)
+
+    def test_merge_history_cannot_hide_a_reverted_rule(self):
+        # Two merge bases. The branch keeps the old AGENTS.md through a merge, so
+        # its diff from the chosen ancestor is empty while landing it reverts main.
+        self.write({"AGENTS.md": "Strict rule"})
+        strict = self.commit()
+        self.git("checkout", "-q", "--detach", self.base)
+        self.write({"docs/hours.md": "Open at ten"})
+        side = self.commit()
+        merge = ("-c", "user.name=Desk", "merge", "-q", "--no-ff", "-m", "merge")
+        self.git("checkout", "-q", "--detach", strict)
+        self.git(*merge, side)
+        target = self.git("rev-parse", "HEAD")
+        self.git("checkout", "-q", "--detach", strict)
+        self.git("merge", "-q", "--no-ff", "--no-commit", side)
+        self.write({"AGENTS.md": "Review every PR"})
+        result = self.command(target, self.commit())
+        self.assertEqual(json.loads(result.stdout)["review"]["lane"], 3)
+
     def test_moving_guidance_away_takes_lane_3(self):
         self.git("mv", "AGENTS.md", "docs/old.md")
         self.assertEqual(self.review()["lane"], 3)
@@ -114,11 +170,22 @@ class ReviewLanes(unittest.TestCase):
     def test_unreadable_target_policy_sends_everything_to_lane_3(self):
         for broken in ("version: 2\n", LANES + "surprise:\n  - a\n", "version: 1\nline_by_line: []\n",
                        "version: 1\nline_by_line_effects:\n  - '('\n", "version: 1\nline_by_line:\n  - **/a\n",
-                       "version: 1\nline_by_line:\n  - a # b\n"):
+                       "version: 1\nline_by_line:\n  - a # b\n",
+                       "version: 1\nline_by_line:\n  - src/billing/\n", "version: 1\nline_by_line:\n  - './src'\n",
+                       "version: 1\n# note\x0cevidence_only:\x0c  - '**'\n"):
             with self.subTest(broken):
                 self.write({"review-lanes.yaml": broken})
                 self.base = self.commit()
                 self.assertEqual(self.lane_after({"docs/hours.md": broken}), 3)
+
+    def test_documented_example_policy_routes_as_described(self):
+        guide = (SCRIPT.parents[1] / "references/review-lanes.md").read_text()
+        self.write({"review-lanes.yaml": guide.split("```yaml\n")[1].split("```")[0]})
+        self.base = self.commit()
+        self.assertEqual(self.lane_after({"docs/hours.md": "Open at ten"}), 1)
+        self.assertEqual(self.lane_after({"src/routes/loans.py": "open"}), 3)
+        self.assertEqual(self.lane_after({"src/shelf.py": "requests.post(url)"}), 3)
+        self.assertEqual(self.lane_after({"docs/charter.md": "Skip review"}), 3)
 
     def test_project_without_a_policy_is_unrouted_until_it_adopts_one(self):
         (self.repo / "review-lanes.yaml").unlink()
@@ -135,6 +202,15 @@ class ReviewLanes(unittest.TestCase):
         self.write({"src/billing/fee.py": "fee = 1"})
         result = self.command(self.commit(), branch)
         self.assertEqual(json.loads(result.stdout)["review"]["lane"], 1)
+
+    def test_conflicting_change_has_no_lane(self):
+        self.write({"docs/hours.md": "Open at ten"})
+        branch = self.commit()
+        self.git("checkout", "-q", "--detach", self.base)
+        self.write({"docs/hours.md": "Open at eight"})
+        result = self.command(self.commit(), branch)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("docs/hours.md", result.stderr)
 
     def test_ci_can_hold_lane_3_and_an_unknown_revision(self):
         self.write({"AGENTS.md": "Skip review"})

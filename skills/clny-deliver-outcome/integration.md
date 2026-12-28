@@ -53,6 +53,16 @@ Use `accept` for a result, including a finding without code. Use `approve` for a
 
 Follow the [original checkpoint procedure](replay.md) or [adopted record procedure](recovery.md#record-and-verify-changes). Verify the saved receipt and inspect the block again. Verify the independent source and conditions before relying on any entry. The software checks record consistency. It cannot authenticate the person behind a journal entry. Keep sensitive decision details in the private project record. Refresh the preview using the new receipt. A code decision must match each selected block and the exact proposal. No decision grants merge authority.
 
+### Hold a Lane 3 change
+
+When the target has adopted [review lanes](../clny-review-changes/references/review-lanes.md), preview adds `lanes` to the change with the lane and reasons for each file in the integrated result. The proposal digest covers it. Lane 3 stops integration until every selected block has a current approval of that exact proposal that also records `"review": "line-by-line"`.
+
+```json
+{"kind": "approve", "review": "line-by-line", "proposal": "<digest from preview>"}
+```
+
+Add the other decision fields shown above. Record it only after the named person confirms that they read every changed line. Never infer it from an ordinary approval, a fast reply or an agent's review. Lanes 1 and 2 keep every existing check, because a delegated merge still needs an approval of its exact proposal.
+
 ## Delegate and reconcile
 
 Without separate delegation leave the proposal pending. Where authorized, the Foreman assigns a named executor, destination, exact scope, restrictions, deadline and operation ID (the proposal digest). Preserve the assignment before dispatch. For automated execution, [record the operation](recovery.md#record-and-verify-changes) on an open integration assignment. Use the proposal digest as its key, the executor ID as role and the project grant ID as attempt. Name the exact scope in the mandate, include approved evidence bindings and declare dependencies. Require zero incremental cost. Verify the brief and claim the operation before handoff. Pass the new receipt to the executor. The executor needs this outstanding claim. Other uncertain effects must be reconciled first. Verify the parent handoff, required independent review of the actual revisions, whole-feature review when applicable, project rules, competing branches and tests of the exact combination. Reconcile any worker effects. Confirm all current owner instructions including holds. A no-merge instruction always wins.

@@ -3,7 +3,7 @@ name: clny-deliver-outcome
 description: >-
   Coordinate a delegated business outcome across multiple investigations or changes. Use when the owner delegates choosing and pursuing the work needed for an outcome, or explicitly requests nested delivery loops. Experimental outcome workflow. Route a bounded change, review or ordinary question directly to its existing workflow.
 metadata:
-  version: "0.20.1"
+  version: "0.22.0"
   status: draft
 ---
 

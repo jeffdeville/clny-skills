@@ -1,7 +1,6 @@
 """Assign a committed change to a review lane using the target revision's policy and fixed governance locks."""
 import argparse
 import json
-import os
 from pathlib import Path
 import posixpath
 import re
@@ -20,45 +19,55 @@ KEYS = {
 # some checkouts load agents.md as AGENTS.md.
 GOVERNANCE = (
     POLICY,
-    "**/AGENTS.md", "**/AGENTS.override.md", "**/CLAUDE.md", "**/CLAUDE.local.md",
-    "**/GEMINI.md", "**/SKILL.md", "**/.cursorrules", "**/.mcp.json",
-    "**/.claude/**", "**/.codex/**", "**/.agents/**", "**/.clny/**", "**/.cursor/**",
-    "**/.githooks/**", "**/.husky/**", "**/.pre-commit-config.yaml", "**/lefthook.yml",
-    ".github/workflows/**", ".github/actions/**", ".github/instructions/**",
-    ".github/copilot-instructions.md", ".gitlab-ci.yml", ".circleci/**",
+    "**/AGENTS.md", "**/AGENT.md", "**/AGENTS.override.md", "**/CLAUDE.md", "**/CLAUDE.local.md",
+    "**/GEMINI.md", "**/REVIEW.md",
+    "**/.claude/**", "**/.codex/**", "**/.agents/**", "**/.agent/**", "**/.clny/**", "**/.gemini/**",
+    "**/.cursor/**", "**/.cursorrules", "**/.cursorignore", "**/.windsurf/**", "**/.windsurfrules",
+    "**/.clinerules", "**/.clinerules/**", "**/.vscode/**", "**/.mcp.json", "**/opencode.json", "**/.opencode/**",
+    "**/.claude-plugin/**", "**/.codex-plugin/**",
+    "**/.githooks/**", "**/.husky/**", "**/.pre-commit-config.*",
+    "**/lefthook.*", "**/.lefthook.*",
+    ".github/**", "**/action.yml", "**/action.yaml", ".gitlab-ci.yml", ".gitlab/**", ".circleci/**", ".buildkite/**",
+    "**/Jenkinsfile", "azure-pipelines.yml", ".travis.yml", "bitbucket-pipelines.yml",
     # Attributes can hide a diff from its reviewer. Owners decide who that reviewer is.
     "**/.gitattributes", "**/.gitmodules", "**/CODEOWNERS",
 )
+IMPORTERS = ("claude.md", "claude.local.md")
 
 
 def fold(path):
-    return unicodedata.normalize("NFKC", path).casefold()
+    visible = "".join(c for c in path if unicodedata.category(c) != "Cf")
+    return unicodedata.normalize("NFKC", visible).casefold()
 
 
-def matcher(patterns):
-    """Match whole repository paths. ** crosses directories, * and ? stay inside one."""
+def matcher(patterns, *, contents=False):
+    """Match whole repository paths. ** crosses directories, * and ? stay inside one.
+
+    With contents, a pattern naming a directory also covers what is inside it.
+    """
     tokens = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}
+    ending = "(?:/.*)?" if contents else ""
     expressions = [
         re.compile("".join(tokens.get(part) or re.escape(part)
-                           for part in re.split(r"(\*\*/|\*\*|\*|\?)", fold(pattern))), re.S)
+                           for part in re.split(r"(\*\*/|\*\*|\*|\?)", fold(pattern))) + ending, re.S)
         for pattern in patterns
     ]
-    # A pattern for a directory's contents also covers a link or submodule standing in for it.
-    return lambda path: any(e.fullmatch(fold(path)) or e.fullmatch(fold(path) + "/") for e in expressions)
+    # Adding a slash lets a rule for a directory's contents cover a link standing in for it.
+    return lambda path: any(e.fullmatch(form) for e in expressions for form in (fold(path), fold(path) + "/"))
 
 
 def parse(text):
     """Read the small YAML subset the policy uses. Reject anything a full parser might read differently."""
     policy = {}
     items = None
-    for number, line in enumerate(text.splitlines(), 1):
-        if not line.strip() or line.lstrip().startswith("#"):
+    for number, line in enumerate(re.split(r"\r\n|\r|\n", text), 1):
+        if line.isprintable() and (not line.strip(" ") or line.lstrip(" ").startswith("#")):
             continue
-        key = re.fullmatch(r"([a-z_]+):(?: (\d+))?\s*", line)
-        item = re.fullmatch(r"  - (?:'((?:[^']|'')+)'|([A-Za-z0-9._/][A-Za-z0-9._/*?-]*))\s*", line)
+        key = re.fullmatch(r"([a-z_]+):(?: ([0-9]+))? *", line)
+        item = re.fullmatch(r"  - (?:'((?:[^']|'')+)'|([A-Za-z0-9._/][A-Za-z0-9._/*?-]*)) *", line)
         if key and key[1] not in policy and (key[1] == "version" if key[2] else key[1] in KEYS):
             items = policy[key[1]] = int(key[2]) if key[2] else []
-        elif item and isinstance(items, list):
+        elif item and line.isprintable() and isinstance(items, list):
             items.append(item[1].replace("''", "'") if item[1] else item[2])
         else:
             raise ValueError(f"{POLICY} line {number} is not a known key or a list item")
@@ -66,10 +75,18 @@ def parse(text):
         raise ValueError(f"{POLICY} needs version: 1 and at least one item under each key")
     for effect in policy.get("line_by_line_effects", []):
         try:
-            re.compile(effect)
+            re.compile(effect, re.M)
         except re.error as error:
             raise ValueError(f"{POLICY} has an invalid effect {effect}: {error}") from error
+    for pattern in (p for key, values in policy.items() if key != "line_by_line_effects" for p in values):
+        # These read as sensible globs elsewhere and would silently match nothing here.
+        if re.search(r"^(\.{0,2}/|!)|/$|[\\{}\[\]]", pattern) or pattern != pattern.strip():
+            raise ValueError(f"{POLICY} path {pattern} is unsupported. Use names from the root with **, * or ?")
     return policy
+
+
+def decode_path(name):
+    return name.decode("utf-8", "surrogateescape")
 
 
 def read_policy(git, revision):
@@ -85,29 +102,70 @@ def read_policy(git, revision):
         raise ValueError(f"{POLICY} must be UTF-8 text") from error
 
 
-def linked_guidance(git, revision, governed):
-    """Follow governed symlinks so editing the file behind AGENTS.md takes the same lane."""
-    links = {}
+def resolve(path, links):
+    """Find where a path leads through every tracked link. None when it loops or leaves the repository."""
+    pending = path.split("/")[::-1]
+    real = []
+    followed = 0
+    while pending:
+        part = pending.pop()
+        if part == ".." and not real:
+            return None
+        if part == "..":
+            real.pop()
+        elif part not in ("", "."):
+            target = links.get("/".join([*real, part]))
+            if target is None:
+                real.append(part)
+            elif target.startswith("/") or followed == 40:
+                return None
+            else:
+                followed += 1
+                pending += target.split("/")[::-1]
+    return "/".join(real)
+
+
+def dependents(git, revision, locked):
+    """Extend the locked paths to what they rely on: link targets, imported guidance and bundled skill files."""
+    entries = {}
     for entry in git("ls-tree", "-r", "-z", revision).stdout.split(b"\0")[:-1]:
         meta, name = entry.split(b"\t", 1)
-        if meta.startswith(b"120000"):
-            path = os.fsdecode(name)
-            target = os.fsdecode(git("cat-file", "blob", meta.split()[2].decode()).stdout)
-            links[path] = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+        mode, _, blob = meta.decode().split()
+        entries[decode_path(name)] = (mode, blob)
 
-    def inside(path, folders):
-        return any(fold(path + "/").startswith(fold(folder + "/")) for folder in folders)
+    def content(path):
+        return git("cat-file", "blob", entries[path][1]).stdout
 
-    targets = {target for path, target in links.items() if governed(path)}
-    while added := {t for path, t in links.items() if inside(path, targets)} - targets:
-        targets |= added
-    return lambda path: inside(path, targets)
+    links = {path: decode_path(content(path)) for path, (mode, _) in entries.items() if mode == "120000"}
+    reached = {posixpath.dirname(p) for p in entries if posixpath.basename(fold(p)) == "skill.md"}
+    for path in entries:
+        if fold(path).endswith((".claude-plugin/plugin.json", ".codex-plugin/plugin.json")):
+            root = posixpath.dirname(posixpath.dirname(path))
+            reached |= {posixpath.join(root, name) for name in ("hooks", "commands", "agents")}
+
+    def covered(path):
+        return any(not place or fold(path + "/").startswith(fold(place + "/")) for place in reached)
+
+    scanned = set()
+    imported = {p for p in entries if posixpath.basename(fold(p)) in IMPORTERS}
+    while True:
+        found = {resolve(path, links) for path in links if locked(path) or covered(path)}
+        for path in {resolve(p, links) for p in imported} & entries.keys() - scanned:
+            scanned.add(path)
+            for name in re.findall(r"(?:^|\s)@([^\s`]+)", content(path).decode(errors="replace")):
+                target = resolve(posixpath.join(posixpath.dirname(path), name), links)
+                if target in entries:
+                    found.add(target)
+                    imported.add(target)
+        if found <= reached | {None}:
+            return covered
+        reached |= found - {None}
 
 
 def charters(git, revision):
     """Find charters by their marker, wherever the project keeps them."""
-    found = git("grep", "-l", "-z", "-a", "-e", "^clny_guidance:", revision, "--", allow_one=True).stdout
-    return {os.fsdecode(name).split(":", 1)[1] for name in found.split(b"\0")[:-1]}
+    found = git("grep", "-l", "-z", "-a", "-E", "-e", "clny_guidance[\"']? *:", revision, "--", allow_one=True).stdout
+    return {decode_path(name).split(":", 1)[1] for name in found.split(b"\0")[:-1]}
 
 
 def changed_text(git, old, new, path):
@@ -116,14 +174,17 @@ def changed_text(git, old, new, path):
                "--no-color", "-U0", old, new, "--", path).stdout.decode(errors="replace")
     lines = diff.split("\n")
     first = next((n for n, line in enumerate(lines) if line.startswith("@@")), len(lines))
-    return "\n".join(line[1:] for line in lines[first:] if line[:1] in ("+", "-"))
+    text = "\n".join(line[1:] for line in lines[first:] if line[:1] in ("+", "-"))
+    # UTF-16 source hides ASCII words behind NUL bytes.
+    return text + "\n" + text.replace("\0", "")
 
 
 def classify(git, target, old, new):
     """Return the strictest lane among the changed files, or None when neither side adopts lanes.
 
     The policy comes from target, so a change cannot relax the rules that route it.
-    git is a callable taking arguments and allow_one, returning a completed process.
+    Pass the integrated tree as new. A branch head alone can hide what the merge does.
+    git is a callable isolated from user configuration, taking arguments and allow_one.
     """
     problem = None
     try:
@@ -135,18 +196,20 @@ def classify(git, target, old, new):
             return None
         policy, problem = {}, "adopts review lanes"
 
-    locked = matcher([*GOVERNANCE, *policy.get("governance", [])])
-    links = [linked_guidance(git, revision, locked) for revision in (old, new)]
+    locked = matcher([*GOVERNANCE, *policy.get("governance", [])], contents=True)
+    risky = matcher(policy.get("line_by_line", []), contents=True)
+    relied_on = [dependents(git, revision, lambda p: locked(p) or risky(p)) for revision in (old, new)]
     marked = charters(git, old) | charters(git, new)
-    risky = matcher(policy.get("line_by_line", []))
-    effects = [(e, re.compile(e)) for e in policy.get("line_by_line_effects", [])]
+    effects = [(e, re.compile(e, re.M)) for e in policy.get("line_by_line_effects", [])]
     evidence = matcher(policy.get("evidence_only", []))
     evidence_new = matcher(policy.get("evidence_only_new_files", []))
 
     def route(path, before, after, status):
         reasons = [problem] if problem else []
-        if locked(path) or path in marked or any(linked(path) for linked in links):
+        if locked(path) or path in marked:
             reasons.append("governance")
+        elif any(covers(path) for covers in relied_on):
+            reasons.append("part of a skill or used by a locked path")
         if risky(path):
             reasons.append("line_by_line path")
         if not {before, after} <= {"000000", "100644", "100755"}:
@@ -168,19 +231,10 @@ def classify(git, target, old, new):
     files = []
     for meta, name in zip(fields[::2], fields[1::2]):
         before, after, _, _, status = meta.decode().lstrip(":").split()
-        path = os.fsdecode(name)
+        path = decode_path(name)
         lane, reasons = route(path, before, after, status)
         files.append(dict(path=path, lane=lane, reasons=reasons))
     return dict(lane=max((f["lane"] for f in files), default=INTENT), files=files)
-
-
-def repository_git(folder):
-    def git(*args, allow_one=False):
-        result = subprocess.run(["git", "--no-replace-objects", *args], cwd=folder, capture_output=True)
-        if result.returncode and not (allow_one and result.returncode == 1):
-            raise ValueError(result.stderr.decode(errors="replace").strip() or f"git {args[0]} failed")
-        return result
-    return git
 
 
 def main():
@@ -191,20 +245,29 @@ def main():
     parser.add_argument("--hold-lane-3", action="store_true",
                         help="exit 1 when the change needs line-by-line human approval")
     args = parser.parse_args()
-    git = repository_git(args.repository)
-    root = git("rev-parse", "--show-toplevel").stdout.decode().removesuffix("\n")
-    git = repository_git(root)
-    base, head = (git("rev-parse", "--verify", "--end-of-options", r + "^{commit}").stdout.decode().strip()
-                  for r in (args.base, args.head))
-    ancestor = git("merge-base", base, head).stdout.decode().strip()
-    result = classify(git, base, ancestor, head)
-    print(json.dumps(dict(base=base, head=head, review=result), indent=2))
-    return int(args.hold_lane_3 and result is not None and result["lane"] == EVERY_LINE)
+
+    # Skills install together. Route the simulated merge, as integration does.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "clny-deliver-outcome"))
+    from merge_preview import preview
+
+    def rev_parse(*query):
+        result = subprocess.run(["git", "rev-parse", *query], cwd=args.repository, capture_output=True, text=True)
+        if result.returncode:
+            raise ValueError(result.stderr.strip())
+        return result.stdout.removesuffix("\n")
+
+    base, head = (rev_parse("--verify", "--end-of-options", r + "^{commit}") for r in (args.base, args.head))
+    merged = preview(Path(rev_parse("--show-toplevel")), base=base, head=head, peers=[], mapped=[])
+    if merged["conflicts"]:
+        raise ValueError("Resolve conflicts with the target first: " + ", ".join(merged["conflicts"]))
+    lanes = merged.get("lanes")
+    print(json.dumps(dict(base=base, head=head, review=lanes), indent=2))
+    return int(args.hold_lane_3 and lanes is not None and lanes["lane"] == EVERY_LINE)
 
 
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, ImportError) as error:
         print(f"Lane unknown. Review line by line. {error}", file=sys.stderr)
         sys.exit(2)

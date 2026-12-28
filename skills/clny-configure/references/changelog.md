@@ -21,6 +21,14 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 For a viewer change, include a separate line beginning ``Viewer update: Run `clny-update-viewer` `` with affected hosts, the reason and how to verify the result.
 
+## 0.22.0 — 2026-12-28
+
+Blocking: no. Projects can opt into review lanes. A `review-lanes.yaml` lists which paths can rely on automated checks and which need a person to read every line. Once adopted, changes to agent instructions, hooks, CI workflows, the charter or the policy itself always need the full read. Review Changes reports the lane and Deliver Outcome holds a Lane 3 integration until the approval records a line-by-line review.
+
+Viewer update: Run `clny-update-viewer` on each Mac hosting work maps before recording a line-by-line approval. An older viewer copy rejects the new decision field and shows the run as unavailable. Check that a run with such an approval opens from the existing bookmark.
+
+Acceptance: No project action. Projects without `review-lanes.yaml` keep their current review and proposal digests. To adopt lanes, ask Configure and review the [lane choices](../../clny-review-changes/references/review-lanes.md#choose-the-lanes-with-configure) with the owner. Continue existing adopted runs with their pinned writer. Manual installations need `clny-review-changes` beside `clny-deliver-outcome`.
+
 ## 0.20.1 — 2026-12-23
 
 Blocking: no. Deliver Outcome adds a reviewed executive brief, local measurement receipts and claim links on desktop and phone. Discuss Work traces a claim to the recorded assignments. A correction can require a fresh account at each affected level.

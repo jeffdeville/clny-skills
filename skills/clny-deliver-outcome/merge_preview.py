@@ -9,7 +9,10 @@ import tempfile
 
 # Skills install together. The review skill owns the lane rules for every consumer.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "clny-review-changes/scripts"))
-import review_lanes
+try:
+    import review_lanes
+except ModuleNotFoundError as error:
+    raise SystemExit("Hold integration. Install clny-review-changes beside clny-deliver-outcome.") from error
 
 
 def _scratch_git(scratch, algorithm):

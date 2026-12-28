@@ -82,7 +82,7 @@ Open the [work map](work-map.md) generated for this local outcome. With tracking
 
 Use **Activity log** to find the latest visible report or an open assignment. Open its block, choose **Ask about this work**, edit the question and copy the draft to the coordinator. The page stays offline. For example, ask why a faster lookup missed older donations. The answer should identify what the code did and whether the evidence explains the misses.
 
-Expand **Review scope** on a block. Ask for a **Git preview** to see what else would land and which branches conflict. A result decision can accept a discovery without approving code. A code approval applies to an exact proposal. [Integration](integration.md) requires separate delegation, current checks and a destination that can enforce the decision. The map only prepares requests.
+Expand **Review scope** on a block. Ask for a **Git preview** to see what else would land and which branches conflict. A result decision can accept a discovery without approving code. A code approval applies to an exact proposal. Where the project uses [review lanes](../clny-review-changes/references/review-lanes.md), a sensitive change also waits for a person to confirm they read every line. [Integration](integration.md) requires separate delegation, current checks and a destination that can enforce the decision. The map only prepares requests.
 
 [Status-only assignments](work-map.md#what-status-only-protects) keep their repair details out of the map, including when another card links to them. The full replay retains its original evidence. Check the intended audience before recording or sharing either view.
 
