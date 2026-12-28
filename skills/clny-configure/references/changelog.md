@@ -21,12 +21,6 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 For a viewer change, include a separate line beginning ``Viewer update: Run `clny-update-viewer` `` with affected hosts, the reason and how to verify the result.
 
-## 0.22.0 — 2026-12-28
-
-Blocking: no. Evaluate Guardrails finds promises that no check enforces, asks a fresh context how a passing run could still be rejected and proposes domain-specific checks for the owner to choose from. Configure offers it when a consequential promise has guidance alone.
-
-Acceptance: No project action. Manual installs need the new clny-evaluate-guardrails directory alongside its siblings. An audit changes no files and adopts nothing without the owner.
-
 ## 0.20.1 — 2026-12-23
 
 Blocking: no. Deliver Outcome adds a reviewed executive brief, local measurement receipts and claim links on desktop and phone. Discuss Work traces a claim to the recorded assignments. A correction can require a fresh account at each affected level.

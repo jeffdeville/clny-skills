@@ -44,8 +44,6 @@ The suite version is a separate milestone. Configure advances it after applicabl
 
 To revisit ADR rationale at the owner's request, use the [ADR migration procedure](migrations/0.10.4-adr-rationale.md). First setup and upgrades crossing its release discover the same procedure automatically.
 
-To find promises that no check enforces, ask Configure or run [Evaluate Guardrails](../clny-evaluate-guardrails/README.md) directly. It returns options for you to adopt, decline or defer.
-
 [Skill instructions](SKILL.md) · [Charter states](references/repository-charter.md) · [Guide selection](references/component-coverage.md) · [Version migrations](references/changelog.md) · [Author a migration](migrations/README.md)
 
 [How Colony explains the result to readers](../clny-write-for-humans/README.md)
