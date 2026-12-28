@@ -3,7 +3,7 @@ name: clny-evaluate-strategies
 description: >-
   Discover, delegate and test competing ways to achieve an outcome. Use at substantial kickoff, consequential forks, failed assumptions and plateaus or for standalone strategy advice. Shared decision step before committing to an approach in clny-deliver-outcome or implementation planning.
 metadata:
-  version: "0.21.1"
+  version: "0.24.0"
   status: draft
 ---
 

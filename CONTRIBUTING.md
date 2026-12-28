@@ -18,6 +18,17 @@ Run `uv run --no-project python scripts/check_suite.py` at the repository root w
 
 For changes to Configure or delegated work, run the [manual release evaluations](evals/foreman/README.md#release-checks-for-delegated-work) against the packaged candidate. Record their results separately from the automated suite.
 
+## Deploy the front page
+
+The [front page](site/index.html) lists runs that agents [published to private storage](skills/clny-deliver-outcome/publish.md). It ships outside the skills package. After each push to main, the release workflow fills in its settings and uploads it with [deploy_site.py](scripts/deploy_site.py). A run never touches it. The job is off until the repository variable `CLNY_FRONT_PAGE` is `on`.
+
+1. Create a site bucket served over HTTPS and a separate pages bucket. Allow the site's origin to read the pages bucket with GET and HEAD, accept all request headers and expose `x-amz-meta-title`.
+2. Create two keys. The deployment key writes only to the site bucket. The listing key only reads the pages bucket. The front page contains the listing key, so anyone who can open the page can read every published run. Restrict the site itself to its intended readers.
+3. For storage behind Tailscale, create a [federated identity](https://tailscale.com/docs/integrations/github/github-action) for this repository's `clny-maps` environment with the `auth_keys` scope and the tag `tag:ci`. Grant that tag access to the storage service on port 443 and nothing else.
+4. In GitHub, create the environment `clny-maps`, limit it to the main branch and add these secrets: `CLNY_SITE_URL`, `CLNY_SITE_ID`, `CLNY_SITE_SECRET`, `CLNY_PAGES_URL`, `CLNY_LIST_ID`, `CLNY_LIST_SECRET`, `CLNY_SITE_REGION`, `TS_CLIENT_ID` and `TS_AUDIENCE`. Both addresses include their bucket. Logs in this repository are public. Secrets keep the addresses masked.
+
+If the deployment fails, the previous page stays in place and releases are unaffected. Rerun the failed job.
+
 ## Publish and recover a release
 
 When a host needs a viewer refresh, put a separate line like this in the newest changelog entry even when no project migration is due.

@@ -238,6 +238,7 @@ def main():
     parser.add_argument("--at", help="original ISO posting time for historical imports")
     parser.add_argument("--refresh-map", action="store_true", help="rebuild the map without appending history")
     args = parser.parse_args()
+    uploads = []
     try:
         if args.output.suffix.lower() != ".html" or args.output.resolve() in (
             args.journal.resolve(), Path(__file__).with_name("replay.html").resolve()
@@ -265,12 +266,16 @@ def main():
             if reason or args.refresh_map:
                 result = work_map.refresh(data, at=data["history"][-1]["at"],
                                           updates=data.pop("_map_updates", []), root=args.history.resolve().parent, head=data["head"],
-                                          stale=data.pop("_map_stale", []))
-                print("Work map", json.dumps(result))
+                                          stale=data.pop("_map_stale", []), uploads=uploads)
+                print("Work map", json.dumps(result), flush=True)
         elif any(value is not None for value in (args.head, args.record, args.at)):
             raise ValueError("history options require --history")
         data.pop("_map_updates", None)
         render(data, args.output)
+        if uploads:
+            from publish import finish
+
+            finish(uploads)
     except (ValueError, KeyError, TypeError, AttributeError, OSError, OverflowError) as error:
         parser.error(str(error))
     for issue in data["issues"]:

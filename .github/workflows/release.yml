@@ -46,3 +46,37 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           python3 scripts/release_suite.py publish "$GITHUB_SHA" "$GITHUB_REPOSITORY"
+
+  front-page:
+    needs: publish
+    if: vars.CLNY_FRONT_PAGE == 'on' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Limit this environment to main, so that no other branch can reach the storage.
+    environment: clny-maps
+    concurrency:
+      group: clny-front-page
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Join the private network
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+          version: latest
+      - name: Deploy the front page
+        env:
+          CLNY_SITE_URL: ${{ secrets.CLNY_SITE_URL }}
+          CLNY_SITE_ID: ${{ secrets.CLNY_SITE_ID }}
+          CLNY_SITE_SECRET: ${{ secrets.CLNY_SITE_SECRET }}
+          CLNY_SITE_REGION: ${{ secrets.CLNY_SITE_REGION }}
+          CLNY_PAGES_URL: ${{ secrets.CLNY_PAGES_URL }}
+          CLNY_LIST_ID: ${{ secrets.CLNY_LIST_ID }}
+          CLNY_LIST_SECRET: ${{ secrets.CLNY_LIST_SECRET }}
+        run: python3 scripts/deploy_site.py
