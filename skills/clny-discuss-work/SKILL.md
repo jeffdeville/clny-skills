@@ -3,7 +3,7 @@ name: clny-discuss-work
 description: >-
   Answer a read-only question about a claim, judgment fork or blind spot from an outcome brief, or a named work-map block. Use after Discuss this or when asked to trace a reported result to the responsible assignment, original evidence and disagreement.
 metadata:
-  version: "0.24.0"
+  version: "0.24.1"
   status: draft
 ---
 
