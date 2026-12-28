@@ -283,9 +283,40 @@ function executiveBrief(data, filter) {
   view.append(section);
 }
 
+function reportPage(data, query, filter) {
+  const back = link("‹ Work map", route({run: run.value, filter}));
+  const report = data.reports?.find(item => item.id === query.get("report"));
+  const bar = element("div", "", "report-bar");
+  bar.append(back);
+  view.append(bar);
+  if (data.restricted || !report) {
+    view.append(element("h1", "Report unavailable"),
+      element("p", "Check the current work map for approved reports.", "warn"));
+    return;
+  }
+  bar.append(element("h1", report.title), element("span", data.head.slice(0, 8), "meta"));
+  const frame = element("iframe");
+  frame.title = report.title;
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.referrerPolicy = "no-referrer";
+  frame.src = "/reports/" + encodeURIComponent(run.value) + "/" + report.id;
+  view.append(frame);
+}
+
 function timeline(data, entries, filter) {
   view.append(link("‹ All projects", "#", "source"));
   view.append(element("h1", data.title));
+  if (data.reports?.length && !data.restricted) {
+    const section = element("section", "", "reports");
+    section.append(element("h2", "Reports"));
+    for (const {id, title} of data.reports) {
+      const card = link("", route({run: run.value, report: id, filter}), "card");
+      card.append(element("strong", title));
+      section.append(card);
+    }
+    section.append(element("p", "File links are available on the host only.", "meta"));
+    view.append(section);
+  }
   if (data.brief_pending) view.append(element("p", "Brief pending review for this checkpoint.", "warn"));
   else if (data.brief && !data.restricted) executiveBrief(data, filter);
   else if (data.summary) view.append(element("p", data.summary));
@@ -324,6 +355,7 @@ function timeline(data, entries, filter) {
 function render(data, query) {
   view.replaceChildren();
   const filter = ["latest", "open"].includes(query.get("filter")) ? query.get("filter") : "all";
+  if (query.has("report")) return reportPage(data, query, filter);
   const entries = entriesFor(data);
   if (data.restricted) view.append(element("p", "Some work is withheld.", "warn"));
   if (query.has("block") || query.has("assignment")) {
@@ -499,7 +531,7 @@ async function load(navigate = false) {
     if (snapshot !== next) {
       const editing = document.activeElement?.id === "question" ? document.activeElement : null;
       render(data, query);
-      if (data.awaiting_input) view.prepend(element("p", "Awaiting input", "warn"));
+      if (data.awaiting_input && !query.has("report")) view.prepend(element("p", "Awaiting input", "warn"));
       const replacement = document.querySelector("#question");
       if (editing && replacement && draft) {
         replacement.focus({preventScroll: true});

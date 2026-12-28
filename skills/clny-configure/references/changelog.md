@@ -21,6 +21,14 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 For a viewer change, include a separate line beginning ``Viewer update: Run `clny-update-viewer` `` with affected hosts, the reason and how to verify the result.
 
+## 0.21.0 — 2026-12-24
+
+Blocking: no. The private viewer can display individually approved interactive HTML reports from a registered work map. A new checkpoint requires a new report approval.
+
+Viewer update: Run `clny-update-viewer` on each serving Mac to use [interactive reports](../../clny-deliver-outcome/mobile.md#read-an-interactive-report). Verify the existing bookmark and a reviewed report. Restart foreground viewers with their original settings.
+
+Acceptance: No project action. Existing visibility settings and journal formats are unchanged. Keep using pinned writers. Approve each report separately on the host.
+
 ## 0.20.1 — 2026-12-23
 
 Blocking: no. Deliver Outcome adds a reviewed executive brief, local measurement receipts and claim links on desktop and phone. Discuss Work traces a claim to the recorded assignments. A correction can require a fresh account at each affected level.

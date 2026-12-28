@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 import mobile_registry as registry
 import mobile_registration
+import mobile_reports
 import recover
 
 
@@ -109,7 +110,7 @@ def phone_view(view, revision):
     )
 
 
-def read_map(run):
+def verified_map(run):
     root, expected = run.root, run.expected
     # Re-read with the first receipt pinned. Refuse mixed generations, including
     # a changed control file or local report with an unchanged history head.
@@ -129,7 +130,21 @@ def read_map(run):
             or data.get("tracking", {}).get("pending")
         ):
             data["unsettled"] = True
-    return data
+    # Recovery binds each local change source to a digest. A changed source
+    # restricts its block. Never send these host-only names to the browser.
+    sources = set()
+    if not data["restricted"] and not data.get("brief_pending"):
+        sources = {
+            change["source"]
+            for step in view["steps"]
+            for change in step.get("changes", [])
+            if "source" in change
+        }
+    return data, sources
+
+
+def read_map(run):
+    return verified_map(run)[0]
 
 
 def summary(key, run, label):
@@ -182,7 +197,7 @@ class Viewer(BaseHTTPRequestHandler):
     def send_error(self, code, *args):
         self.reply(code, "text/plain", b"Unavailable")
 
-    def reply(self, code, content_type, content):
+    def reply(self, code, content_type, content, *, report=False):
         self.send_response(code)
         self.send_header("Content-Type", content_type + "; charset=utf-8")
         self.send_header("Content-Length", str(len(content)))
@@ -192,12 +207,37 @@ class Viewer(BaseHTTPRequestHandler):
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+            mobile_reports.POLICY
+            if report
+            else "frame-src 'self'; default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
             "frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         )
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(content)
+
+    def run_page(self, runs, key, report_id=None):
+        run, _ = runs[key]
+        approvals = mobile_reports.approved(run)
+        data, sources = verified_map(run)
+        if report_id:
+            row = next((r for r in approvals if r["id"] == report_id), None)
+            if not row or row["source"] not in sources:
+                return self.send_error(404)
+            content = mobile_reports.load(run, sources, row)
+        else:
+            data["registration"] = run.id
+            data["reports"] = [
+                select(r, "id title") for r in approvals if r["source"] in sources
+            ]
+            content = json.dumps(data, allow_nan=False).encode()
+        if (
+            self.server.visible().get(key) != runs[key]
+            or mobile_reports.approved(run) != approvals
+        ):
+            return self.send_error(404)
+        kind = "text/html" if report_id else "application/json"
+        return self.reply(200, kind, content, report=bool(report_id))
 
     def do_GET(self):
         host = self.server.host
@@ -230,10 +270,14 @@ class Viewer(BaseHTTPRequestHandler):
                 self.path.startswith("/api/runs/")
                 and (key := self.path.removeprefix("/api/runs/")) in runs
             ):
-                run, _ = runs[key]
-                data = dict(read_map(run), registration=run.id)
-                if self.server.visible().get(key) != runs[key]:
-                    return self.send_error(404)
+                return self.run_page(runs, key)
+            elif (
+                (match := re.fullmatch(r"/reports/([^/]+)/([a-f0-9]{32})", self.path))
+                and match[1] in runs
+                and self.headers.get_all("Sec-Fetch-Dest") == ["iframe"]
+                and self.headers.get_all("Sec-Fetch-Site") == ["same-origin"]
+            ):
+                return self.run_page(runs, match[1], match[2])
             else:
                 return self.send_error(404)
         except (

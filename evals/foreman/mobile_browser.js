@@ -73,6 +73,19 @@ const refresh = async code => {
   assert.equal(window.document.querySelectorAll(".run-card").length, 6);
   assert(find("#view").textContent.includes("2 open findings"));
   assert(find(".project details .run-card").href.endsWith("run=book1"));
+  data.reports = [{id: "abc", title: "Donations"}];
+  await navigate("#run=demo");
+  assert.equal(find(".reports .card").textContent, "Donations");
+  await navigate(find(".reports .card").hash);
+  const frame = find("iframe");
+  assert.equal(frame.getAttribute("sandbox"), "allow-scripts");
+  assert.equal(frame.getAttribute("src"), "/reports/demo/abc");
+  await refresh(200);
+  assert.equal(find("iframe"), frame);
+  data.reports = [];
+  await refresh(200);
+  assert(!find("iframe"));
+  assert(find("#view").textContent.includes("Report unavailable"));
   await navigate("#run=demo&block=books");
   assert(find("#prompt"));
   const visible = value => {
