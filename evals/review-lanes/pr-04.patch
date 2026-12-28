@@ -1,0 +1,91 @@
+diff --git a/docs/borrowing.md b/docs/borrowing.md
+index 8f88dc1..830d4e1 100644
+--- a/docs/borrowing.md
++++ b/docs/borrowing.md
+@@ -4,13 +4,13 @@ This page is the source for the leaflet at the desk.
+ 
+ ## Loans
+ 
+-Items are lent for 21 days. A member can have up to 8 items out at once. Members
++Most items are lent for 21 days. DVDs and magazines are lent for 7 days. A member can have up to 8 items out at once. Members
+ who owe 10.00 or more cannot borrow or renew until they have paid it down.
+ 
+ ## Renewals
+ 
+-An item can be renewed twice. Renewing sets the due date to 21 days from the day
+-of the renewal, and never brings the due date forward. You can not renew an item
++An item can be renewed twice. Renewing sets the due date to one loan period
++(21 or 7 days) from the day of the renewal, and never brings the due date forward. You can not renew an item
+ which is overdue, or that someone else is waiting for.
+ 
+ ## Holds
+diff --git a/lending/loans.py b/lending/loans.py
+index 936b6c2..5bca490 100644
+--- a/lending/loans.py
++++ b/lending/loans.py
+@@ -6,6 +6,7 @@ from lending import billing, holds, stock
+ from lending.errors import LendingError, NotFound
+ 
+ LOAN_DAYS = 21
++SHORT_LOAN_DAYS = {"dvd": 7, "magazine": 7}
+ MAX_LOANS = 8
+ MAX_RENEWALS = 2
+ 
+@@ -19,6 +20,12 @@ def open_loans(conn, member_id):
+     ).fetchall()
+ 
+ 
++def loan_days(conn, book_id):
++    """How long this book is lent for. Films and magazines go out for less time."""
++    book = conn.execute("SELECT format FROM books WHERE id = ?", (book_id,)).fetchone()
++    return SHORT_LOAN_DAYS.get(book["format"], LOAN_DAYS)
++
++
+ def checkout(conn, member_id, copy_id, today):
+     if conn.execute("SELECT 1 FROM members WHERE id = ?", (member_id,)).fetchone() is None:
+         raise NotFound("no such member")
+@@ -34,7 +41,7 @@ def checkout(conn, member_id, copy_id, today):
+         conn.execute("UPDATE holds SET status = 'collected' WHERE id = ?", (hold["id"],))
+     elif copy["status"] != "available":
+         raise LendingError("copy is not available")
+-    due_on = today + timedelta(days=LOAN_DAYS)
++    due_on = today + timedelta(days=loan_days(conn, copy["book_id"]))
+     cursor = conn.execute(
+         "INSERT INTO loans (copy_id, member_id, checked_out_on, due_on) VALUES (?, ?, ?, ?)",
+         (copy_id, member_id, today.isoformat(), due_on.isoformat()),
+@@ -60,7 +67,7 @@ def renew(conn, member_id, loan_id, today):
+         raise LendingError("member owes too much to renew")
+     if holds.next_waiting(conn, loan["book_id"]) is not None:
+         raise LendingError("someone is waiting for this book")
+-    new_due = max(due_on, today + timedelta(days=LOAN_DAYS))
++    new_due = max(due_on, today + timedelta(days=loan_days(conn, loan["book_id"])))
+     conn.execute(
+         "UPDATE loans SET due_on = ?, renewals = renewals + 1 WHERE id = ?",
+         (new_due.isoformat(), loan_id),
+diff --git a/tests/test_loans.py b/tests/test_loans.py
+index a2c9b8f..e7c5f8c 100644
+--- a/tests/test_loans.py
++++ b/tests/test_loans.py
+@@ -40,6 +40,22 @@ class LoanTests(LendingTestCase):
+         due = loans.renew(self.conn, self.ada, loan, TODAY + timedelta(days=10))
+         self.assertEqual(due, TODAY + timedelta(days=31))
+ 
++    def test_films_and_magazines_go_out_for_a_week(self):
++        for format, days in (("dvd", 7), ("magazine", 7), ("audiobook", 21), ("large_print", 21)):
++            with self.subTest(format=format):
++                _, (copy,) = self.add_book(format, format=format)
++                loan = loans.checkout(self.conn, self.ada, copy, TODAY)
++                due = TODAY + timedelta(days=days)
++                self.assertEqual(
++                    self.value("SELECT due_on FROM loans WHERE id = ?", loan), due.isoformat()
++                )
++
++    def test_renewing_a_film_adds_a_week(self):
++        _, (copy,) = self.add_book("Night Ferry", format="dvd")
++        loan = loans.checkout(self.conn, self.ada, copy, TODAY)
++        due = loans.renew(self.conn, self.ada, loan, TODAY + timedelta(days=5))
++        self.assertEqual(due, TODAY + timedelta(days=12))
++
+     def test_renew_refused_when_someone_waits(self):
+         loan = loans.checkout(self.conn, self.ada, self.copy, TODAY)
+         holds.place(self.conn, self.ben, self.book, TODAY)

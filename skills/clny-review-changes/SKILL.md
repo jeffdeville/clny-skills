@@ -21,7 +21,7 @@ Understand the requirement before judging whether a change satisfies it. Assess 
 
 Read the request, PR description, linked requirements, current diff/base/head, existing review context, root instructions, README, and affected guidance. Note the reviewed revisions. Use available repository tools; report missing repositories or access. Review authorization does not itself authorize code edits, external comments, approval, or merge. When the repository has a charter marker, compare it with this skill’s version using "When versions differ" in [the suite changelog](../clny-configure/references/changelog.md).
 
-Where the target revision has a `review-lanes.yaml`, [find the lane](references/review-lanes.md#find-the-lane) for the exact head before planning the review. State the lane and its reasons in the report and direct human attention [by lane](references/review-lanes.md#review-by-lane). Hold Lane 3 until a named person has read every line. Your own review cannot release it.
+Where the target or the change has a `review-lanes.yaml`, [find the lane](references/review-lanes.md#find-the-lane) for the exact head before planning the review. State the lane and its reasons in the report and direct human attention [by lane](references/review-lanes.md#review-by-lane). Hold Lane 3 until a named person has read every line. Your own review cannot release it.
 
 Read [the shared intent contract](../clny-find-requirements/references/intent-contract.md). Check whether linked requirements establish applicable intent, decision authority, and coverage of the actual change. If adequate, proceed without another interview or separate intent document.
 

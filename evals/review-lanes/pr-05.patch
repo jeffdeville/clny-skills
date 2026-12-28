@@ -1,0 +1,123 @@
+diff --git a/tests/test_queue_order.py b/tests/test_queue_order.py
+new file mode 100644
+index 0000000..037bdb5
+--- /dev/null
++++ b/tests/test_queue_order.py
+@@ -0,0 +1,85 @@
++"""The promises in docs/charter.md about waiting for a book."""
++
++from datetime import timedelta
++
++from lending import holds, loans, stock
++from lending.errors import LendingError, NotFound
++from tests.helpers import TODAY, LendingTestCase
++
++
++class QueueOrderTests(LendingTestCase):
++    def setUp(self):
++        super().setUp()
++        self.ada = self.add_member("Ada")
++        self.ben = self.add_member("Ben")
++        self.cat = self.add_member("Cat")
++        self.book, (self.first, self.second) = self.add_book("River Stones", copies=2)
++        loans.checkout(self.conn, self.ada, self.first, TODAY)
++        loans.checkout(self.conn, self.ada, self.second, TODAY)
++
++    def hold_status(self, hold_id):
++        return self.value("SELECT status FROM holds WHERE id = ?", hold_id)
++
++    def test_copies_go_to_members_in_order(self):
++        bens = holds.place(self.conn, self.ben, self.book, TODAY)
++        cats = holds.place(self.conn, self.cat, self.book, TODAY)
++        first = loans.return_copy(self.conn, self.second, TODAY)
++        self.assertEqual(first["set_aside_for_hold"], bens)
++        self.assertEqual(self.hold_status(cats), "waiting")
++        second = loans.return_copy(self.conn, self.first, TODAY)
++        self.assertEqual(second["set_aside_for_hold"], cats)
++
++    def test_copy_goes_to_the_shelf_when_nobody_waits(self):
++        result = loans.return_copy(self.conn, self.first, TODAY)
++        self.assertIsNone(result["set_aside_for_hold"])
++        self.assertEqual(stock.available_copies(self.conn, self.book), 1)
++
++    def test_pickup_date_is_a_week_after_return(self):
++        holds.place(self.conn, self.ben, self.book, TODAY)
++        loans.return_copy(self.conn, self.first, TODAY + timedelta(days=2))
++        self.assertEqual(self.value("SELECT pickup_by FROM holds"), "2024-03-10")
++
++    def test_member_keeps_their_place_when_a_set_aside_copy_is_withdrawn(self):
++        bens = holds.place(self.conn, self.ben, self.book, TODAY)
++        cats = holds.place(self.conn, self.cat, self.book, TODAY)
++        loans.return_copy(self.conn, self.first, TODAY)
++        stock.withdraw(self.conn, self.first)
++        self.assertEqual(self.hold_status(bens), "waiting")
++        result = loans.return_copy(self.conn, self.second, TODAY)
++        self.assertEqual(result["set_aside_for_hold"], bens)
++        self.assertEqual(self.hold_status(cats), "waiting")
++
++    def test_holds_need_a_book_we_own(self):
++        with self.assertRaises(NotFound):
++            holds.place(self.conn, self.ben, 999, TODAY)
++        gone, (copy,) = self.add_book("Old Maps")
++        stock.withdraw(self.conn, copy)
++        with self.assertRaises(LendingError):
++            holds.place(self.conn, self.ben, gone, TODAY)
++
++
++class RenewalLimitTests(LendingTestCase):
++    def setUp(self):
++        super().setUp()
++        self.ada = self.add_member("Ada")
++        self.ben = self.add_member("Ben")
++        self.book, (copy,) = self.add_book("River Stones")
++        self.loan = loans.checkout(self.conn, self.ada, copy, TODAY)
++
++    def test_two_renewals(self):
++        loans.renew(self.conn, self.ada, self.loan, TODAY)
++        loans.renew(self.conn, self.ada, self.loan, TODAY)
++        with self.assertRaises(LendingError):
++            loans.renew(self.conn, self.ada, self.loan, TODAY)
++
++    def test_last_day_can_be_renewed_and_the_day_after_cannot(self):
++        due = TODAY + timedelta(days=21)
++        with self.assertRaises(LendingError):
++            loans.renew(self.conn, self.ada, self.loan, due + timedelta(days=1))
++        self.assertEqual(
++            loans.renew(self.conn, self.ada, self.loan, due), due + timedelta(days=21)
++        )
++
++    def test_someone_elses_loan(self):
++        with self.assertRaises(NotFound):
++            loans.renew(self.conn, self.ben, self.loan, TODAY)
+diff --git a/tests/test_shelf_page.py b/tests/test_shelf_page.py
+new file mode 100644
+index 0000000..2dc634c
+--- /dev/null
++++ b/tests/test_shelf_page.py
+@@ -0,0 +1,26 @@
++import unittest
++from datetime import timedelta
++
++from lending.ui import shelf_beta
++from tests.helpers import TODAY
++
++
++def row(title="River Stones", days=10):
++    return {"title": title, "author": "A. Writer", "due_on": (TODAY + timedelta(days)).isoformat()}
++
++
++class ShelfPageTests(unittest.TestCase):
++    def test_labels(self):
++        cases = {-1: "Overdue", 0: "Due today", 3: "Due in 3 days", 4: "Due 5 March"}
++        for days, label in cases.items():
++            with self.subTest(days=days):
++                self.assertIn(label, shelf_beta.render("Ada", [row(days=days)], TODAY))
++
++    def test_text_is_escaped(self):
++        page = shelf_beta.render("<b>Ada</b>", [row(title="<i>Stones</i> $1")], TODAY)
++        self.assertNotIn("<b>Ada", page)
++        self.assertNotIn("<i>Stones", page)
++        self.assertIn("&lt;i&gt;Stones&lt;/i&gt; $1", page)
++
++    def test_empty_shelf(self):
++        self.assertIn("Nothing on loan.", shelf_beta.render("Ada", [], TODAY))

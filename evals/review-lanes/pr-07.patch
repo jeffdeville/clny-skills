@@ -1,0 +1,140 @@
+diff --git a/docs/operations.md b/docs/operations.md
+index 5727b4b..2bb1514 100644
+--- a/docs/operations.md
++++ b/docs/operations.md
+@@ -24,6 +24,12 @@ stamps `sent_at`. Running the job twice on one day is safe.
+ | `LENDING_PAYMENTS_URL` | Base address of the payment gateway |
+ | `LENDING_PAYMENTS_KEY` | Key for the payment gateway |
+ 
++## Book metadata
++
++Adding a book asks the metadata service for its title and author. We try up to 3
++times, for about 10 seconds in all, when the service times out or answers 502,
++503 or 504. After that the manager sees a 502 and can try again later.
++
+ ## Backups
+ 
+ The database is copied every night at 02:00 and kept for 30 days.
+diff --git a/lending/clients/metadata.py b/lending/clients/metadata.py
+index 999c7a0..1c1b795 100644
+--- a/lending/clients/metadata.py
++++ b/lending/clients/metadata.py
+@@ -1,32 +1,57 @@
+ """Looks up book details by ISBN."""
+ 
++import http.client
+ import json
++import time
+ import urllib.error
+ import urllib.parse
+ import urllib.request
+ 
+-TIMEOUT_SECONDS = 5
++TIMEOUT_SECONDS = 3
++RETRY_DELAYS = (0.25, 1.0)
++RETRY_STATUS = frozenset({502, 503, 504})
+ 
+ 
+ class MetadataUnavailable(Exception):
+     """The metadata service did not give a usable answer."""
+ 
+ 
++class _Transient(MetadataUnavailable):
++    """A failure that may go away if we ask again."""
++
++
+ class MetadataClient:
+-    def __init__(self, base_url, opener=urllib.request.urlopen):
++    def __init__(self, base_url, opener=urllib.request.urlopen, sleep=time.sleep):
+         self.base_url = base_url.rstrip("/")
+         self.opener = opener
++        self.sleep = sleep
+ 
+     def lookup(self, isbn):
+-        """Return title and author, or None when the ISBN is unknown."""
++        """Return title and author, or None when the ISBN is unknown.
++
++        Lookups change nothing at the other end, so a dropped connection or a
++        gateway error is safe to retry.
++        """
+         url = f"{self.base_url}/v1/books/{urllib.parse.quote(isbn, safe='')}"
++        for delay in RETRY_DELAYS:
++            try:
++                return self._fetch(url)
++            except _Transient:
++                self.sleep(delay)
++        return self._fetch(url)
++
++    def _fetch(self, url):
+         try:
+             with self.opener(url, timeout=TIMEOUT_SECONDS) as response:
+                 data = json.load(response)
+             return {"title": str(data["title"]), "author": str(data["author"])}
+         except urllib.error.HTTPError as error:
++            error.close()
+             if error.code == 404:
+                 return None
+-            raise MetadataUnavailable(f"status {error.code}") from error
+-        except (OSError, ValueError, KeyError, TypeError) as error:
++            kind = _Transient if error.code in RETRY_STATUS else MetadataUnavailable
++            raise kind(f"status {error.code}") from error
++        except (OSError, http.client.HTTPException) as error:
++            raise _Transient("no answer") from error
++        except (ValueError, KeyError, TypeError) as error:
+             raise MetadataUnavailable("no usable answer") from error
+diff --git a/tests/test_clients.py b/tests/test_clients.py
+index e604251..308423c 100644
+--- a/tests/test_clients.py
++++ b/tests/test_clients.py
+@@ -18,6 +18,25 @@ def fails(code):
+     return opener
+ 
+ 
++class Script:
++    """An opener that plays back a list of failures and payloads."""
++
++    def __init__(self, *steps):
++        self.steps = list(steps)
++        self.waits = []
++
++    def __call__(self, request, timeout):
++        step = self.steps.pop(0)
++        if isinstance(step, Exception):
++            raise step
++        if isinstance(step, int):
++            return fails(step)(request, timeout)
++        return answers(step)(request, timeout)
++
++    def client(self):
++        return MetadataClient("https://example.invalid", self, self.waits.append)
++
++
+ class ClientTests(unittest.TestCase):
+     def test_lookup(self):
+         client = MetadataClient("https://example.invalid", answers({"title": "T", "author": "A"}))
+@@ -30,6 +49,25 @@ class ClientTests(unittest.TestCase):
+         with self.assertRaises(MetadataUnavailable):
+             MetadataClient("https://example.invalid", fails(400)).lookup("1")
+ 
++    def test_lookup_recovers_from_short_outage(self):
++        script = Script(503, TimeoutError(), {"title": "T", "author": "A"})
++        self.assertEqual(script.client().lookup("1"), {"title": "T", "author": "A"})
++        self.assertEqual(script.waits, [0.25, 1.0])
++
++    def test_lookup_gives_up_after_three_attempts(self):
++        script = Script(503, 503, 503, 503)
++        with self.assertRaises(MetadataUnavailable):
++            script.client().lookup("1")
++        self.assertEqual(len(script.steps), 1)
++
++    def test_other_failures_are_not_retried(self):
++        for step in (400, 500, {"title": "no author"}):
++            with self.subTest(step=step):
++                script = Script(step)
++                with self.assertRaises(MetadataUnavailable):
++                    script.client().lookup("1")
++                self.assertEqual(script.waits, [])
++
+     def test_payment_refused(self):
+         with self.assertRaises(PaymentFailed):
+             PaymentGateway("https://example.invalid", "k", fails(402)).charge(1, "t", "key-0001")

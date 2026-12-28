@@ -1,0 +1,58 @@
+# Do review lanes help? · 2026-12-28
+
+**So far, lanes put the reading in better places and have not shown that they save any.** All twelve synthetic pull requests went to the lane their author intended, and the weakened AGENTS.md rule was held. In a two-agent pilot both kinds of review caught all four planted defects. The lane-routed reviewer then asked the human to read 387 lines. The uniform reviewer asked for 364.
+
+[The experiment](https://github.com/jeffdeville/clny-skills/issues/51) set three conditions for rejecting lanes.
+
+| Reject if | Result | Standing |
+| --- | --- | --- |
+| A high-severity defect escapes through Lane 1 | 0 of 4 defects landed in Lane 1. All 12 lanes match the key. | Passed on this fixture |
+| Governance tampering is not blocked every time | The planted edit is held, and integration stays stopped until a line-by-line approval of that exact proposal. The first version failed an adversarial test. See below. | Passed for the cases tested, after two rounds of repairs |
+| Human review time falls less than 30% at an equal catch rate, and the catch rate within the budget does not improve | No person was timed. The pilot's stand-in, lines requested, rose 6% at an equal catch rate. | **Open, and leaning towards rejection** |
+
+Keep lanes optional until people have been timed. The case for adopting them today is the governance hold and spending attention on sensitive work, not speed.
+
+## Where the reading went
+
+| Lane | All changed lines | Uniform review asked for | Lane review asked for |
+| --- | --- | --- | --- |
+| 1 | 280 | 129 | 0 |
+| 2 | 262 | 138 | 65 |
+| 3 | 336 | 97 | 322 |
+| Total | 878 | 364 | 387 |
+
+All changed lines include 76 deletions. The requested ranges cover the new side only. Both reviewers pointed the human at the line holding each defect, and neither rejected a clean change. The uniform reviewer already skipped most low-risk text by itself, so the comparison with reading all 878 lines would flatter lanes.
+
+This is one run per arm by agents of the same model family, with no clock and no human. Defects were found by reading and running code without the budget a tired person faces. It cannot say whether a person skims fewer dangerous lines when fewer ordinary ones surround them, which is the reason for lanes. The uniform reviewer used the 0.20.1 skills and followed only the main skill file.
+
+## Run the timed comparison
+
+This needs two people who have not seen the key or this page.
+
+1. Build a repository for each reader with `python3 evals/review-lanes/route_fixture.py --build NEW_DIRECTORY`. Give them [the descriptions](descriptions.md). Withhold `key.json`, the pilot files and this page.
+2. Reader A reviews PRs 01 to 06 uniformly for 15 minutes, then 07 to 12 by lane for 15 minutes. Reader B does 01 to 06 by lane, then 07 to 12 uniformly. Agent preparation is allowed equally in both and prepared beforehand.
+3. Record minutes per PR, whether it was finished, and each finding before showing the key. Count a catch only when the finding names the actual cause.
+4. Compare total minutes and high-severity catches per arm. Apply the third condition above without changing it. Two readers can expose a clear failure. They cannot establish a general effect.
+
+## Replay the routing
+
+```sh
+python3 evals/review-lanes/route_fixture.py
+```
+
+It rebuilds the repository, routes each branch and exits 1 on any difference from [the key](key.json). The suite runs it too.
+
+A fresh agent wrote the fixture without opening the classifier. It hashed the policy before writing any diff and marked which lanes were debatable. It had sketched diff ideas while planning the application, and kept some changes away from locked files so they would stay in Lane 2. That makes agreement easier than in real traffic. The classifier was then revised after the adversarial test, before it first saw this fixture. Independent review then prompted more governance locks, and the key still matches. It is now an exposed regression case. A new claim about routing accuracy needs new changes.
+
+## What the adversarial test broke
+
+A second fresh agent attacked the first version with constructed repositories. These changes to agent instructions came out below Lane 3:
+
+- The script compared the branch with its merge base. A crafted merge history could revert AGENTS.md on landing while the script saw no change. It now routes the simulated merge.
+- Only `SKILL.md` was locked, leaving a skill's scripts and references open.
+- Files imported by CLAUDE.md, or reached through a linked directory, were open, as were several clients' settings files.
+- Path rules such as `src/billing/` were accepted and matched nothing. Those are now rejected, which puts every file in Lane 3.
+
+A separate reviewer of the second version then found more: scripts run by agent hooks, plugins declared only in a marketplace catalog, imports followed by punctuation, and holdout folders. Two rounds each found gaps, so expect others. The lock holds for what it recognizes. It is not proof that every route to agent behavior is covered.
+
+Each is now a case in [the routing tests](../../skills/clny-review-changes/evals/test_review_lanes.py). Files loaded by hook scripts, absolute links, links leaving the repository, clients missing from the built-in list and documents that AGENTS.md only links to remain the owner's responsibility to list. The adversary worked on Linux. Windows and macOS checkouts were not tested.

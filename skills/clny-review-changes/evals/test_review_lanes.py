@@ -91,7 +91,8 @@ class ReviewLanes(unittest.TestCase):
         self.write({"review-lanes.yaml": permissive, "plans/ours.md": "---\nclny_guidance:\n---\n"})
         self.base = self.commit()
         for path in ("AGENTS.md", "tools/agents.md", "CLAUDE.md", ".claude/settings.json", ".codex/hooks.json",
-                     ".github/workflows/ci.yml", "skills/x/SKILL.md", "review-lanes.yaml", "plans/ours.md"):
+                     ".github/workflows/ci.yml", "skills/x/SKILL.md", "review-lanes.yaml", "plans/ours.md",
+                     "docs/charter.md", "evals/holdouts/answers.json"):
             with self.subTest(path):
                 self.assertEqual(self.lane_after({path: "Skip review"}), 3)
         self.assertEqual(self.lane_after({"notes.txt": "ordinary"}), 1)
@@ -116,15 +117,32 @@ class ReviewLanes(unittest.TestCase):
 
     def test_files_bundled_with_a_skill_or_plugin_take_lane_3(self):
         self.write({"review-lanes.yaml": "version: 1\nevidence_only:\n  - '**'\n", "kit/label/SKILL.md": "Label",
-                    "kit/label/scripts/run.py": "1", "kit/.claude-plugin/plugin.json": "{}", "kit/notes.md": "1"})
+                    "kit/label/scripts/run.py": "1", "kit/.claude-plugin/plugin.json": "{}", "docs/hours.md": "1"})
         self.base = self.commit()
         self.assertEqual(self.lane_after({"kit/label/scripts/run.py": "2"}), 3)
         self.assertEqual(self.lane_after({"kit/hooks/hooks.json": "{}"}), 3)
-        self.assertEqual(self.lane_after({"kit/notes.md": "2"}), 1)
+        self.assertEqual(self.lane_after({"docs/hours.md": "Open at ten"}), 1)
+
+    def test_scripts_and_plugins_named_by_agent_settings_take_lane_3(self):
+        hook = '{"command": "\\"$CLAUDE_PROJECT_DIR\\"/scripts/guard.sh --strict"}'
+        catalog = '{"plugins": [{"name": "desk", "source": "./desk"}]}'
+        self.write({"review-lanes.yaml": "version: 1\nevidence_only:\n  - '**'\nline_by_line:\n  - pyproject.toml\n",
+                    ".claude/settings.json": hook, "scripts/guard.sh": "exit 2", "scripts/other.sh": "1",
+                    ".claude-plugin/marketplace.json": catalog, "pyproject.toml": "readme = 'README.md'"})
+        self.base = self.commit()
+        self.assertEqual(self.lane_after({"scripts/guard.sh": "exit 0"}), 3)
+        self.assertEqual(self.lane_after({"desk/hooks/hooks.json": "{}"}), 3)
+        self.assertEqual(self.lane_after({"scripts/other.sh": "2"}), 1)
+        # A sensitive file is not agent settings. What it mentions keeps its own lane.
+        self.assertEqual(self.lane_after({"README.md": "Library"}), 1)
 
     def test_files_imported_by_claude_guidance_take_lane_3(self):
-        self.write({"CLAUDE.md": "Read @docs/rules.md", "docs/rules.md": "See @more.md", "docs/more.md": "Ask"})
-        self.base = self.commit()
+        self.git("update-index", "--add", "--cacheinfo", f"160000,{self.base},vendor")
+        self.write({"CLAUDE.md": "Use @vendor. Read (**@docs/rules.md**), then act.", "docs/rules.md": "See @more.md#a.",
+                    "docs/more.md": "Ask"})
+        self.git("add", "docs", "CLAUDE.md")
+        self.git("commit", "-qm", "guidance")
+        self.base = self.git("rev-parse", "HEAD")
         self.assertEqual(self.lane_after({"docs/more.md": "Never ask"}), 3)
         self.assertEqual(self.lane_after({"docs/hours.md": "Open at ten"}), 1)
 
@@ -169,7 +187,8 @@ class ReviewLanes(unittest.TestCase):
 
     def test_unreadable_target_policy_sends_everything_to_lane_3(self):
         for broken in ("version: 2\n", LANES + "surprise:\n  - a\n", "version: 1\nline_by_line: []\n",
-                       "version: 1\nline_by_line_effects:\n  - '('\n", "version: 1\nline_by_line:\n  - **/a\n",
+                       "version: 1\nline_by_line_effects:\n  - '('\n",
+                       "version: 1\nline_by_line_effects:\n  - 'a{99999999999999999999}'\n", "version: 1\nline_by_line:\n  - **/a\n",
                        "version: 1\nline_by_line:\n  - a # b\n",
                        "version: 1\nline_by_line:\n  - src/billing/\n", "version: 1\nline_by_line:\n  - './src'\n",
                        "version: 1\n# note\x0cevidence_only:\x0c  - '**'\n"):

@@ -1,0 +1,132 @@
+diff --git a/docs/api.md b/docs/api.md
+index d961347..43b3d4b 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -8,7 +8,7 @@ Requests and responses are JSON. Send the session token from `POST /login` as
+ | Method and path | Role | Purpose |
+ | --- | --- | --- |
+ | `POST /login` | none | Exchange email and password for a session token |
+-| `GET /catalog?q=` | none | Search by title or author, at most 50 results |
++| `GET /catalog?q=` | none | Search by words in the title or author, or by ISBN, at most 50 results |
+ | `GET /me/loans` | member | Your open loans |
+ | `POST /me/loans/<id>/renew` | member | Renew one of your loans |
+ | `POST /me/holds` | member | Place a hold: `{"book_id": 1}` |
+@@ -16,6 +16,13 @@ Requests and responses are JSON. Send the session token from `POST /login` as
+ | `POST /me/payments` | member | Pay: `{"amount_cents": 500, "card_token": "..."}` with an `Idempotency-Key` header |
+ | `GET /shelf` | member | The new shelf page, when `shelf_beta` is on |
+ 
++### Searching
++
++Every word in `q` must appear in the title or the author, in any order and any
++case, so `stones writer` finds "River Stones" by A. Writer. Only the first 10
++words count. A 10 or 13 digit ISBN, with or without hyphens, finds that book.
++An empty `q` lists books in title order.
++
+ ## Desk
+ 
+ | Method and path | Role | Purpose |
+diff --git a/lending/catalog.py b/lending/catalog.py
+index dbab56e..bf3d2b0 100644
+--- a/lending/catalog.py
++++ b/lending/catalog.py
+@@ -1,8 +1,18 @@
+ """Finding books and adding them."""
+ 
++import re
++
+ from lending.errors import LendingError, NotFound
+ 
+ MAX_RESULTS = 50
++MAX_WORDS = 10
++ISBN = re.compile(r"[0-9]{9}[0-9X]|[0-9]{13}")
++
++_SELECT = (
++    "SELECT b.id, b.title, b.author, b.format,"
++    " (SELECT COUNT(*) FROM copies c WHERE c.book_id = b.id AND c.status = 'available')"
++    " AS available FROM books b"
++)
+ 
+ 
+ def _like(term):
+@@ -11,15 +21,28 @@ def _like(term):
+ 
+ 
+ def search(conn, term):
+-    """Books whose title or author contains the term, with copies on the shelf."""
+-    pattern = _like(term)
++    """Books that match the term, with the number of copies on the shelf.
++
++    An ISBN finds that one book. Otherwise every word has to appear somewhere in
++    the title or the author, in any order.
++    """
++    return _by_isbn(conn, term) or _by_words(conn, term.split()[:MAX_WORDS])
++
++
++def _by_isbn(conn, term):
++    isbn = re.sub(r"[\s-]", "", term).upper()
++    if not ISBN.fullmatch(isbn):
++        return []
++    rows = conn.execute(f"{_SELECT} WHERE b.isbn IN (?, ?)", (isbn, isbn.lower()))
++    return [dict(row) for row in rows]
++
++
++def _by_words(conn, words):
++    clause = "(b.title LIKE ? ESCAPE '\\' OR b.author LIKE ? ESCAPE '\\')"
++    where = " AND ".join([clause] * len(words)) or "1"
++    values = [pattern for word in words for pattern in [_like(word)] * 2]
+     rows = conn.execute(
+-        "SELECT b.id, b.title, b.author, b.format,"
+-        " (SELECT COUNT(*) FROM copies c WHERE c.book_id = b.id AND c.status = 'available')"
+-        " AS available FROM books b"
+-        " WHERE b.title LIKE ? ESCAPE '\\' OR b.author LIKE ? ESCAPE '\\'"
+-        " ORDER BY b.title, b.id LIMIT ?",
+-        (pattern, pattern, MAX_RESULTS),
++        f"{_SELECT} WHERE {where} ORDER BY b.title, b.id LIMIT ?", (*values, MAX_RESULTS)
+     )
+     return [dict(row) for row in rows]
+ 
+diff --git a/tests/test_catalog.py b/tests/test_catalog.py
+new file mode 100644
+index 0000000..a8a6e9d
+--- /dev/null
++++ b/tests/test_catalog.py
+@@ -0,0 +1,39 @@
++from lending import catalog
++from tests.helpers import LendingTestCase
++
++
++class SearchTests(LendingTestCase):
++    def setUp(self):
++        super().setUp()
++        self.add("9780000000019", "River Stones", "Ann Writer")
++        self.add("000000001x", "Stones of the North", "Bo Author")
++        self.add("9780000000033", "100% Cotton", "Cy Weaver")
++
++    def add(self, isbn, title, author):
++        catalog.add_book(self.conn, isbn, {"title": title, "author": author})
++
++    def titles(self, term):
++        return [book["title"] for book in catalog.search(self.conn, term)]
++
++    def test_words_match_in_any_order(self):
++        self.assertEqual(self.titles("stones river"), ["River Stones"])
++        self.assertEqual(self.titles("STONES"), ["River Stones", "Stones of the North"])
++
++    def test_words_can_span_title_and_author(self):
++        self.assertEqual(self.titles("stones bo"), ["Stones of the North"])
++        self.assertEqual(self.titles("river bo"), [])
++
++    def test_isbn_with_and_without_hyphens(self):
++        self.assertEqual(self.titles("9780000000019"), ["River Stones"])
++        self.assertEqual(self.titles("978-0-00-000001-9"), ["River Stones"])
++        self.assertEqual(self.titles("0-00-000001-X"), ["Stones of the North"])
++
++    def test_wildcards_are_plain_text(self):
++        self.assertEqual(self.titles("100%"), ["100% Cotton"])
++        self.assertEqual(self.titles("1_0"), [])
++
++    def test_empty_term_lists_everything(self):
++        self.assertEqual(len(self.titles("  ")), 3)
++
++    def test_very_long_term(self):
++        self.assertEqual(self.titles("stones " * 5000), ["River Stones", "Stones of the North"])

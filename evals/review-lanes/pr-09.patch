@@ -1,0 +1,133 @@
+diff --git a/docs/borrowing.md b/docs/borrowing.md
+index 8f88dc1..b681cbb 100644
+--- a/docs/borrowing.md
++++ b/docs/borrowing.md
+@@ -19,6 +19,9 @@ A hold can be placed on a book when no copy is on the shelf. When a copy comes
+ back it is put aside for the first person in the queue and they have 7 days
+ to pick it up.
+ 
++If we withdraw the last copy of a book, we cancel the holds on it and email
++everyone who was waiting.
++
+ ## Fines
+ 
+ Overdue items cost 0.25 per day, up to 10.00 per item. The fine is added when the
+diff --git a/lending/holds.py b/lending/holds.py
+index fee8e87..f1d9912 100644
+--- a/lending/holds.py
++++ b/lending/holds.py
+@@ -2,7 +2,7 @@
+ 
+ from datetime import timedelta
+ 
+-from lending import stock
++from lending import notices, stock
+ from lending.errors import LendingError, NotFound
+ 
+ PICKUP_DAYS = 7
+@@ -57,3 +57,17 @@ def return_to_queue(conn, hold_id):
+         "UPDATE holds SET status = 'waiting', copy_id = NULL, pickup_by = NULL WHERE id = ?",
+         (hold_id,),
+     )
++
++
++def close_queue(conn, book_id):
++    """Cancel every waiting hold on a book and tell the members."""
++    waiting = conn.execute(
++        "SELECT h.id, m.name, m.email, b.title FROM holds h"
++        " JOIN members m ON m.id = h.member_id JOIN books b ON b.id = h.book_id"
++        " WHERE h.book_id = ? AND h.status = 'waiting' ORDER BY h.id",
++        (book_id,),
++    ).fetchall()
++    for hold in waiting:
++        conn.execute("UPDATE holds SET status = 'cancelled' WHERE id = ?", (hold["id"],))
++        notices.queue_hold_cancelled(conn, hold)
++    return len(waiting)
+diff --git a/lending/notices.py b/lending/notices.py
+index e77e4dd..b71b8af 100644
+--- a/lending/notices.py
++++ b/lending/notices.py
+@@ -35,3 +35,15 @@ def queue_due_soon(conn, today):
+             f"Hello {member['name']},\n\n{loan['title']} is due back on {due_on}.\n",
+         )
+     return queued
++
++
++def queue_hold_cancelled(conn, hold):
++    """Tell a member that the book they were waiting for has left our stock."""
++    return _queue(
++        conn,
++        f"hold-cancelled:{hold['id']}",
++        hold["email"],
++        "Your hold has been cancelled",
++        f"Hello {hold['name']},\n\nWe no longer have a copy of {hold['title']}, so we have"
++        " cancelled your hold. We are sorry about that.\n",
++    )
+diff --git a/lending/routes/desk.py b/lending/routes/desk.py
+index 6058a9d..4c0e68e 100644
+--- a/lending/routes/desk.py
++++ b/lending/routes/desk.py
+@@ -24,8 +24,8 @@ def take_return(request):
+ @require_role("clerk")
+ def withdraw(request):
+     with db.transaction(request.conn):
+-        stock.withdraw(request.conn, request.params["id"])
+-    return Response(200, {"withdrawn": request.params["id"]})
++        cancelled = stock.withdraw(request.conn, request.params["id"])
++    return Response(200, {"withdrawn": request.params["id"], "holds_cancelled": cancelled})
+ 
+ 
+ def register(router):
+diff --git a/lending/stock.py b/lending/stock.py
+index 3ca4fb1..6e6b165 100644
+--- a/lending/stock.py
++++ b/lending/stock.py
+@@ -29,7 +29,11 @@ def available_copies(conn, book_id):
+ 
+ 
+ def withdraw(conn, copy_id):
+-    """Take a copy out of stock for good."""
++    """Take a copy out of stock for good. Returns how many holds were cancelled.
++
++    When no copy is left there is nothing to wait for, so the queue is closed and
++    the members in it are told.
++    """
+     from lending import holds
+ 
+     copy = get_copy(conn, copy_id)
+@@ -40,3 +44,6 @@ def withdraw(conn, copy_id):
+     if copy["status"] == "set_aside":
+         holds.return_to_queue(conn, holds.ready_for_copy(conn, copy_id)["id"])
+     set_status(conn, copy_id, "withdrawn")
++    if available_copies(conn, copy["book_id"]) == 0:
++        return holds.close_queue(conn, copy["book_id"])
++    return 0
+diff --git a/tests/test_holds.py b/tests/test_holds.py
+index f26755e..0a1173e 100644
+--- a/tests/test_holds.py
++++ b/tests/test_holds.py
+@@ -24,6 +24,24 @@ class HoldTests(LendingTestCase):
+         loans.checkout(self.conn, self.ben, self.copy, TODAY)
+         self.assertEqual(self.value("SELECT status FROM holds"), "collected")
+ 
++    def test_withdrawing_the_last_copy_closes_the_queue(self):
++        cat = self.add_member("Cat")
++        loans.checkout(self.conn, self.ada, self.copy, TODAY)
++        holds.place(self.conn, self.ben, self.book, TODAY)
++        holds.place(self.conn, cat, self.book, TODAY)
++        loans.return_copy(self.conn, self.copy, TODAY)
++        self.assertEqual(stock.withdraw(self.conn, self.copy), 2)
++        self.assertEqual(self.value("SELECT COUNT(*) FROM holds WHERE status = 'cancelled'"), 2)
++        emails = [row["email"] for row in self.conn.execute("SELECT email FROM outbox ORDER BY id")]
++        self.assertEqual(emails, ["ben@example.invalid", "cat@example.invalid"])
++        self.assertIn("River Stones", self.value("SELECT body FROM outbox"))
++
++    def test_withdrawing_one_of_two_copies_tells_nobody(self):
++        book, (first, second) = self.add_book("Old Maps", copies=2)
++        self.assertEqual(stock.withdraw(self.conn, first), 0)
++        self.assertEqual(stock.available_copies(self.conn, book), 1)
++        self.assertEqual(self.value("SELECT COUNT(*) FROM outbox"), 0)
++
+     def test_withdrawn_copy_leaves_stock(self):
+         stock.withdraw(self.conn, self.copy)
+         self.assertEqual(stock.owned_copies(self.conn, self.book), 0)

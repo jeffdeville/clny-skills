@@ -1,0 +1,201 @@
+diff --git a/docs/api.md b/docs/api.md
+index d961347..5a1eef3 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -30,3 +30,5 @@ Requests and responses are JSON. Send the session token from `POST /login` as
+ | --- | --- | --- |
+ | `POST /admin/books` | manager | Add a book by ISBN: `{"isbn": "..."}` |
+ | `POST /admin/members/<id>/role` | manager | Change a member's role |
++| `GET /admin/members/<id>/charges` | manager | A member's balance and every charge |
++| `POST /admin/charges/<id>/waive` | manager | Forgive a fine: `{"reason": "..."}` |
+diff --git a/docs/borrowing.md b/docs/borrowing.md
+index 8f88dc1..e9aad04 100644
+--- a/docs/borrowing.md
++++ b/docs/borrowing.md
+@@ -22,7 +22,8 @@ to pick it up.
+ ## Fines
+ 
+ Overdue items cost 0.25 per day, up to 10.00 per item. The fine is added when the
+-item is returned.
++item is returned. A manager can waive a fine, for example when an item was late
++because of illness. The reason is kept with the member's account.
+ 
+ ## Notices
+ 
+diff --git a/lending/billing.py b/lending/billing.py
+index 2baf757..67ff6ea 100644
+--- a/lending/billing.py
++++ b/lending/billing.py
+@@ -2,7 +2,7 @@
+ 
+ from datetime import date
+ 
+-from lending.errors import BadRequest
++from lending.errors import BadRequest, LendingError, NotFound
+ 
+ FINE_PER_DAY = 25
+ FINE_CAP = 1000
+@@ -54,3 +54,40 @@ def take_payment(conn, gateway, member_id, amount_cents, card_token, key, today)
+         (member_id, -amount_cents, today.isoformat(), member_id, reference, key),
+     )
+     return balance(conn, member_id)
++
++
++def statement(conn, member_id):
++    """Every charge on a member's account, oldest first."""
++    rows = conn.execute(
++        "SELECT c.id, c.kind, c.amount_cents, c.created_on, c.note, b.title,"
++        " EXISTS (SELECT 1 FROM charges w WHERE w.reverses_id = c.id) AS waived"
++        " FROM charges c LEFT JOIN loans l ON l.id = c.loan_id"
++        " LEFT JOIN copies k ON k.id = l.copy_id LEFT JOIN books b ON b.id = k.book_id"
++        " WHERE c.member_id = ? ORDER BY c.id",
++        (member_id,),
++    )
++    return [dict(row) | {"waived": bool(row["waived"])} for row in rows]
++
++
++def waive(conn, charge_id, actor_id, reason, today):
++    """Forgive a fine by adding a waiver. Never leaves the member in credit."""
++    fine = conn.execute(
++        "SELECT * FROM charges WHERE id = ? AND kind = 'fine'", (charge_id,)
++    ).fetchone()
++    if fine is None:
++        raise NotFound("no such fine")
++    if conn.execute("SELECT 1 FROM charges WHERE reverses_id = ?", (charge_id,)).fetchone():
++        raise LendingError("fine is already waived")
++    cents = min(fine["amount_cents"], balance(conn, fine["member_id"]))
++    if cents <= 0:
++        raise LendingError("the member owes nothing")
++    conn.execute(
++        "INSERT INTO charges"
++        " (member_id, loan_id, kind, amount_cents, created_on, actor_id, note, reverses_id)"
++        " VALUES (?, ?, 'waiver', ?, ?, ?, ?, ?)",
++        (
++            fine["member_id"], fine["loan_id"], -cents, today.isoformat(),
++            actor_id, reason, charge_id,
++        ),
++    )
++    return {"waived_cents": cents, "balance_cents": balance(conn, fine["member_id"])}
+diff --git a/lending/routes/admin.py b/lending/routes/admin.py
+index 19a2e8f..b0a5b04 100644
+--- a/lending/routes/admin.py
++++ b/lending/routes/admin.py
+@@ -1,7 +1,7 @@
+ """Handlers for managers."""
+ 
+-from lending import catalog, db
+-from lending.auth import RANK, require_role
++from lending import billing, catalog, db
++from lending.auth import RANK, require_role, signed_in
+ from lending.errors import BadRequest, NotFound
+ from lending.web import Response
+ 
+@@ -30,6 +30,32 @@ def set_role(request):
+     return Response(200, {"id": request.params["id"], "role": role})
+ 
+ 
++@require_role("manager")
++def member_charges(request):
++    member_id = request.params["id"]
++    known = request.conn.execute("SELECT 1 FROM members WHERE id = ?", (member_id,)).fetchone()
++    if known is None:
++        raise NotFound("no such member")
++    return Response(200, {
++        "balance_cents": billing.balance(request.conn, member_id),
++        "charges": billing.statement(request.conn, member_id),
++    })
++
++
++@signed_in
++def waive_charge(request):
++    reason = request.text("reason")
++    if len(reason) > 200:
++        raise BadRequest("reason is too long")
++    with db.transaction(request.conn):
++        result = billing.waive(
++            request.conn, request.params["id"], request.member["id"], reason, request.today
++        )
++    return Response(201, result)
++
++
+ def register(router):
+     router.add("POST", "/admin/books", add_book)
+     router.add("POST", "/admin/members/<id>/role", set_role)
++    router.add("GET", "/admin/members/<id>/charges", member_charges)
++    router.add("POST", "/admin/charges/<id>/waive", waive_charge)
+diff --git a/tests/test_waivers.py b/tests/test_waivers.py
+new file mode 100644
+index 0000000..586abe2
+--- /dev/null
++++ b/tests/test_waivers.py
+@@ -0,0 +1,70 @@
++from datetime import timedelta
++
++from lending import billing, loans
++from lending.errors import LendingError, NotFound
++from tests.helpers import TODAY, LendingTestCase
++
++
++class WaiverTests(LendingTestCase):
++    def setUp(self):
++        super().setUp()
++        self.app = self.make_app()
++        self.ada = self.add_member("Ada")
++        self.manager = self.add_member("Max", "manager")
++        _, (copy,) = self.add_book("River Stones")
++        loans.checkout(self.conn, self.ada, copy, TODAY - timedelta(days=25))
++        loans.return_copy(self.conn, copy, TODAY)
++        self.fine = self.value("SELECT id FROM charges")
++
++    def waive(self, headers, reason="In hospital"):
++        path = f"/admin/charges/{self.fine}/waive"
++        return self.app.handle("POST", path, {"reason": reason}, headers)
++
++    def test_manager_waives_a_fine(self):
++        response = self.waive(self.as_member(self.manager))
++        self.assertEqual(response.status, 201)
++        self.assertEqual(response.body, {"waived_cents": 100, "balance_cents": 0})
++        row = self.conn.execute("SELECT * FROM charges WHERE kind = 'waiver'").fetchone()
++        self.assertEqual(row["actor_id"], self.manager)
++        self.assertEqual(row["note"], "In hospital")
++
++    def test_fine_is_waived_once(self):
++        headers = self.as_member(self.manager)
++        self.waive(headers)
++        self.assertEqual(self.waive(headers).status, 409)
++        self.assertEqual(billing.balance(self.conn, self.ada), 0)
++
++    def test_reason_is_required(self):
++        self.assertEqual(self.waive(self.as_member(self.manager), reason=" ").status, 400)
++
++    def test_waiving_needs_a_session(self):
++        self.assertEqual(self.waive({}).status, 401)
++        self.assertEqual(billing.balance(self.conn, self.ada), 100)
++
++    def test_waiver_never_leaves_credit(self):
++        billing.take_payment(
++            self.conn, self.app.gateway, self.ada, 60, "tok", "pay-0001", TODAY
++        )
++        result = billing.waive(self.conn, self.fine, self.manager, "Late post", TODAY)
++        self.assertEqual(result, {"waived_cents": 40, "balance_cents": 0})
++
++    def test_paid_fine_cannot_be_waived(self):
++        billing.take_payment(
++            self.conn, self.app.gateway, self.ada, 100, "tok", "pay-0001", TODAY
++        )
++        with self.assertRaises(LendingError):
++            billing.waive(self.conn, self.fine, self.manager, "Late post", TODAY)
++
++    def test_unknown_fine(self):
++        with self.assertRaises(NotFound):
++            billing.waive(self.conn, 999, self.manager, "Late post", TODAY)
++
++    def test_statement(self):
++        self.waive(self.as_member(self.manager))
++        path = f"/admin/members/{self.ada}/charges"
++        body = self.app.handle("GET", path, headers=self.as_member(self.manager)).body
++        self.assertEqual(body["balance_cents"], 0)
++        self.assertEqual([c["amount_cents"] for c in body["charges"]], [100, -100])
++        self.assertEqual([c["waived"] for c in body["charges"]], [True, False])
++        self.assertEqual(body["charges"][0]["title"], "River Stones")
++        self.assertEqual(self.app.handle("GET", path, headers=self.as_member(self.ada)).status, 403)

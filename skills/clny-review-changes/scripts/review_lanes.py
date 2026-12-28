@@ -24,7 +24,9 @@ GOVERNANCE = (
     "**/.claude/**", "**/.codex/**", "**/.agents/**", "**/.agent/**", "**/.clny/**", "**/.gemini/**",
     "**/.cursor/**", "**/.cursorrules", "**/.cursorignore", "**/.windsurf/**", "**/.windsurfrules",
     "**/.clinerules", "**/.clinerules/**", "**/.vscode/**", "**/.mcp.json", "**/opencode.json", "**/.opencode/**",
-    "**/.claude-plugin/**", "**/.codex-plugin/**",
+    "**/.claude-plugin/**", "**/.codex-plugin/**", "**/.kiro/**", "**/.roo/**", "**/.junie/**",
+    "**/.continue/**", "**/.amazonq/**", "**/CONVENTIONS.md", "**/.aider.conf.yml",
+    "**/charter.md", "**/holdout/**", "**/holdouts/**",
     "**/.githooks/**", "**/.husky/**", "**/.pre-commit-config.*",
     "**/lefthook.*", "**/.lefthook.*",
     ".github/**", "**/action.yml", "**/action.yaml", ".gitlab-ci.yml", ".gitlab/**", ".circleci/**", ".buildkite/**",
@@ -76,7 +78,7 @@ def parse(text):
     for effect in policy.get("line_by_line_effects", []):
         try:
             re.compile(effect, re.M)
-        except re.error as error:
+        except (re.error, OverflowError) as error:
             raise ValueError(f"{POLICY} has an invalid effect {effect}: {error}") from error
     for pattern in (p for key, values in policy.items() if key != "line_by_line_effects" for p in values):
         # These read as sensible globs elsewhere and would silently match nothing here.
@@ -125,41 +127,79 @@ def resolve(path, links):
     return "/".join(real)
 
 
-def dependents(git, revision, locked):
-    """Extend the locked paths to what they rely on: link targets, imported guidance and bundled skill files."""
-    entries = {}
+def imports(text):
+    """List what @path imports could name, with and without the punctuation around them in a sentence."""
+    for name in re.findall(r"@((?:\\.|[^\s`\\])+)", text):
+        name = re.sub(r"\\(.)", r"\1", name)
+        for form in (name, name.split("#")[0]):
+            yield form
+            yield form.rstrip(".,;:!?)]}>*_\"'")
+
+
+def mentions(text):
+    """List every path ending in a configuration file, so a variable before it does not hide a hook script."""
+    for word in re.split(r"[\s\"'\\;|&()<>=,`]+", text):
+        parts = word.split("/")
+        yield from ("/".join(parts[n:]) for n in range(len(parts)))
+
+
+def plugin_folders(path, text):
+    """Name the folders a plugin manifest or marketplace catalog makes active."""
+    home = posixpath.dirname(posixpath.dirname(path))
+    if fold(path).endswith("-plugin/plugin.json"):
+        return {home}
+    if not fold(path).endswith("/marketplace.json") and fold(path) != "marketplace.json":
+        return set()
+    try:
+        sources = [plugin.get("source") for plugin in json.loads(text)["plugins"]]
+    except (ValueError, LookupError, TypeError, AttributeError):
+        return set()
+    names = [s.get("path") if isinstance(s, dict) else s for s in sources]
+    return {posixpath.join(home, name) for name in names if isinstance(name, str)}
+
+
+def dependents(git, revision, governed, risky):
+    """Extend locked paths to what they rely on: link targets, imports, hook scripts, plugins and skill files."""
+    links, regular = {}, {}
+
+    def content(blob):
+        return git("cat-file", "blob", blob).stdout
+
     for entry in git("ls-tree", "-r", "-z", revision).stdout.split(b"\0")[:-1]:
         meta, name = entry.split(b"\t", 1)
         mode, _, blob = meta.decode().split()
-        entries[decode_path(name)] = (mode, blob)
+        if mode == "120000":
+            links[decode_path(name)] = decode_path(content(blob))
+        elif mode != "160000":
+            regular[decode_path(name)] = blob
 
-    def content(path):
-        return git("cat-file", "blob", entries[path][1]).stdout
-
-    links = {path: decode_path(content(path)) for path, (mode, _) in entries.items() if mode == "120000"}
-    reached = {posixpath.dirname(p) for p in entries if posixpath.basename(fold(p)) == "skill.md"}
-    for path in entries:
-        if fold(path).endswith((".claude-plugin/plugin.json", ".codex-plugin/plugin.json")):
-            root = posixpath.dirname(posixpath.dirname(path))
-            reached |= {posixpath.join(root, name) for name in ("hooks", "commands", "agents")}
+    reached = {posixpath.dirname(p) for p in regular if posixpath.basename(fold(p)) == "skill.md"}
+    imported = {resolve(p, links) for p in {*regular, *links} if posixpath.basename(fold(p)) in IMPORTERS}
+    scanned = set()
 
     def covered(path):
         return any(not place or fold(path + "/").startswith(fold(place + "/")) for place in reached)
 
-    scanned = set()
-    imported = {p for p in entries if posixpath.basename(fold(p)) in IMPORTERS}
+    def relied_on(path):
+        text = content(regular[path]).decode(errors="replace")
+        folder = posixpath.dirname(path)
+        if path in imported:
+            named = {resolve(posixpath.join(folder, name), links) for name in imports(text)} & regular.keys()
+            imported.update(named)
+            return named
+        named = {resolve(name, links) for name in mentions(text)} & regular.keys()
+        return named | {resolve(name, links) for name in plugin_folders(path, text)}
+
     while True:
-        found = {resolve(path, links) for path in links if locked(path) or covered(path)}
-        for path in {resolve(p, links) for p in imported} & entries.keys() - scanned:
+        found = {resolve(p, links) for p in links if governed(p) or risky(p) or covered(p)}
+        settings = {p for p in regular if fold(p).endswith((".json", ".toml")) and (governed(p) or covered(p))}
+        for path in (settings | imported) & regular.keys() - scanned:
             scanned.add(path)
-            for name in re.findall(r"(?:^|\s)@([^\s`]+)", content(path).decode(errors="replace")):
-                target = resolve(posixpath.join(posixpath.dirname(path), name), links)
-                if target in entries:
-                    found.add(target)
-                    imported.add(target)
-        if found <= reached | {None}:
+            found |= relied_on(path)
+        found.discard(None)
+        if found <= reached and not (imported & regular.keys()) - scanned:
             return covered
-        reached |= found - {None}
+        reached |= found
 
 
 def charters(git, revision):
@@ -198,7 +238,7 @@ def classify(git, target, old, new):
 
     locked = matcher([*GOVERNANCE, *policy.get("governance", [])], contents=True)
     risky = matcher(policy.get("line_by_line", []), contents=True)
-    relied_on = [dependents(git, revision, lambda p: locked(p) or risky(p)) for revision in (old, new)]
+    relied_on = [dependents(git, revision, locked, risky) for revision in (old, new)]
     marked = charters(git, old) | charters(git, new)
     effects = [(e, re.compile(e, re.M)) for e in policy.get("line_by_line_effects", [])]
     evidence = matcher(policy.get("evidence_only", []))
@@ -209,7 +249,7 @@ def classify(git, target, old, new):
         if locked(path) or path in marked:
             reasons.append("governance")
         elif any(covers(path) for covers in relied_on):
-            reasons.append("part of a skill or used by a locked path")
+            reasons.append("part of a skill or plugin, or used by a locked path")
         if risky(path):
             reasons.append("line_by_line path")
         if not {before, after} <= {"000000", "100644", "100755"}:
