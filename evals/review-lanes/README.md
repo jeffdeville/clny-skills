@@ -25,6 +25,10 @@ All changed lines include 76 deletions. The requested ranges cover the new side 
 
 This is one run per arm by agents of the same model family, with no clock and no human. Defects were found by reading and running code without the budget a tired person faces. It cannot say whether a person skims fewer dangerous lines when fewer ordinary ones surround them, which is the reason for lanes. The uniform reviewer used the 0.20.1 skills and followed only the main skill file.
 
+## Replayed on this repository
+
+Lanes would save nothing here. The classifier was run over the 35 changes merged to main by 0.24.0, as if a generous policy had been adopted (`docs/**`, `evals/**`, `README.md` and `CONTRIBUTING.md` as evidence). It put 34 of them in Lane 3, holding all but 3 of about 27,000 added lines. Nearly every change edits a skill, and everything beside a `SKILL.md` instructs agents. Two sessions ran the replay separately and got the same split. A product with ordinary code could look different and has not been tried.
+
 ## Run the timed comparison
 
 This needs two people who have not seen the key or this page.

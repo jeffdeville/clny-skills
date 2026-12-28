@@ -42,7 +42,7 @@ evidence_only_new_files:
 
 Write paths from the root. `**` crosses directories, `*` and `?` stay within one, so `*.sql` matches only at the root and `**/*.sql` matches anywhere. The file accepts only the YAML shown here, with single quotes around any item containing other characters or starting with `*`. Start with a short Lane 1 list and widen it when audits come back clean.
 
-A repository whose root is itself a plugin or skill puts every change in Lane 3, so lanes offer it nothing. Adoption is itself a Lane 3 change. Check the result against a few recent merged changes before relying on it.
+A repository whose root is itself a plugin or skill puts every change in Lane 3, so lanes offer it nothing. A repository made mostly of skills fares little better: 34 of 35 past changes to this suite would have been Lane 3. Adoption is itself a Lane 3 change. Check the result against a few recent merged changes before relying on it.
 
 ## Find the lane
 
