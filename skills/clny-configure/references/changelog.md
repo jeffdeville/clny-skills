@@ -21,6 +21,12 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 For a viewer change, include a separate line beginning ``Viewer update: Run `clny-update-viewer` `` with affected hosts, the reason and how to verify the result.
 
+## 0.24.1 — 2026-12-28
+
+Blocking: no. Corrects the publishing instructions for Codex. Request escalated permissions for checkpoint commands instead of restricting Codex's network to the storage, which also blocked ordinary commands. The guide now says that a failed upload does not change the exit code and that cloud sessions may publish the run title instead of the chat title. [Set up publishing](../../clny-deliver-outcome/publish.md#codex)
+
+Acceptance: No project action. Adopted runs continue with their pinned writer.
+
 ## 0.24.0 — 2026-12-28
 
 Blocking: no. A run can publish its pages to your own S3-compatible storage. With an address and a write-only key in its environment, each checkpoint uploads the complete work map and any new or changed HTML report. A static front page, deployed by the clny-skills release process, lists every run and its maps and reports by time. With no address set, nothing changes. [Set up publishing](../../clny-deliver-outcome/publish.md)
