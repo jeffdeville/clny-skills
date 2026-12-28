@@ -21,6 +21,16 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 For a viewer change, include a separate line beginning ``Viewer update: Run `clny-update-viewer` `` with affected hosts, the reason and how to verify the result.
 
+## 0.24.0 — 2026-12-28
+
+Blocking: no. A run can publish its pages to your own S3-compatible storage. With an address and a write-only key in its environment, each checkpoint uploads the complete work map and any new or changed HTML report. A static front page, deployed by the clny-skills release process, lists every run and its maps and reports by time. With no address set, nothing changes. [Set up publishing](../../clny-deliver-outcome/publish.md)
+
+The published map includes work that the local map withholds. Set an address only where every project may publish everything to that storage.
+
+Viewer update: Run `clny-update-viewer` only if you want the installed copy to match this release. The private viewer shows the same information as in 0.21.1. After an update, check that your existing bookmark still opens a run.
+
+Acceptance: No project action. Existing journals, permissions, bookmarks and local maps keep working without changes. Continue adopted runs with their pinned writer. Those runs never publish. Runs started with this release do.
+
 ## 0.21.1 — 2026-12-28
 
 Blocking: no. The private viewer keeps showing projects after a Mac restarts with a different disk number. A large run no longer holds up the run list. It shows **Checking** while the viewer verifies it in the background. Checking operation status reads each evidence file once instead of once for every path through its dependencies. The page now separates a run it could not verify from a lost connection. The viewer can also display individually approved interactive HTML reports from a registered work map. A new checkpoint requires a new report approval.
