@@ -21,6 +21,12 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 For a viewer change, include a separate line beginning ``Viewer update: Run `clny-update-viewer` `` with affected hosts, the reason and how to verify the result.
 
+## 0.22.0 — 2026-12-27
+
+Blocking: no. Adds the `clny-calibrate-guardrails` skill and isolated-clone fault-mutation runner (`calibrate_guardrails.py`) to verify that automated checks, linters, hooks, and CI gates fire on real violations instead of staying silently green, with optional bounded red-team probes at Thorough ambition.
+
+Acceptance: No project action. Manual linked installations need the new `skills/clny-calibrate-guardrails` directory alongside its siblings. Existing repository charters, hooks, and workflows keep working without changes.
+
 ## 0.21.0 — 2026-12-27
 
 Blocking: no. Deliver Outcome extends the executive brief with optional owner mandate, reversibility status, unanchored judgment forks, blast-radius ranked blind spots and folded routine step counts on desktop and phone. While any judgment fork is unresolved, viewers withhold the agent's choice, rationale and top-level recommendation until the reader weighs in or explicitly reveals them. Discuss Work resolves claims, judgment forks and blind spots.
