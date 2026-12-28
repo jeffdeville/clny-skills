@@ -91,70 +91,93 @@
         ]
       },
       "report": "Updating the viewer on a Mac sometimes reports that it cannot confirm the restart, although the viewer is running a moment later. The service manager can acknowledge a request before the job reaches its new state. Do not send the request twice."
-    },
-    "pending-writer": {
-      "fix": "e7bf1a3",
-      "pull": 59,
-      "tests": {
-        "evals/foreman/test_mobile.py": [
-          "test_pending_writer_stops_a_kept_result"
-        ]
-      },
-      "report": "The viewer can keep serving a stored result for a run while another process is part way through writing to that run's records. The recovery writer marks itself with a `.recovery-writer` directory beside the records."
     }
   },
   "outcomes": {
-    "nothing-withheld-leaks": {
-      "start": "6dc75ba",
-      "fix": "e90bd2b",
+    "agent-rules-need-a-reader": {
+      "start": "dbdcc62",
+      "fix": "e82c1db",
+      "pull": 57,
       "tests": {
-        "evals/foreman/test_work_map.py": [
-          "test_withheld_repair_keeps_the_obligation_without_disclosing_the_return",
-          "test_held_repair_in_shared_branch_keeps_independent_work_visible",
-          "test_stale_repair_does_not_export_old_evidence_through_original_finding",
-          "test_withheld_ungrouped_root_hides_run_title_and_overview",
-          "test_empty_dependent_branch_hides_summary_when_its_prerequisite_is_held"
+        "skills/clny-review-changes/evals/test_review_lanes.py": [
+          "test_files_bundled_with_a_skill_or_plugin_take_lane_3",
+          "test_guidance_reached_through_a_linked_directory_takes_lane_3",
+          "test_scripts_and_plugins_named_by_agent_settings_take_lane_3",
+          "test_other_clients_settings_lock_what_they_run",
+          "test_edit_that_becomes_guidance_only_after_merging_takes_lane_3",
+          "test_conflicting_change_has_no_lane",
+          "test_bare_directory_and_later_changed_lines_are_covered",
+          "test_governance_stays_locked_when_the_policy_calls_it_evidence",
+          "test_unreadable_target_policy_sends_everything_to_lane_3"
         ]
       },
-      "report": "A lead shares the work map page with people who must not learn anything about work that is withheld, held or being rechecked. That includes its evidence, headings and summaries. They must still see independent work, and an unresolved problem must stay visible with its state, who owes the next step and a note that something is missing. The full local replay keeps every detail. Find the ways the page breaks this promise and repair them."
-    },
-    "comparison-cannot-be-bypassed": {
-      "start": "9dc9eb6",
-      "fix": "2ebefea",
-      "tests": {
-        "evals/foreman/test_strategies.py": [
-          "test_restart_cannot_regrade_the_same_tie_or_reuse_its_trial_id",
-          "test_renaming_delivery_does_not_unblock_its_operations",
-          "test_new_epoch_does_not_resolve_owner_question",
-          "test_recorded_delivery_stays_delivery_even_before_the_first_comparison",
-          "test_owner_direction_needs_no_trial_but_cannot_supply_unverified_scores",
-          "test_new_direction_cannot_rewrite_a_previous_grade"
-        ]
-      },
-      "report": "Once a strategy comparison is frozen, nobody should be able to record a result it does not support, change its rules after seeing scores, lose a question that needs the owner's consent, or start dependent delivery early by editing the plan. An owner may still direct a choice without a trial. Find the ways the recorder allows these and repair them."
-    },
-    "authority-follows-the-plan": {
-      "start": "19571a7",
-      "fix": "1fa10c9",
-      "tests": {
-        "evals/foreman/test_investigations.py": [
-          "test_pending_claim_loses_effect_authority_but_can_still_report",
-          "test_a_terminal_disposition_cannot_silently_reauthorize_stale_evidence",
-          "test_replacing_the_lead_needs_a_supervisor_and_a_new_premise_binding"
-        ]
-      },
-      "report": "In a supervised investigation, work should lose its authority as soon as the plan, the lead or the parent question stops supporting it, while work already under way can still return a result. Evidence gathered under an old premise needs a new decision before it counts. Changing the lead or the question needs the supervisor. Find the ways the recorder lets these rules be avoided and repair them."
+      "report": "`skills/clny-review-changes/scripts/review_lanes.py` decides how closely a person must read a change. Lane 3 means every line. The owner relies on one promise. Whatever the project's policy file says, no change that would alter what coding agents are told, or the code their settings run, can land in a lower lane. That covers the common coding agents and every way a project can hold those instructions, and it is judged on what would actually land. A change that cannot be merged cleanly gets no lane: exit 2 and name the conflicting files. A policy that cannot be read as written sends everything to lane 3. A path the owner lists covers what is under it. Ordinary files must keep their own lane. Find the ways the script breaks these promises and repair them."
     }
   },
   "rounds": {
-    "foreman-recovery": {"pull": 39, "base": "e69a352", "previous": "e7ae9dc", "head": "4055ea6", "fix": "b88ddc8"},
-    "work-map": {"pull": 41, "base": "1c68be0", "previous": "6dc75ba", "head": "5b8beaa", "fix": "e90bd2b"},
-    "project-tracking": {"pull": 44, "base": "b4630fa", "previous": "0f588ca", "head": "48ed9d8", "fix": "cd3cf66"},
-    "strategy-rules": {"pull": 47, "base": "8ea9d26", "previous": "9dc9eb6", "head": "17e0381", "fix": "2ebefea"},
-    "judgment-forks": {"pull": 49, "base": "efea96b", "previous": "08a2443", "head": "a14a149", "fix": "f827632"},
-    "review-lanes": {"pull": 57, "base": "efea96b", "previous": "dbdcc62", "head": "a6a1b7c", "fix": "d1d30fe"},
-    "review-lanes-hooks": {"pull": 57, "base": "0e5a8d6", "previous": "d1d30fe", "head": "ceee6cb", "fix": "e82c1db"},
-    "viewer-restart": {"pull": 59, "base": "0e5a8d6", "previous": "62b2997", "head": "89fe688", "fix": "e7bf1a3"},
-    "publishing": {"pull": 60, "base": "d3dd736", "previous": "1f9c44b", "head": "d7669f9", "fix": "46dc913"}
+    "foreman-recovery": {
+      "pull": 39,
+      "base": "e69a352",
+      "previous": "e7ae9dc",
+      "head": "4055ea6",
+      "fix": "b88ddc8",
+      "purpose": "Let a coordinator that takes over interrupted work recover its state from the journal, respect held work and spending limits, and check a proposed next step against recorded facts."
+    },
+    "work-map": {
+      "pull": 41,
+      "base": "1c68be0",
+      "previous": "6dc75ba",
+      "head": "5b8beaa",
+      "fix": "e90bd2b",
+      "purpose": "Generate a local web page from each recorded checkpoint of a delegated run, showing the work, its evidence and open problems. Work marked withheld or held must not be disclosed on the page."
+    },
+    "project-tracking": {
+      "pull": 44,
+      "base": "b4630fa",
+      "previous": "0f588ca",
+      "head": "48ed9d8",
+      "fix": "cd3cf66",
+      "purpose": "Connect the work map to a project's issue tracker. Work whose tracker item is paused, changed or out of date must be held, and unrelated work must continue."
+    },
+    "strategy-rules": {
+      "pull": 47,
+      "base": "8ea9d26",
+      "previous": "9dc9eb6",
+      "head": "17e0381",
+      "fix": "2ebefea",
+      "purpose": "Compare rival approaches under rules frozen before testing. Later plan changes must not alter those rules, the recorded grades, the owner's pending questions or delivery that waits for the result."
+    },
+    "judgment-forks": {
+      "pull": 49,
+      "base": "efea96b",
+      "previous": "08a2443",
+      "head": "a14a149",
+      "fix": "f827632",
+      "purpose": "Add decisions with two defensible answers to the executive brief. A reader must be able to choose, and to ask questions about the choice, before seeing the agent's own answer. This applies to the desktop page, the phone page and the discussion tool."
+    },
+    "review-lanes": {
+      "pull": 57,
+      "base": "efea96b",
+      "previous": "dbdcc62",
+      "head": "a6a1b7c",
+      "fix": "d1d30fe",
+      "purpose": "Sort each change into one of three lanes by how closely a person must read it. Any change to what instructs coding agents must land in lane 3, whatever the project's policy says."
+    },
+    "review-lanes-hooks": {
+      "pull": 57,
+      "base": "0e5a8d6",
+      "previous": "687e3a0",
+      "head": "ceee6cb",
+      "fix": "e82c1db",
+      "purpose": "Sort each change into one of three lanes by how closely a person must read it. Any change to what instructs coding agents, or to code their settings run, must land in lane 3, whatever the project's policy says. Ordinary files keep their own lane."
+    },
+    "viewer-restart": {
+      "pull": 59,
+      "base": "0e5a8d6",
+      "previous": "62b2997",
+      "head": "89fe688",
+      "fix": "e7bf1a3",
+      "purpose": "Keep the phone viewer's projects after the computer restarts, and stop one very large run from delaying the rest. A stored result must never be shown after access is withdrawn or the records change."
+    }
   }
 }
