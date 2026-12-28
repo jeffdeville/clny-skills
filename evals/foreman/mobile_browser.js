@@ -17,12 +17,16 @@ const data = {
   steps: [{id: "books", title: "Books", members: ["one"]}],
 };
 const find = selector => window.document.querySelector(selector);
+let checking = false;
+let soon;
+const later = window.setTimeout.bind(window);
+window.setTimeout = (task, delay) => delay === 5000 ? (soon = task, 0) : later(task, delay);
 let status = 200;
 const catalog = {id:"demo", label:"Catalog", project:"library", projectName:"Library", state:"Open"};
 let runs = [catalog];
 window.fetch = async path => ({
   ok: status === 200, status,
-  json: async () => path === "/api/runs" ? {runs} : data,
+  json: async () => path === "/api/runs" ? {runs} : checking ? {checking} : data,
 });
 window.scrollTo = () => {};
 window.eval(read("mobile.js"));
@@ -47,7 +51,18 @@ const refresh = async code => {
   assert(find("#prompt").value.includes("include returns?"));
   assert(find("#prompt").value.includes(data.head));
   assert(!find("#prompt").value.includes("Old result"));
+  // A large run stays readable while its next checkpoint is verified.
+  checking = true;
+  await refresh(200);
+  assert(find("#prompt").value.includes(data.head));
+  assert(find("#status").textContent.includes("last one verified"));
+  checking = false;
+  Object.defineProperty(window.document, "hidden", {configurable: true, value: false});
+  soon();
+  await done();
+  assert(!find("#status").textContent.includes("Checking"));
   await refresh(503);
+  assert(find("#status").textContent.includes("viewer is running"));
   assert(!find("#prompt"));
   assert(!find("#run").options.length);
   await refresh(200);
@@ -73,6 +88,24 @@ const refresh = async code => {
   assert.equal(window.document.querySelectorAll(".run-card").length, 6);
   assert(find("#view").textContent.includes("2 open findings"));
   assert(find(".project details .run-card").href.endsWith("run=book1"));
+  // A title already on the page stays while that run's next checkpoint is verified.
+  runs = runs.map(item => item.id === "book1" ? {...item, label:"Large run", state:"Checking", at:undefined} : item);
+  await refresh(200);
+  const large = find('.run-card[href$="run=book1"]');
+  assert(large.textContent.includes("Checking") && large.textContent.includes("Catalog"));
+  data.reports = [{id: "abc", title: "Donations"}];
+  await navigate("#run=demo");
+  assert.equal(find(".reports .card").textContent, "Donations");
+  await navigate(find(".reports .card").hash);
+  const frame = find("iframe");
+  assert.equal(frame.getAttribute("sandbox"), "allow-scripts");
+  assert.equal(frame.getAttribute("src"), "/reports/demo/abc");
+  await refresh(200);
+  assert.equal(find("iframe"), frame);
+  data.reports = [];
+  await refresh(200);
+  assert(!find("iframe"));
+  assert(find("#view").textContent.includes("Report unavailable"));
   await navigate("#run=demo&block=books");
   assert(find("#prompt"));
   const visible = value => {

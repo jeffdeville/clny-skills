@@ -2,7 +2,7 @@
 
 Use the HTTPS link in a browser on a phone connected to Tailscale. Bookmark the home page. It groups runs by project, with the newest checkpoints first and the three most recent completions above **Earlier runs**. Short IDs distinguish identical names. Switch projects or sessions from the menu on any page. **All projects** returns home.
 
-**Awaiting input** means the coordinator recorded a pending question. **Open** means an assignment has no return. A closed run with outstanding checks or findings shows **Review needed**. **Completed** describes the recorded checks and grants no merge authority. **Restricted** hides the title and counts when part of the map is withheld. A failed verification leaves that run **Unavailable**.
+**Awaiting input** means the coordinator recorded a pending question. **Open** means an assignment has no return. A closed run with outstanding checks or findings shows **Review needed**. **Completed** describes the recorded checks and grants no merge authority. **Restricted** hides the title and counts when part of the map is withheld. A failed verification leaves that run **Unavailable**. **Checking** means a large run is still being verified. The rest of the list stays usable and the page collects the result by itself.
 
 When a run has a reviewed **Executive brief**, it appears above the timeline. When the brief includes judgment forks, weigh in on each fork (or select **Show agent recommendation & review**) before seeing the agent's choice, rationale, switch trigger, rework cost, recommendation, review verdict and timeline result summaries. Fork picks stay in memory only, survive screen lock and failed refreshes on the same checkpoint, and clear when you close the page, lose access or move to a different checkpoint. A disputed brief or one pending review keeps a closed run in **Review needed**; use `awaiting_input` when the coordinator is waiting on fork decisions. A pending brief hides the old account. Restricted runs omit the entire brief. Older runs still open on their timeline.
 
@@ -53,7 +53,7 @@ uv run --offline --no-project python -B "$DELIVERY/mobile_registry.py" register 
   --project "$PROJECT" --grant "$GRANT" --records "$RECORDS" --head "$HEAD_RECEIPT"
 ```
 
-Check the returned `mobile` ID against the home screen and compare the checkpoint. The same path keeps the same ID across updates. A moved or replaced directory requires separate verification. Disable the project to withdraw all of its pointers. Only enroll an old run under a new grant with renewed permission.
+Check the returned `mobile` ID against the home screen and compare the checkpoint. The same path keeps the same ID across updates. A moved or replaced directory requires separate verification. The registry recognizes a directory by its path and inode, and a journal also by its first checkpoint. The disk's device number is ignored because macOS can change it at restart. The viewer records the new number when it starts, so runs pinned to an older writer can register again. Disable the project to withdraw all of its pointers. Only enroll an old run under a new grant with renewed permission.
 
 ### How registration reaches the viewer
 
@@ -122,12 +122,32 @@ The per-user LaunchAgent `~/Library/LaunchAgents/dev.clny.work-maps.plist` super
 
 After an interruption, check status and Serve before retrying. A saved plist can start on the next login. A failed bootstrap can leave a loaded job or an incomplete copy. Run uninstall to reconcile the managed files, then verify shutdown. If the paths, receipt or loaded origin disagree, inspect that specific job with the machine administrator. Preserve unrelated jobs, routes and records.
 
+## Read an interactive report
+
+Choose a run, then tap a title under **Reports**. Filters, expandable sections and in-page links work inside the report. File links stay on the computer. Tap **Work map** to return. Bookmark the page with the run and report in its fragment. A modern browser must send same-origin iframe fetch metadata. If the frame reads **Unavailable**, check browser support, return to the map and verify the checkpoint and approval.
+
+### Approve one report on the host
+
+Register the journal first. A journal registration alone never publishes a report. Get permission for the specific contents, scripts and title. Review the complete file including embedded data against the intended private audience and all holds. Only approve trusted self-contained UTF-8 HTML5 with local display logic. Reject active navigation, refresh directives, remote assets, forms, external requests, WebRTC, untrusted scripts and dependencies on withheld work. Check the reviewed bytes against the SHA-256 binding in the recorded work map and the checkpoint against the independent receipt.
+
+From the matching Deliver Outcome directory, use the registered run ID (the registration field in the run response), a plain filename in records and the verified values. The file must be a visible change source up to 8 MiB. The helper prints a bookmark fragment for the login viewer. For a foreground session use its configured run alias in the fragment.
+
+```sh
+uv run --offline --no-project python -B mobile_reports.py approve \
+  --run "$REGISTRATION" --source counts.html --title "Donation counts" \
+  --head "$HEAD" --sha256 "$REVIEWED_DIGEST"
+```
+
+To withdraw a report, pass the report ID from the bookmark to `uv run --offline --no-project python -B mobile_reports.py remove "$REPORT_ID"`. Disabling a project removes its approvals. A changed checkpoint requires fresh review. Restricted maps and maps with a pending brief omit reports. While judgment forks are open, the report list stays hidden until you weigh in or reveal the recommendation. A direct bookmark still opens its report. An unrelated hold does not authorize disclosing anything it covers.
+
+The host checks the registration, checkpoint, approval and the report's own digest on every request. A large run can reuse its [last verified journal](#what-the-phone-can-see) for up to ten minutes. It adds a small adapter to disable file links in the served copy. A sandboxed frame allows inline display scripts without same-origin access. The content policy blocks external resources and ordinary connections. Embedded data images and fonts work. Browsers do not apply it to WebRTC, so a script could still contact another server that way. These precautions do not make arbitrary HTML trustworthy. The journal and original file stay unchanged.
+
 ## What the phone can see
 
 [Serve](https://tailscale.com/docs/features/tailscale-serve) terminates HTTPS and supplies the caller identity. The viewer listens only on a temporary loopback port and requires the expected host and the Tailscale login of the machine owner. Other processes on the same computer can forge local headers. Use a trusted host. Do not expose the backend through a second proxy. HTTPS names can appear in certificate transparency logs. Use a device name suitable for that exposure.
 
-The viewer reads the [work map projection](work-map.md#what-status-only-protects) for each requested checkpoint. It drops hidden assignments and local report paths. It serves a fixed interface and JSON, never a journal directory or arbitrary saved HTML. This costs a running process and a verified read on refresh. Static hosting alone cannot check the current journal, suppress newly restricted entries or check the viewer's identity.
+The viewer reads the [work map projection](work-map.md#what-status-only-protects) for each requested checkpoint. It drops hidden assignments and local report paths. It serves a fixed interface, JSON and individually approved reports. Directory browsing is unavailable. This costs a running process and repeated verification. Static hosting alone cannot check the current journal, suppress newly restricted entries or check the viewer's identity.
 
-The page rechecks every 30 seconds while visible and when you return. It keeps a draft question in memory through a temporary disconnect for the same work. If the receipt changes while you edit an ordinary block question, check the new evidence and tap **Use question with this checkpoint** to enable copying again. Changing blocks, losing access or closing the page clears it. Use **Refresh** to check sooner. The snapshot records the last checkpoint. It cannot confirm live worker activity or the latest state on the tracker. Follow [project reconciliation](tracking.md) before acting. Already seen or copied text cannot be retracted.
+The page rechecks every 30 seconds while visible and when you return. While a large run is being verified, an open page keeps the last verified checkpoint and says so. A slow result is kept in memory for up to ten minutes. Each request first checks project access, the registered checkpoint, the run directory and its control, index and review files, and any change starts a new verification. For a large run, a changed evidence report alone can take those ten minutes to take effect, so an account it should suppress can stay visible until then. A large run that records checkpoints faster than they can be verified keeps showing **Checking** until it slows down. It keeps a draft question in memory through a temporary disconnect for the same work. If the receipt changes while you edit an ordinary block question, check the new evidence and tap **Use question with this checkpoint** to enable copying again. Changing blocks, losing access or closing the page clears it. Use **Refresh** to check sooner. The snapshot records the last checkpoint. It cannot confirm live worker activity or the latest state on the tracker. Follow [project reconciliation](tracking.md) before acting. Already seen or copied text cannot be retracted.
 
-If access fails, check Tailscale connectivity, the signed-in account, the host and the Serve route. If a run is unavailable during a checkpoint, retry after its writer finishes. Check the run with the local recovery procedure if the problem persists. A moved or replaced run needs a new session. Never repeat work or overwrite history to fix the display.
+If access fails, check Tailscale connectivity, the signed-in account, the host and the Serve route. The page says when the viewer itself is reachable but could not verify the work. If a run is unavailable during a checkpoint, retry after its writer finishes. Check the run with the local recovery procedure if the problem persists. A moved or replaced run needs a new session. Never repeat work or overwrite history to fix the display.
