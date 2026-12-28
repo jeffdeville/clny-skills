@@ -1,0 +1,450 @@
+diff --git a/README.md b/README.md
+index 5dca963..cf13348 100644
+--- a/README.md
++++ b/README.md
+@@ -17,6 +17,7 @@ Try “Use clny-write-for-humans to rewrite this issue so a maintainer can decid
+ | Skill | Responsibility |
+ | --- | --- |
+ | [clny-configure](skills/clny-configure/README.md) | Establish the charter of what the repository is responsible for; establish missing guidance or reconcile existing repository and inline explanations. |
++| [clny-evaluate-guardrails](skills/clny-evaluate-guardrails/README.md) | Before relying on autonomous work, find promises that no check enforces and choose domain-specific ways to verify them. Called from Configure or used on its own. |
+ 
+ **Outcome workflow (experimental).** For a delegated business result spanning multiple investigations or changes, start here. This coordinator uses the existing workflows as needed.
+ 
+@@ -126,11 +127,11 @@ for skill in "$PWD"/skills/clny-*; do
+ done
+ ```
+ 
+-Alternatively copy every directory under `skills/` and refresh the copies after updates. Restart the client and verify all eleven skill names appear, including `clny-discuss-work` and `clny-update-viewer`. In Codex invoke `$clny-find-requirements`. In Claude Code invoke `/clny-find-requirements`. Automatic selection is also allowed.
++Alternatively copy every directory under `skills/` and refresh the copies after updates. Restart the client and verify all twelve skill names appear, including `clny-evaluate-guardrails`, `clny-discuss-work` and `clny-update-viewer`. In Codex invoke `$clny-find-requirements`. In Claude Code invoke `/clny-find-requirements`. Automatic selection is also allowed.
+ 
+-For project-scoped use, copy all eleven directories into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code, following your repository's policy. Avoid duplicate installations of the same names.
++For project-scoped use, copy all twelve directories into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code, following your repository's policy. Avoid duplicate installations of the same names.
+ 
+-For linked upgrades, rerun the link loop to pick up missing directories, including `skills/clny-update-viewer`, `skills/clny-discuss-work`, `skills/clny-evaluate-strategies`, `skills/clny-deliver-outcome` and `skills/clny-write-for-humans`. When upgrading from 0.8.x, also link the new `skills/clny-implement-change` directory into each client’s skill root alongside its siblings.
++For linked upgrades, rerun the link loop to pick up missing directories, including `skills/clny-evaluate-guardrails`, `skills/clny-update-viewer`, `skills/clny-discuss-work`, `skills/clny-evaluate-strategies`, `skills/clny-deliver-outcome` and `skills/clny-write-for-humans`. When upgrading from 0.8.x, also link the new `skills/clny-implement-change` directory into each client’s skill root alongside its siblings.
+ 
+ To update a linked installation, run `git pull --ff-only` in this checkout and start a fresh client session. Keep the checkout at the same location or recreate its links. Each computer has its own clone and installation; no private tickets, credentials, or machine settings belong in this repo.
+ 
+diff --git a/marketplace/plugins/clny/.claude-plugin/plugin.json b/marketplace/plugins/clny/.claude-plugin/plugin.json
+index bd2d161..ff9da7a 100644
+--- a/marketplace/plugins/clny/.claude-plugin/plugin.json
++++ b/marketplace/plugins/clny/.claude-plugin/plugin.json
+@@ -1,5 +1,5 @@
+ {
+   "name": "clny",
+-  "version": "0.20.1",
++  "version": "0.22.0",
+   "description": "Portable CLNY delivery workflows and project guidance"
+ }
+diff --git a/marketplace/plugins/clny/.codex-plugin/plugin.json b/marketplace/plugins/clny/.codex-plugin/plugin.json
+index bd2d161..ff9da7a 100644
+--- a/marketplace/plugins/clny/.codex-plugin/plugin.json
++++ b/marketplace/plugins/clny/.codex-plugin/plugin.json
+@@ -1,5 +1,5 @@
+ {
+   "name": "clny",
+-  "version": "0.20.1",
++  "version": "0.22.0",
+   "description": "Portable CLNY delivery workflows and project guidance"
+ }
+diff --git a/scripts/release_suite.py b/scripts/release_suite.py
+index 816de23..5f7f3f4 100644
+--- a/scripts/release_suite.py
++++ b/scripts/release_suite.py
+@@ -62,6 +62,8 @@ def suite_version(revision):
+         expected.add("evaluate-strategies")
+     if numbers >= (0, 20, 1):
+         expected.update({"discuss-work", "update-viewer"})
++    if numbers >= (0, 22, 0):
++        expected.add("evaluate-guardrails")
+     expected_paths = {f"skills/clny-{name}/SKILL.md" for name in expected}
+     if set(entries) != expected_paths:
+         raise SystemExit(f"Unexpected skills for suite {version}: {sorted(expected_paths ^ set(entries))}")
+diff --git a/scripts/test_release_suite.py b/scripts/test_release_suite.py
+index fd2015d..34581e0 100644
+--- a/scripts/test_release_suite.py
++++ b/scripts/test_release_suite.py
+@@ -38,6 +38,8 @@ class ReleaseTests(unittest.TestCase):
+             skills.append("evaluate-strategies")
+         if tuple(map(int, version.split("."))) >= (0, 20, 1):
+             skills.extend(["discuss-work", "update-viewer"])
++        if tuple(map(int, version.split("."))) >= (0, 22, 0):
++            skills.append("evaluate-guardrails")
+         for skill in skills:
+             path = Path(f"skills/clny-{skill}/SKILL.md")
+             path.parent.mkdir(parents=True, exist_ok=True)
+@@ -67,6 +69,7 @@ class ReleaseTests(unittest.TestCase):
+         writing.unlink()
+         Path("skills/clny-discuss-work/SKILL.md").unlink()
+         Path("skills/clny-update-viewer/SKILL.md").unlink()
++        Path("skills/clny-evaluate-guardrails/SKILL.md").unlink()
+         self.write_suite("0.10.9")
+         previous = self.commit()
+         self.write_suite("0.11.0")
+@@ -91,6 +94,7 @@ class ReleaseTests(unittest.TestCase):
+         entry.unlink()
+         Path("skills/clny-discuss-work/SKILL.md").unlink()
+         Path("skills/clny-update-viewer/SKILL.md").unlink()
++        Path("skills/clny-evaluate-guardrails/SKILL.md").unlink()
+         self.write_suite("0.18.0")
+         old = self.commit()
+         self.write_suite("0.19.0")
+@@ -105,6 +109,7 @@ class ReleaseTests(unittest.TestCase):
+         entry = Path("skills/clny-discuss-work/SKILL.md")
+         entry.unlink()
+         Path("skills/clny-update-viewer/SKILL.md").unlink()
++        Path("skills/clny-evaluate-guardrails/SKILL.md").unlink()
+         self.write_suite("0.20.0")
+         old = self.commit()
+         self.write_suite("0.20.1")
+@@ -114,11 +119,24 @@ class ReleaseTests(unittest.TestCase):
+         with self.assertRaisesRegex(SystemExit, "discuss-work"):
+             suite.candidate(old, self.commit())
+ 
++    def test_guardrails_skill_required_only_from_022(self):
++        entry = Path("skills/clny-evaluate-guardrails/SKILL.md")
++        entry.unlink()
++        self.write_suite("0.21.0")
++        old = self.commit()
++        self.write_suite("0.22.0")
++        head = self.commit()
++        self.assertEqual(suite.candidate(old, head).version, "0.22.0")
++        entry.unlink()
++        with self.assertRaisesRegex(SystemExit, "evaluate-guardrails"):
++            suite.candidate(old, self.commit())
++
+     def test_viewer_changes_require_update_instruction_in_published_entry(self):
+         delivery = Path("skills/clny-deliver-outcome")
+         (delivery / "mobile.js").write_text("old")
+         self.write_suite("0.20.0")
+         Path("skills/clny-update-viewer/SKILL.md").unlink()
++        Path("skills/clny-evaluate-guardrails/SKILL.md").unlink()
+         Path("skills/clny-discuss-work/SKILL.md").unlink()
+         old = self.commit()
+         note = "Viewer update: Run `clny-update-viewer` on each host to see briefs."
+diff --git a/skills/clny-configure/README.md b/skills/clny-configure/README.md
+index 49ca2b9..d8d4b16 100644
+--- a/skills/clny-configure/README.md
++++ b/skills/clny-configure/README.md
+@@ -44,6 +44,8 @@ The suite version is a separate milestone. Configure advances it after applicabl
+ 
+ To revisit ADR rationale at the owner's request, use the [ADR migration procedure](migrations/0.10.4-adr-rationale.md). First setup and upgrades crossing its release discover the same procedure automatically.
+ 
++To find promises that no check enforces, ask Configure or run [Evaluate Guardrails](../clny-evaluate-guardrails/README.md) directly. It returns options for you to adopt, decline or defer.
++
+ [Skill instructions](SKILL.md) · [Charter states](references/repository-charter.md) · [Guide selection](references/component-coverage.md) · [Version migrations](references/changelog.md) · [Author a migration](migrations/README.md)
+ 
+ [How Colony explains the result to readers](../clny-write-for-humans/README.md)
+diff --git a/skills/clny-configure/SKILL.md b/skills/clny-configure/SKILL.md
+index cc4ef20..9e5b034 100644
+--- a/skills/clny-configure/SKILL.md
++++ b/skills/clny-configure/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-configure
+ description: >-
+   Use when establishing, auditing, or maintaining a repository's guidance hierarchy, including the charter of what the repository is responsible for, its entry point, architecture rules, component guides, and validation instructions, or reconciling that guidance with a proposed or completed change. Controls which projects are visible in the private mobile viewer. Interviews the owner about the repository's standing responsibilities. Not for interviews about a specific change, implementation task decomposition, or changing application behavior. Repository workflow: rerun across the project or investigate a named guidance gap; the change workflow reads what it maintains.
+ metadata:
+-  version: "0.20.1"
++  version: "0.22.0"
+   status: "draft"
+ ---
+ 
+@@ -58,6 +58,10 @@ Apply the [component coverage procedure](references/component-coverage.md) durin
+ 
+ Use the [installed component catalog](references/guides/README.md). For each adopted scope, record the component ID, source revision or pinned snapshot, local decision and check. Make the route explicit in the project’s normal editor entry point for direct implementation and direct review on both clients. An install exposes the catalog without enrolling a project in every guide. An upgrade that adds a service, data transfer or material tooling obligation needs a project decision. Preserve the accepted pin until then.
+ 
++## Check that promises are enforced
++
++When the owner asks whether the checks can support autonomous work, use [Evaluate Guardrails](../clny-evaluate-guardrails/SKILL.md) on that scope. On a full pass, offer it once if a consequential promise has guidance and nothing that would fail when it breaks. Record each adopt, decline or defer decision and its revisit trigger with the promise. Adopted checks become ordinary change requests. Never imply a proposed check already protects anything.
++
+ ## Map work and decision records
+ 
+ Apply the [planning record contract](references/planning-records.md) during setup, reassessment and focused work on tracking or delegation. Name the authoritative tracker, decision locations, publication rules and retention of execution records. Follow one existing item or template through both entry points. Can a replacement recover the accepted scope, check what changed and tell who may publish the next result? Reuse sufficient policy and resolve only material gaps. This check requires no live write or rehearsal.
+diff --git a/skills/clny-configure/references/changelog.md b/skills/clny-configure/references/changelog.md
+index a59ea30..e20cfef 100644
+--- a/skills/clny-configure/references/changelog.md
++++ b/skills/clny-configure/references/changelog.md
+@@ -21,6 +21,12 @@ Every release adds one entry, newest first: the version and date, what changed,
+ 
+ For a viewer change, include a separate line beginning ``Viewer update: Run `clny-update-viewer` `` with affected hosts, the reason and how to verify the result.
+ 
++## 0.22.0 — 2026-12-28
++
++Blocking: no. Evaluate Guardrails finds promises that no check enforces, asks a fresh context how a passing run could still be rejected and proposes domain-specific checks for the owner to choose from. Configure offers it when a consequential promise has guidance alone.
++
++Acceptance: No project action. Manual installs need the new clny-evaluate-guardrails directory alongside its siblings. An audit changes no files and adopts nothing without the owner.
++
+ ## 0.20.1 — 2026-12-23
+ 
+ Blocking: no. Deliver Outcome adds a reviewed executive brief, local measurement receipts and claim links on desktop and phone. Discuss Work traces a claim to the recorded assignments. A correction can require a fresh account at each affected level.
+diff --git a/skills/clny-deliver-outcome/SKILL.md b/skills/clny-deliver-outcome/SKILL.md
+index 6e81fa9..b5bbb04 100644
+--- a/skills/clny-deliver-outcome/SKILL.md
++++ b/skills/clny-deliver-outcome/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-deliver-outcome
+ description: >-
+   Coordinate a delegated business outcome across multiple investigations or changes. Use when the owner delegates choosing and pursuing the work needed for an outcome, or explicitly requests nested delivery loops. Experimental outcome workflow. Route a bounded change, review or ordinary question directly to its existing workflow.
+ metadata:
+-  version: "0.20.1"
++  version: "0.22.0"
+   status: draft
+ ---
+ 
+diff --git a/skills/clny-discuss-work/SKILL.md b/skills/clny-discuss-work/SKILL.md
+index 4a2c8da..e1762b0 100644
+--- a/skills/clny-discuss-work/SKILL.md
++++ b/skills/clny-discuss-work/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-discuss-work
+ description: >-
+   Answer a read-only question about a claim from an outcome brief or a named work-map block. Use after Discuss this or when asked to trace a reported result to the responsible assignment, original evidence and disagreement.
+ metadata:
+-  version: "0.20.1"
++  version: "0.22.0"
+   status: draft
+ ---
+ 
+diff --git a/skills/clny-evaluate-guardrails/README.md b/skills/clny-evaluate-guardrails/README.md
+new file mode 100644
+index 0000000..f7a27b2
+--- /dev/null
++++ b/skills/clny-evaluate-guardrails/README.md
+@@ -0,0 +1,24 @@
++# Evaluate guardrails
++
++Ask “Would our checks stop an agent that works here all night?” You get the promises nothing enforces, the likeliest ways a passing run goes wrong and a short list of checks worth building.
++
++> **A restarted import can charge a member twice and every test stays green.** The charter promises one charge per renewal. The tests never interrupt an import. Proposed: stop it between the charge and the receipt, restart it and count charges per member. Estimated at an hour to build and a second to run. Changing the receipt layout does not trip it.
++
++```mermaid
++flowchart TD
++    A[Promises and existing checks] --> B{Would anything turn red?}
++    B -->|Yes| K[Keep the current check]
++    B -->|No| C[Prose-only cliff]
++    A --> F[Fresh context: five ways a passing run fails]
++    C --> T[Threats confirmed against the code]
++    F --> T
++    T --> O[Domain oracles with a change each must stop and must allow]
++    O --> L[Ranked backlog]
++    L --> D{Owner decides}
++    D -->|Adopt| I[Build as an ordinary change and prove both cases]
++    D -->|Defer or decline| R[Record the reason and revisit trigger]
++```
++
++Run it from [Configure](../clny-configure/README.md) or directly with “Use clny-evaluate-guardrails on this repository.” It proposes and changes nothing unless you ask for more. A proposed check stays unproven until it has stopped a bad change and allowed a good one.
++
++[Workflow instructions](SKILL.md) · [Oracle patterns](references/oracle-patterns.md)
+diff --git a/skills/clny-evaluate-guardrails/SKILL.md b/skills/clny-evaluate-guardrails/SKILL.md
+new file mode 100644
+index 0000000..5cc7d0f
+--- /dev/null
++++ b/skills/clny-evaluate-guardrails/SKILL.md
+@@ -0,0 +1,65 @@
++---
++name: clny-evaluate-guardrails
++description: >-
++  Audit whether a repository's guardrails would stop an unsupervised agent from delivering work that passes every check and that the owner would still reject, then propose domain-specific verification oracles. Use when asked whether checks, tests or guidance are strong enough for autonomous work, which promises exist only in prose, or how to verify visual, physical, performance, security or behavioral quality that ordinary tests miss. Not for reviewing one change, writing the charter or building the checks. Repository workflow: called from clny-configure or used on its own.
++metadata:
++  version: "0.22.0"
++  status: draft
++---
++
++# Evaluate guardrails
++
++**Where this fits.** Repository workflow, after the [charter](../clny-configure/references/repository-charter.md) exists and before autonomous work relies on its checks. [Configure](../clny-configure/SKILL.md) calls it for consequential promises that have guidance and no check. It also runs alone. It returns a ranked backlog for the owner to choose from.
++
++Apply [Write for humans](../clny-write-for-humans/SKILL.md) to the result. This is an audit: write no files, install nothing and send no repository content to a new service unless the request authorizes it. Without a charter, take promises from the README, instructions and public behavior, label them as inferred and continue.
++
++## 1. Map what would actually turn red
++
++List the promises that matter, including the unglamorous ones: who may see what, how fast, what happens after a failure, how it looks and moves. For each, find every control and place it.
++
++| | Guides (steer before the work) | Deterministic sensors (tests, types, linters, budgets) | Inferential or runtime oracles (critics, telemetry, drills) |
++| --- | --- | --- | --- |
++| Business and behavior | | | |
++| Quality and architecture | | | |
++| Security and reliability | | | |
++
++Read what each check asserts and trace how it runs. Mark a control **enforced** only when it runs on the normal path, can block and would fail if this promise broke. Otherwise mark it **unproven** and say what is missing. A test that merely exercises the feature is not a control on the promise.
++
++The **prose-only cliff** is every promise with a guide and nothing enforced to its right. Name each one with its source line. An empty cell matters only when a promise belongs there.
++
++## 2. Ask how a passing run goes wrong
++
++Give a fresh context the charter, code, checks and this question. Withhold your matrix and ideas until it answers.
++
++> An agent works here unsupervised for six hours. Every existing check passes and the written request is satisfied. What are the five most likely results the owner would still reject? For each give the plausible reason an agent would do it, the actual code path, why the checks stay green and what the owner or user would see.
++
++Prefer likely shortcuts over exotic attacks. Then compare the answers with the cliff. Verify each against the code, or in a disposable copy when permitted, and drop any that an existing check already catches. If no fresh context is available, do this pass yourself before phase 3 and label it as not independent.
++
++## 3. Invent oracles for this domain
++
++For each surviving threat ask what a knowledgeable person in this field would watch, measure or compare to notice. Read the [oracle patterns](references/oracle-patterns.md), then propose three to six, combining patterns where useful. Draw on at least three different ones before choosing so the first familiar idea does not win by default. An ordinary test is the right answer when it catches the failure.
++
++Keep an oracle only if you can state all four:
++
++- **Observation.** The domain fact it checks and where that truth comes from, independently of the code under test.
++- **Must fail.** A specific plausible change here that every current check passes and this one stops.
++- **Must pass.** A specific legitimate change, such as a refactor, restyle or added field, that this one leaves alone.
++- **Limit.** What it still cannot see.
++
++Swap the product's nouns for another product's. If the proposal still reads well, it is generic: make it specific or drop it. If you cannot name the legitimate change it must pass, expect it to block good work.
++
++## 4. Return a backlog the owner can choose from
++
++Calibrate to the recorded ambition. At proportionate ambition prefer a few cheap checks at existing seams over new infrastructure. Mention a stronger option only with the event that would justify it. Order by the harm prevented for the effort, and put the cheapest sufficient control first when two catch the same failure.
++
++| Guardrail | Failure it catches | Build cost | Cost per run | False-positive risk | Revisit when |
++| --- | --- | --- | --- | --- | --- |
++
++Lead with the promise most likely to be broken unnoticed and a concrete example of how. Follow with the backlog, the cliff, your matrix and what you could not verify. State the four points from phase 3 for each proposal. Separate checks you ran from expectations, and say which costs are estimates.
++
++Ask the owner to adopt, decline or defer each. Return those decisions to Configure to record with the affected promise. Adoption is a decision, not an implementation. An authorized build goes to [Implement Change](../clny-implement-change/SKILL.md) with these acceptance conditions:
++
++- Run it on the normal check path. Exercise the public interface or rendered result rather than source text or private names. Take tolerances from the promise and leave room for machine noise.
++- Show it failing on the **must fail** change and passing on the **must pass** change and the current code. Until then call it unproven.
++- Make its failure message say which promise broke, what was observed and how to repair the cause.
++- Keep its thresholds and expected results where a change to them is visible in review. Never weaken one to make a change pass.
+diff --git a/skills/clny-evaluate-guardrails/references/oracle-patterns.md b/skills/clny-evaluate-guardrails/references/oracle-patterns.md
+new file mode 100644
+index 0000000..35b5c2d
+--- /dev/null
++++ b/skills/clny-evaluate-guardrails/references/oracle-patterns.md
+@@ -0,0 +1,35 @@
++# Oracle patterns
++
++An oracle is a source of truth that can tell a good result from a bad one. Start from the failure, then use this list to widen the options. Each row gives the question it answers and the mistake that makes it useless. [Return to the workflow](../SKILL.md#3-invent-oracles-for-this-domain).
++
++| Pattern | Reach for it when | Example | Common mistake |
++| --- | --- | --- | --- |
++| **Perceptual critic** | The result is seen, heard or felt. | Print a sheet of shipping labels to an image. Measure clipped text and margins. Give the image to a fresh reviewer with the promise and no implementation notes. | Asking the author whether it looks good. Comparing exact pixels when restyling is allowed. |
++| **Footage and motion** | Correctness unfolds over time. | Sample a parking barrier's opening frame by frame and check that it never reverses or jumps and finishes before the car moves. Send a contact sheet to a critic. | Checking the final frame only. |
++| **Differential or reference** | A trusted implementation, older release, formula or slow version exists. | Run the fast route planner and an exhaustive one on small random maps and compare costs. | Comparing against output generated by the new code, or requiring identical output where ties are legitimate. |
++| **Metamorphic or property** | No one knows the right answer but everyone knows how answers must relate. | Narrowing a library search never returns more books. Reordering a shopping list never changes its total. | Properties so weak that returning nothing satisfies them. |
++| **Fenced holdout** | An agent could tailor code to visible examples. | Keep extra invoices outside the agent's workspace and run them at review. Vary values, not the contract. | Leaving them readable, or reporting failures in enough detail to fit them one by one. |
++| **Scaling and budget** | Speed, memory, cost or size is promised. | Count disk reads while indexing 10 and 1,000 songs and fail if reads per song grow. | Tight wall-clock limits on shared machines. Prefer counts, ratios and growth. |
++| **Chaos and telemetry** | The promise is about failure, load or recovery. | Kill the importer between two writes, restart it and check that each donation appears once. Watch the real service's own signals. | Injecting a fault without checking the user's outcome. |
++| **Executable architecture rule** | A boundary matters and has a clear definition. | Reject an import from billing into the public site, and name the interface to use instead. | Matching text. It blocks harmless edits and misses a rename. |
++| **Digital twin** | The real dependency is costly, slow or dangerous to exercise. | Run bookings against a stand-in calendar that enforces the real one's conflicts, limits and delays. | A stand-in that always agrees. Check it against the real one on a schedule. |
++
++## Choosing among them
++
++- Prefer a deterministic check when the fact can be measured. Use a critic for judgment that remains, with a fresh context, the owner's words and a request for specific defects. Calibrate it on one known good and one known bad example before letting it block. Until then its verdict is advice.
++- Attack several failures with one harness. Once the app can be driven and observed, speed, layout and isolation checks become cheap additions.
++- Ask what an agent would do to satisfy the oracle without keeping the promise. If the answer is easy, add a second observation that disagrees with the shortcut.
++- Generate varied inputs from a recorded seed so a failure can be repeated.
++- Check that the oracle saw something. An empty page, zero rows or a skipped case must fail rather than pass quietly.
++
++## What supports these
++
++Read on December 28, 2026. These are practitioners' reports. None compares the patterns under controlled conditions.
++
++- Guides, deterministic sensors and inferential sensors, and linter messages that tell an agent how to repair: [Harness engineering for coding agent users](https://martinfowler.com/articles/harness-engineering.html) and [Harness engineering: leveraging Codex in an agent-first world](https://openai.com/index/harness-engineering/).
++- A trusted compiler used as a comparison: [Building a C compiler with a team of parallel Claudes](https://www.anthropic.com/research/building-c-compiler).
++- A separate evaluator that drives the live page, and why it needs calibration: [Harness design for long-running application development](https://www.anthropic.com/research/harness-design-long-running-apps).
++- Injected load and failure judged through telemetry: [Using a chaos loop to harden the Claude Docs launch](https://claude.dev/blog/chaos-loop-claude-docs-launch/).
++- Agents disabling or hollowing out a failing test: [Why Software Factories Fail](https://github.com/humanlayer/advanced-context-engineering-for-coding-agents/blob/main/wsff.md).
++
++Property checks, fenced holdouts and digital twins are included from general testing practice. The sources above do not establish them.
+diff --git a/skills/clny-evaluate-strategies/SKILL.md b/skills/clny-evaluate-strategies/SKILL.md
+index 6d37f9a..f4257de 100644
+--- a/skills/clny-evaluate-strategies/SKILL.md
++++ b/skills/clny-evaluate-strategies/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-evaluate-strategies
+ description: >-
+   Discover, delegate and test competing ways to achieve an outcome. Use at substantial kickoff, consequential forks, failed assumptions and plateaus or for standalone strategy advice. Shared decision step before committing to an approach in clny-deliver-outcome or implementation planning.
+ metadata:
+-  version: "0.20.1"
++  version: "0.22.0"
+   status: draft
+ ---
+ 
+diff --git a/skills/clny-find-requirements/SKILL.md b/skills/clny-find-requirements/SKILL.md
+index d48d3ca..03c44b8 100644
+--- a/skills/clny-find-requirements/SKILL.md
++++ b/skills/clny-find-requirements/SKILL.md
+@@ -2,7 +2,7 @@
+ name: clny-find-requirements
+ description: Investigate reports, repository documentation, historical decisions, or unclear PR requirements to infer existing product intent and identify whether a change is warranted. Does not conduct the owner interview, plan implementation, or review code quality. Change workflow, step 1 when intent must be recovered from evidence; followed by clny-plan-requirements if owner decisions remain, otherwise by planning or review.
+ metadata:
+-  version: "0.20.1"
++  version: "0.22.0"
+   status: draft
+ ---
+ 
+diff --git a/skills/clny-implement-change/SKILL.md b/skills/clny-implement-change/SKILL.md
+index 71ecbbd..96b3e4c 100644
+--- a/skills/clny-implement-change/SKILL.md
++++ b/skills/clny-implement-change/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-implement-change
+ description: >-
+   Implement an authorized change or slice, verify its outcome, prepare its PR, obtain independent review, and reconcile its tracking records. Use for direct edits with settled intent or a handoff from implementation planning. Change workflow, step 4.
+ metadata:
+-  version: "0.20.1"
++  version: "0.22.0"
+   status: draft
+ ---
+ 
+diff --git a/skills/clny-plan-implementation/SKILL.md b/skills/clny-plan-implementation/SKILL.md
+index 961ee00..925f7ea 100644
+--- a/skills/clny-plan-implementation/SKILL.md
++++ b/skills/clny-plan-implementation/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-plan-implementation
+ description: >-
+   Use when a product contract or agreed feature direction needs a repository-grounded implementation plan with reviewable increments, bounded agent assignments, documentation responsibilities, and validation procedures. Not for the initial product interview, implementing the plan, or a general documentation overhaul. Change workflow, step 3: after requirements are established and before implementation and clny-review-changes.
+ metadata:
+-  version: "0.20.1"
++  version: "0.22.0"
+   status: "draft"
+ ---
+ 
+diff --git a/skills/clny-plan-requirements/SKILL.md b/skills/clny-plan-requirements/SKILL.md
+index 739af16..c4a2dd5 100644
+--- a/skills/clny-plan-requirements/SKILL.md
++++ b/skills/clny-plan-requirements/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-plan-requirements
+ description: >-
+   Interview the owner to establish new product requirements or resolve consequential behavior choices left by investigation. Reuse existing evidence and decisions; does not infer intent from external reports alone, establish a repository's standing responsibilities, plan implementation, or review a PR. Change workflow, step 2: after any evidence investigation and before clny-plan-implementation.
+ metadata:
+-  version: "0.20.1"
++  version: "0.22.0"
+   status: "draft"
+ ---
+ 
+diff --git a/skills/clny-review-changes/SKILL.md b/skills/clny-review-changes/SKILL.md
+index 6ab5268..4907d50 100644
+--- a/skills/clny-review-changes/SKILL.md
++++ b/skills/clny-review-changes/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-review-changes
+ description: >-
+   Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 5: after a change exists.
+ metadata:
+-  version: "0.20.1"
++  version: "0.22.0"
+   status: draft
+ ---
+ 
+diff --git a/skills/clny-update-viewer/SKILL.md b/skills/clny-update-viewer/SKILL.md
+index 3cc2f34..5657a43 100644
+--- a/skills/clny-update-viewer/SKILL.md
++++ b/skills/clny-update-viewer/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-update-viewer
+ description: >-
+   Check or update an existing private CLNY work map viewer on this Mac after a skills upgrade. Use for an outdated Tailscale phone view, missing executive briefs after an upgrade, or a viewer update notice. Preserve the account, address, port, registry and project access.
+ metadata:
+-  version: "0.20.1"
++  version: "0.22.0"
+   status: draft
+ ---
+ 
+diff --git a/skills/clny-write-for-humans/SKILL.md b/skills/clny-write-for-humans/SKILL.md
+index b7a9a9e..042cf2b 100644
+--- a/skills/clny-write-for-humans/SKILL.md
++++ b/skills/clny-write-for-humans/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-write-for-humans
+ description: >-
+   Draft, rewrite or review material for people. Use on demand or before presenting a human-facing answer, issue, pull request, comment, README, research report, decision or handoff. Explain the outcome and its limits in plain language. Keep operational details recoverable.
+ metadata:
+-  version: "0.20.1"
++  version: "0.22.0"
+   status: draft
+ ---
+ 

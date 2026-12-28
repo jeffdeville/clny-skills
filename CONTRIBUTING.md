@@ -4,6 +4,8 @@ Keep skills portable between Codex and Claude Code. Use standard SKILL.md frontm
 
 Keep inference, owner decisions about a change, planning, review, and documentation curation separate. The one owner interview inside curation is the repository charter, which records standing responsibilities and never a change; it reuses the interview conduct in clny-plan-requirements rather than restating it. Use the [verification guide](evals/README.md) to choose a check for the affected behavior. Do not include private company/customer examples in the distributable fixtures.
 
+Before proposing an experiment, read [what we have tried](evals/experiments.md), and record the result there when it ends, including failures.
+
 Review Markdown links and frontmatter before sharing. When repeating a client walkthrough, use a fresh context with the expected answer withheld and isolate its writes. Record client/model, skill revision, prompt, evidence available, observed outcome, and limitations. A self-review is not an independent behavioral evaluation. Structural validation is not proof of agent performance.
 
 When a workflow changes, update its skill-directory README and visual alongside the instructions. Link the reader guide from the root workflow table. Use a flowchart for decisions and handoffs, and a state diagram when a recorded status has meaningful transitions. Documentation must describe actual behavior and distinguish planned checks from completed checks. Keep package instructions and routing aligned when responsibilities change. Implementation owns PR authoring and tracker reconciliation. Publication follows the project and user’s authorization.
