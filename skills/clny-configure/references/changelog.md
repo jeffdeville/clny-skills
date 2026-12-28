@@ -21,6 +21,14 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 For a viewer change, include a separate line beginning ``Viewer update: Run `clny-update-viewer` `` with affected hosts, the reason and how to verify the result.
 
+## 0.25.0 — 2026-12-28
+
+Blocking: no. The optional [publishing guard](../../clny-deliver-outcome/publish.md#guard-checkpoints) stops sandboxed checkpoint writes before they start. Recovery identifies interrupted and failed uploads. Map refreshes cannot include another decision.
+
+Acceptance: No project action. On authorized Codex hosts, set `CLNY_PUBLISH_GUARD=1` alongside the publishing settings. Test a new run and check the published map. Keep the original writer for existing runs.
+
+Viewer update: Run `clny-update-viewer` on hosts that copy the recovery tools to align their reader with this release. Check an existing bookmark and receipt. The publishing guard runs in the writer and requires no viewer service.
+
 ## 0.24.1 — 2026-12-28
 
 Blocking: no. Corrects the publishing instructions for Codex. Request escalated permissions for checkpoint commands instead of restricting Codex's network to the storage, which also blocked ordinary commands. The guide now says that a failed upload does not change the exit code and that cloud sessions may publish the run title instead of the chat title. [Set up publishing](../../clny-deliver-outcome/publish.md#codex)

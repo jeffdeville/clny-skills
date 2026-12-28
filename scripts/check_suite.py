@@ -1,4 +1,5 @@
 """Verify the portable release metadata, component routes and existing unit suites."""
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -10,7 +11,9 @@ CONFIGURE = SKILLS / "clny-configure"
 
 
 def run(*args):
-    subprocess.run([sys.executable, *map(str, args)], cwd=ROOT, check=True)
+    # Fixture checkpoints must never inherit a developer's live storage or guard.
+    env = {name: value for name, value in os.environ.items() if not name.startswith("CLNY_PUBLISH_")}
+    subprocess.run([sys.executable, *map(str, args)], cwd=ROOT, check=True, env=env)
 
 
 def main():
