@@ -1,6 +1,6 @@
 # Discuss a reported result
 
-Choose **Discuss this** under a claim in the [executive brief](../clny-deliver-outcome/brief.md). Edit the question, check what the draft contains and paste it into an authorized chat. Nothing is sent automatically.
+Choose **Discuss this** under a claim, judgment fork or blind spot in the [executive brief](../clny-deliver-outcome/brief.md). Edit the question, check what the draft contains and paste it into an authorized chat. Nothing is sent automatically.
 
 > The preview says Room 4. Why are the doors still closed?
 
@@ -8,7 +8,7 @@ The Foreman can find the venue operator's preview and the independent walk at th
 
 ```mermaid
 flowchart TD
-    A[Choose a claim and ask a question] --> B{Current access and exact receipt?}
+    A[Choose a brief item and ask a question] --> B{Current access and exact receipt?}
     B -->|Yes| C[Find the assignment and responsible lead]
     C --> D[Check original evidence and independent challenge]
     D --> E[Answer with sources and uncertainty]

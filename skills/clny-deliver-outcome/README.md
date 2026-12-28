@@ -4,7 +4,7 @@ Use this optional workflow when you want Colony to decide which investigations a
 
 At substantial kickoff and consequential forks the Foreman [compares strategies](../clny-evaluate-strategies/README.md). If the options are unclear, start with [strategy discovery](discover.md). A [child Foreman](investigate.md) can decide which evidence to seek next, change course or stop within an agreed allowance. A reader checking one receipt needs only a task. [Strategic reviews](oversight.md) compare continued work against competing uses of the same effort. [Local supervision records](supervision.md) make these decisions recoverable across interruptions.
 
-Start with the [executive brief](brief.md) to see what changed, what remains disputed and who acts next. Select **Discuss this** to [ask about one claim](../clny-discuss-work/README.md). A [local check](measurement.md) can preserve a failed attempt alongside its repair.
+Start with the [executive brief](brief.md) to weigh unanchored judgment forks, inspect blind spots and see what changed, what remains disputed and who acts next. Select **Discuss this** to [ask about a claim, fork or blind spot](../clny-discuss-work/README.md). A [local check](measurement.md) can preserve a failed attempt alongside its repair.
 
 For the hosted phone view, [update the viewer](../clny-update-viewer/README.md) on each serving Mac when the release notes call for it. Existing bookmarks stay the same.
 

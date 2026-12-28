@@ -51,7 +51,7 @@ For a request to check or upgrade an existing viewer use [clny-update-viewer](..
 
 For authorized phone access, use the [private viewer](mobile.md) for projects enabled by Configure. Mark a run [awaiting input](work-map.md#follow-an-update) only for a real pending decision. Verify the audience, records, HTTPS route and stop procedure. Only [install the macOS login service](mobile.md#run-at-login-on-a-mac) with explicit authorization for that machine. Never start or install a viewer as a routine side effect of delivery. Keep the normal local map and journal.
 
-Use [Discuss Work](../clny-discuss-work/SKILL.md) for a question about a specific claim. Use the [activity log and question procedure](work-map.md#follow-an-update) for progress messages and answers. Link the assignment and block from each permitted progress update. Answer a copied question from the identified sources. A draft or a question authorizes no action.
+Use [Discuss Work](../clny-discuss-work/SKILL.md) for a question about a specific claim, judgment fork or blind spot. Use the [activity log and question procedure](work-map.md#follow-an-update) for progress messages and answers. Link the assignment and block from each permitted progress update. Answer a copied question from the identified sources. A draft or a question authorizes no action.
 
 When the owner wants to accept a result, review code or integrate work, use [block decisions and integration](integration.md). Separate the result, the exact change and delegated merge authority. Trace the actual Git proposal and competing work, hold conflicts for discussion and reconcile the destination receipt on any uncertain response. Preserve no-merge instructions and project approval requirements.
 
