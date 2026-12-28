@@ -17,6 +17,7 @@ Try “Use clny-write-for-humans to rewrite this issue so a maintainer can decid
 | Skill | Responsibility |
 | --- | --- |
 | [clny-configure](skills/clny-configure/README.md) | Establish the charter of what the repository is responsible for; establish missing guidance or reconcile existing repository and inline explanations. |
+| [clny-calibrate-guardrails](skills/clny-calibrate-guardrails/README.md) | Prove that automated guardrails, linters, hooks, and CI checks actually fire on real violations via isolated disposable-clone fault mutations and optional Thorough-ambition red-team probes. |
 
 **Outcome workflow (experimental).** For a delegated business result spanning multiple investigations or changes, start here. This coordinator uses the existing workflows as needed.
 
@@ -126,11 +127,11 @@ for skill in "$PWD"/skills/clny-*; do
 done
 ```
 
-Alternatively copy every directory under `skills/` and refresh the copies after updates. Restart the client and verify all eleven skill names appear, including `clny-discuss-work` and `clny-update-viewer`. In Codex invoke `$clny-find-requirements`. In Claude Code invoke `/clny-find-requirements`. Automatic selection is also allowed.
+Alternatively copy every directory under `skills/` and refresh the copies after updates. Restart the client and verify all twelve skill names appear, including `clny-calibrate-guardrails`, `clny-discuss-work` and `clny-update-viewer`. In Codex invoke `$clny-find-requirements`. In Claude Code invoke `/clny-find-requirements`. Automatic selection is also allowed.
 
-For project-scoped use, copy all eleven directories into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code, following your repository's policy. Avoid duplicate installations of the same names.
+For project-scoped use, copy all twelve directories into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code, following your repository's policy. Avoid duplicate installations of the same names.
 
-For linked upgrades, rerun the link loop to pick up missing directories, including `skills/clny-update-viewer`, `skills/clny-discuss-work`, `skills/clny-evaluate-strategies`, `skills/clny-deliver-outcome` and `skills/clny-write-for-humans`. When upgrading from 0.8.x, also link the new `skills/clny-implement-change` directory into each client’s skill root alongside its siblings.
+For linked upgrades, rerun the link loop to pick up missing directories, including `skills/clny-calibrate-guardrails`, `skills/clny-update-viewer`, `skills/clny-discuss-work`, `skills/clny-evaluate-strategies`, `skills/clny-deliver-outcome` and `skills/clny-write-for-humans`. When upgrading from 0.8.x, also link the new `skills/clny-implement-change` directory into each client’s skill root alongside its siblings.
 
 To update a linked installation, run `git pull --ff-only` in this checkout and start a fresh client session. Keep the checkout at the same location or recreate its links. Each computer has its own clone and installation; no private tickets, credentials, or machine settings belong in this repo.
 

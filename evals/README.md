@@ -31,3 +31,5 @@ The [ADR authoring and migration walkthrough](adr-rationale.md) exercises the fi
 The [Configure expectations walkthrough](configure-expectations.md) follows full and focused interviews, a migration retry and fresh planners across three project contexts.
 
 For Configure and delegated work, run the [manual release checks](foreman/README.md#release-checks-for-delegated-work) for ordinary configuration, explicit rehearsals and interrupted writes. For delegated outcomes, use the [Foreman comparisons](foreman/README.md) to exercise recovery, independent challenge, integration failure and repair.
+
+The [guardrail calibration evaluation](guardrail-calibration-2026-12-27.md) records the two-repository controlled comparison (deterministic fault mutations and bounded red-team probes) behind `clny-calibrate-guardrails`.
