@@ -26,6 +26,18 @@ The sandbox can also stop `uv` from writing its cache. Point `UV_CACHE_DIR` to a
 
 The alternative is `features.network_proxy` with only the storage allowed. It also blocks every other address for ordinary commands, so use it only if the owner wants that. Codex refuses names on private networks. Allow the storage's exact IP address and set `CLNY_PUBLISH_ADDRESS` to it. Leave `allow_local_binding` off, because it opens every service on that computer.
 
+### Guard checkpoints
+
+On a Codex computer already authorized for publishing, set `CLNY_PUBLISH_GUARD = "1"` in the existing `[shell_environment_policy.set]` table. Start a fresh session with the updated package. Leave the variable unset elsewhere. Keep earlier runs on their pinned writers. Remove the setting and start a fresh session to return to ordinary publishing.
+
+The two checkpoint commands check for the host's `CODEX_SANDBOX` marker before the first write, every later write and each map refresh. A refusal exits 2 with **nothing saved**. Request escalation for that command. The check catches an accidental sandboxed invocation on hosts that supply this marker. It cannot prove a particular approval, detect a stripped environment or grant network access. Inspections and lost-receipt confirmation stay local.
+
+After a checkpoint commits, CLNY records a pending attempt beside the journal in `.publication.jsonl`. Each refresh replaces that record. The receipt, destination fingerprint and attempt ID distinguish separate uploads, even at one checkpoint. The result belongs only to that attempt. Keep this name free for CLNY. If tracking is unavailable, disregard earlier status and verify the front page. The existing `.published.json` remembers which individual pages storage accepted.
+
+A verified `recover.py` inspection reports `publication` as `sent`, `unchanged`, `failed`, `pending` or `missing`. The last three also produce a warning on inspection with either writer. Pending can mean an upload is still running or was interrupted. Missing means there is no matching result for this receipt and destination. Check settings and wait for any current upload before retrying. A local result describes the last attempt, without checking remote retention or changes since that attempt.
+
+The next authorized checkpoint automatically sends current pages, including reports still outstanding. For immediate recovery use [the verified map refresh](work-map.md#generate-and-recover) with separate approval. Never combine it with a new decision. If storage accepted a page just before a lost reply, the retry can add another copy. Read-only checks never send pages. There is no background retry when a run is idle.
+
 ## Read the status
 
 After saving a checkpoint and printing its receipt, the command prints `Published pages:` on standard error with one of these:

@@ -239,6 +239,7 @@ def main():
     parser.add_argument("--refresh-map", action="store_true", help="rebuild the map without appending history")
     args = parser.parse_args()
     uploads = []
+    progress = None
     try:
         if args.output.suffix.lower() != ".html" or args.output.resolve() in (
             args.journal.resolve(), Path(__file__).with_name("replay.html").resolve()
@@ -261,21 +262,34 @@ def main():
                 raise ValueError("--at requires --record")
             reason = nonempty(args.record) if args.record is not None else None
             at = timestamp(args.at) if args.at is not None else None
+            from publish import begin, check_permission, inspect_publication
+
+            if reason and args.refresh_map:
+                raise ValueError("use --refresh-map without --record")
+            root = args.history.resolve().parent
+            if reason or args.refresh_map:
+                check_permission()
             data = checkpoint(args.history, nonempty(args.head), reason, at, data)
+            if reason or args.refresh_map:
+                progress = begin(root, data["head"])
+            else:
+                inspect_publication(root, data["head"])
             print("History head", data["head"], flush=True)
             if reason or args.refresh_map:
                 result = work_map.refresh(data, at=data["history"][-1]["at"],
-                                          updates=data.pop("_map_updates", []), root=args.history.resolve().parent, head=data["head"],
+                                          updates=data.pop("_map_updates", []), root=root, head=data["head"],
                                           stale=data.pop("_map_stale", []), uploads=uploads)
                 print("Work map", json.dumps(result), flush=True)
         elif any(value is not None for value in (args.head, args.record, args.at)):
             raise ValueError("history options require --history")
         data.pop("_map_updates", None)
-        render(data, args.output)
-        if uploads:
-            from publish import finish
+        try:
+            render(data, args.output)
+        finally:
+            if args.record is not None or args.refresh_map:
+                from publish import finish
 
-            finish(uploads)
+                finish(uploads, progress)
     except (ValueError, KeyError, TypeError, AttributeError, OSError, OverflowError) as error:
         parser.error(str(error))
     for issue in data["issues"]:

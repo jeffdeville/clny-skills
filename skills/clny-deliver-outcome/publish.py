@@ -1,4 +1,4 @@
-"""Send finished pages to the storage named by the environment. Without CLNY_PUBLISH_URL this does nothing."""
+"""Guard checkpoint publishing and track delivery of maps and reports to the configured storage."""
 
 from datetime import datetime, timedelta, timezone
 import gzip
@@ -15,6 +15,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+from uuid import uuid4
 from threading import Thread
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
@@ -292,7 +293,112 @@ def prepare(root, render, title):
     return upload
 
 
-def finish(uploads):
+PROGRESS = ".publication.jsonl"
+
+
+def guarded():
+    return os.environ.get("CLNY_PUBLISH_GUARD") == "1"
+
+
+def check_permission():
+    """Catch accidental sandboxed invocations. The host still owns approval."""
+    if guarded() and os.environ.get("CODEX_SANDBOX"):
+        raise ValueError("CLNY publishing guard: nothing saved. For this command request escalated "
+                         "permissions: Uploads this run’s pages to the owner’s private storage.")
+
+
+def destination():
+    url = os.environ.get("CLNY_PUBLISH_URL", "").strip().rstrip("/")
+    return sha256(url.encode()).hexdigest()[:16] if url else None
+
+
+def read_progress(path):
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("expected a local publication record")
+    with path.open("rb") as stream:
+        start = json.loads(stream.readline(1024))
+        if not isinstance(start, dict) or start.get("clny_publication") != 1:
+            raise ValueError("unrecognized publication record")
+        return start, stream.readline(1024)
+
+
+def inspect_publication(root, head):
+    """Report only known outcomes for this destination and verified receipt."""
+    if not guarded():
+        return None
+    status = "missing"
+    try:
+        start, result = read_progress(root / PROGRESS)
+        if start.get("head") == head and start.get("destination") == destination():
+            status = "pending"
+            if result:
+                outcome = json.loads(result)
+                if (isinstance(outcome, dict) and outcome.get("attempt") == start["attempt"]
+                        and outcome.get("status") in ("sent", "unchanged", "failed")):
+                    status = outcome["status"]
+    except (OSError, ValueError, KeyError):
+        pass
+    if status not in ("sent", "unchanged"):
+        print(f"Publication {status}. Verify the receipt and use an escalated --refresh-map "
+              "without repeating the operation.", file=sys.stderr)
+    return status
+
+
+def start_progress(root, head, protected):
+    """Replace the pending record before rendering. Retain this attempt's own descriptor.
+
+    Another checkpoint can start during the upload, even at the same head. Appending
+    to this open file cannot complete the replacement installed by that checkpoint.
+    """
+    path = root / PROGRESS
+    manifest = root.parent / "SHA256SUMS"
+    if PROGRESS in protected or path.is_symlink() or (manifest.exists() and any(
+        line.split(maxsplit=1)[-1] == root.name + "/" + PROGRESS
+        for line in manifest.read_text().splitlines() if line.strip()
+    )):
+        raise ValueError("reserved publication record in use")
+    if path.exists():
+        read_progress(path)
+    attempt = uuid4().hex
+    start = dict(clny_publication=1, head=head, destination=destination(), attempt=attempt, status="pending")
+    with tempfile.TemporaryDirectory(dir=root) as tmp:
+        staged = Path(tmp) / PROGRESS
+        stream = staged.open("xb", buffering=0)
+        try:
+            stream.write((json.dumps(start) + "\n").encode())
+            staged.replace(path)
+        except BaseException:
+            stream.close()
+            raise
+    return stream, attempt
+
+
+def begin(root, head, protected=()):
+    if guarded():
+        try:
+            return start_progress(root, head, protected)
+        except (OSError, ValueError):
+            print("Publication tracking unavailable. Ignore any earlier status for this receipt.",
+                  file=sys.stderr)
+    return None
+
+
+def finish(uploads, progress=None):
     """Keep standard output for the receipt. A parser reads it."""
-    for upload in uploads:
-        print("Published pages:", upload(), file=sys.stderr)
+    if not uploads and not guarded():
+        return
+    if uploads:
+        result = uploads[0]()
+    elif not destination():
+        result = "failed: set CLNY_PUBLISH_URL"
+    else:
+        result = "failed: no upload prepared, check the work map"
+    if progress:
+        stream, attempt = progress
+        status = "failed" if result.startswith("failed:") else ("unchanged" if result == "0 sent" else "sent")
+        try:
+            with stream:
+                stream.write((json.dumps(dict(attempt=attempt, status=status)) + "\n").encode())
+        except OSError:
+            print("Publication tracking unavailable. Verify publication on recovery.", file=sys.stderr)
+    print("Published pages:", result, file=sys.stderr)

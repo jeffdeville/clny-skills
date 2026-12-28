@@ -50,6 +50,11 @@ class Publishing(unittest.TestCase):
     refresh = maps.WorkMap.refresh
 
     def setUp(self):
+        clean = {k: v for k, v in os.environ.items()
+                 if not k.startswith(("CLNY_", "CLAUDE", "CODEX")) and not k.lower().endswith("_proxy")}
+        environment = patch.dict(os.environ, clean, clear=True)
+        environment.start()
+        self.addCleanup(environment.stop)
         maps.WorkMap.setUp(self)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Storage)
         self.server.objects, self.server.refuse, self.server.hold = [], {}, Event()
@@ -60,13 +65,8 @@ class Publishing(unittest.TestCase):
         home = tempfile.TemporaryDirectory()
         self.addCleanup(home.cleanup)
         self.home = Path(home.name)
-        clean = {k: v for k, v in os.environ.items()
-                 if not k.startswith(("CLNY_", "CLAUDE", "CODEX")) and not k.lower().endswith("_proxy")}
-        environment = patch.dict(os.environ, dict(
-            clean, HOME=home.name, CLNY_PUBLISH_ID="writer", CLNY_PUBLISH_SECRET="synthetic-secret",
-            CLNY_PUBLISH_URL=f"http://127.0.0.1:{self.server.server_port}/pages/"), clear=True)
-        environment.start()
-        self.addCleanup(environment.stop)
+        os.environ.update(HOME=home.name, CLNY_PUBLISH_ID="writer", CLNY_PUBLISH_SECRET="synthetic-secret",
+                          CLNY_PUBLISH_URL=f"http://127.0.0.1:{self.server.server_port}/pages/")
 
     @property
     def paths(self):
@@ -81,6 +81,116 @@ class Publishing(unittest.TestCase):
     def send(self, page=b"map", title="Find books"):
         upload = publish.prepare(self.root, lambda: page, title)
         return upload and upload()
+
+    def original(self, *args):
+        return subprocess.run(self.replay + ["--head", self.head, *args], capture_output=True, text=True)
+
+    def test_guard_stops_first_write_and_refresh_before_changing_files(self):
+        os.environ.update(CLNY_PUBLISH_GUARD="1", CODEX_SANDBOX="seatbelt")
+        before = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+        first = subprocess.run(self.replay + ["--history", str(self.root / "first"), "--head", "start",
+                                              "--record", "Begin"], capture_output=True, text=True)
+        for result in (first, self.original("--record", "Later"), self.original("--refresh-map"),
+                       self.cli("--adopt", "--fixed", "--head", self.head, "--owner", "coordinator")):
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("request escalated", result.stderr)
+            self.assertFalse(result.stdout)
+        self.assertEqual(before, {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()})
+        self.assertFalse((self.root / "first").exists())
+        self.assertEqual(self.inspect()["publication"], "missing")
+        self.assertEqual(self.original().returncode, 0)
+        self.assertEqual(self.paths, [])
+
+    def test_failed_report_recovers_without_another_decision(self):
+        os.environ.update(CLNY_PUBLISH_GUARD="1", CODEX_SANDBOX_NETWORK_DISABLED="1")
+        (self.root / "report.html").write_text("<title>Count</title>")
+        self.server.refuse = {"/reports/": 403}
+        result = self.original("--record", "Count", "--check")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Published pages: failed:", result.stderr)
+        self.head = result.stdout.splitlines()[0].split()[-1]
+        self.checkpoint.write_text(f"History head {self.head}\n")
+        self.assertEqual(self.inspect()["publication"], "failed")
+        self.assertIn("--refresh-map", self.original().stderr)
+        self.assertEqual(len(self.paths), 1)
+        self.server.refuse = {}
+        self.assertEqual(self.original("--refresh-map", "--record", "Duplicate").returncode, 2)
+        self.assertIn("Published pages: 1 sent", self.original("--refresh-map").stderr)
+        self.assertEqual(self.inspect()["publication"], "sent")
+        self.assertIn("Published pages: 0 sent", self.original("--refresh-map").stderr)
+        self.assertEqual(self.inspect()["publication"], "unchanged")
+        self.assertEqual(len(self.paths), 2)
+        self.assertEqual(self.inspect()["decisions"], 2)
+
+    def test_guard_on_adopted_run_keeps_inspection_and_confirmation_local(self):
+        os.environ["CLNY_PUBLISH_GUARD"] = "1"
+        self.adopt()
+        self.assertEqual(self.inspect()["publication"], "sent")
+        original = self.head
+        with patch.dict(os.environ, CODEX_SANDBOX="seatbelt"):
+            for args in (["--record", "Record"], ["--claim", "read"], ["--finish", "read", "receipt"],
+                         ["--refresh-map"]):
+                result = self.cli("--head", self.head, "--owner", "coordinator", *args)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("request escalated", result.stderr)
+            self.anchor.write_text(self.first)
+            self.inspect("--head", self.first, "--owner", "coordinator", "--confirm", original)
+            self.assertEqual(self.inspect()["head"], original)
+        self.assertEqual(len(self.paths), 1)
+        with patch.dict(os.environ, CLNY_PUBLISH_SECRET=""):
+            self.change("--record", "Update")
+        self.assertEqual(self.inspect()["publication"], "failed")
+        self.change("--record", "Continue")
+        self.assertEqual(self.inspect()["publication"], "sent")
+        self.assertEqual(self.data()["head"], self.head)
+        self.assertEqual(len(self.paths), 2)
+
+    def test_late_upload_cannot_clear_newer_failure_for_the_same_head(self):
+        os.environ["CLNY_PUBLISH_GUARD"] = "1"
+        older = publish.begin(self.root, self.head)
+        latest = publish.begin(self.root, self.head)
+        publish.finish([lambda: "failed: connection refused"], latest)
+        publish.finish([lambda: "1 sent"], older)
+        self.assertEqual(self.inspect()["publication"], "failed")
+
+    def test_missing_configuration_or_map_is_visible_on_recovery(self):
+        os.environ["CLNY_PUBLISH_GUARD"] = "1"
+        with patch.dict(os.environ, CLNY_PUBLISH_URL=""):
+            result = self.original("--refresh-map")
+            self.assertIn("Published pages: failed: set CLNY_PUBLISH_URL", result.stderr)
+            self.assertEqual(self.inspect()["publication"], "failed")
+        self.assertEqual(self.inspect()["publication"], "missing")
+        self.page.write_text("Keep the owner's page")
+        result = self.original("--refresh-map")
+        self.assertIn("Published pages: failed: no upload prepared", result.stderr)
+        self.assertEqual(self.inspect()["publication"], "failed")
+        self.assertEqual(self.paths, [])
+        self.assertEqual(self.page.read_text(), "Keep the owner's page")
+
+    def test_progress_conflict_does_not_overwrite_evidence_or_cancel_upload(self):
+        os.environ["CLNY_PUBLISH_GUARD"] = "1"
+        path = self.root / publish.PROGRESS
+        path.symlink_to(self.outcome)
+        result = self.original("--refresh-map")
+        self.assertIn("tracking unavailable", result.stderr)
+        self.assertIn("Published pages: 1 sent", result.stderr)
+        self.assertTrue(path.is_symlink())
+        self.assertEqual(self.outcome.read_text(), "Independent result")
+        self.assertEqual(self.inspect()["publication"], "missing")
+        path.unlink()
+        path.write_text("Private local notes")
+        result = self.original("--refresh-map")
+        self.assertIn("tracking unavailable", result.stderr)
+        self.assertNotIn("Private local notes", result.stderr)
+        self.assertEqual(path.read_text(), "Private local notes")
+
+    def test_guard_off_keeps_existing_sandbox_behavior(self):
+        with patch.dict(os.environ, CODEX_SANDBOX="seatbelt"):
+            self.record_original()
+        self.assertEqual(len(self.paths), 1)
+        self.assertFalse((self.root / ".publication.jsonl").exists())
+        self.checkpoint.write_text(f"History head {self.head}\n")
+        self.assertNotIn("publication", self.inspect())
 
     def test_each_checkpoint_adds_a_page_to_the_same_run(self):
         self.record_original()
@@ -114,6 +224,7 @@ class Publishing(unittest.TestCase):
         self.assertEqual(len(self.paths), count, "an unchanged map is sent once")
 
     def test_stopping_an_upload_leaves_the_run_unlocked_with_its_receipt(self):
+        os.environ["CLNY_PUBLISH_GUARD"] = "1"
         self.adopt()
         self.page.write_text(self.page.read_text() + "\n")
         (self.root / publish.STATE).unlink()
@@ -131,7 +242,9 @@ class Publishing(unittest.TestCase):
         run.stdout.close()
         self.server.hold.set()
         self.assertEqual(json.loads(output)["work_map"]["head"], self.head)
+        self.assertEqual(self.inspect()["publication"], "pending")
         self.assertEqual(self.refresh()["status"], "current")
+        self.assertEqual(self.inspect()["publication"], "sent")
         self.assertGreaterEqual(len(self.paths), 2)
 
     def test_failure_is_reported_and_retried_without_undoing_the_checkpoint(self):

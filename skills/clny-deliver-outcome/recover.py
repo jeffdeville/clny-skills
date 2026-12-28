@@ -43,7 +43,7 @@ def digest(data):
 def writer_pin():
     """An interrupted run continues with the same research rules and writer."""
     folder = Path(__file__).parent
-    names = ("decision_history.py", "tracking.py", "replay.py", "work_map.py",
+    names = ("publish.py", "decision_history.py", "tracking.py", "replay.py", "work_map.py",
              "recover.py", "investigations.py", "strategy_review.py", "trial_evidence.py",
              "SKILL.md", "supervision.md", "evaluation.md", "../clny-evaluate-strategies/SKILL.md")
     return digest("".join(digest((folder / n).read_bytes()) for n in names).encode())
@@ -577,6 +577,10 @@ def recover(args, *, for_review=False, locked=False):
             protected.update(p for op in effects.values() for p in op.get("return", {}))
             if args.finish:
                 protected.update(event["proof"])
+            if not inspect and hasattr(args, "uploads"):
+                from publish import begin
+
+                args.progress = begin(root, receipt, protected)
             return work_map.refresh(snapshot, head=receipt, policy=policy, root=root, protected=protected,
                                     at=entries[-1]["at"], updates=work_map.revisions(chain + entries),
                                     stale=work_map.outdated(chain + entries), inspect=inspect,
@@ -661,6 +665,7 @@ def main():
     group.add_argument("--refresh-map", action="store_true", help="repair this run’s map without a decision")
     args = parser.parse_args()
     args.uploads = []
+    args.progress = None
     args.write = any(
         [args.adopt, args.record is not None, args.claim is not None, args.finish, args.confirm is not None]
     )
@@ -702,16 +707,26 @@ def main():
                 and args.brief is None,
                 "inspection options with write",
             )
+            if args.confirm is None:
+                from publish import check_permission
+
+                check_permission()
             with writer(args.records):
                 report = recover(args)
         else:
             report = recover(args)
+            if not args.html and report.get("mode") in ("inspect-only", "review"):
+                from publish import inspect_publication
+
+                status = inspect_publication(args.records, report["head"])
+                if status:
+                    report["publication"] = status
         print(report if args.html else json.dumps(report, indent=2, ensure_ascii=False), flush=True)
         # The run is released and its receipt is out. An interrupted upload costs only the upload.
-        if args.uploads:
+        if (args.write or args.refresh_map) and args.confirm is None:
             from publish import finish
 
-            finish(args.uploads)
+            finish(args.uploads, args.progress)
         if args.check and (report["issues"] or report["gaps"] or report.get("pending")
                            or report.get("tracking", {}).get("holds")):
             return 1
