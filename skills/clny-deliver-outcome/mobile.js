@@ -702,6 +702,9 @@ function switcher(groups, id) {
 let request;
 let snapshot;
 let recheck;
+let focusNext = false;
+// Labels this page has already shown, for a large run whose next checkpoint is being verified.
+let known = new Map();
 
 // A large run is still being verified. Collect its result before the next regular refresh.
 function checkSoon() {
@@ -712,6 +715,7 @@ function clearDisclosure() {
   request?.abort();
   request = null;
   snapshot = null;
+  known = new Map();
   view.replaceChildren();
   run.replaceChildren();
   delete run.dataset.options;
@@ -726,6 +730,7 @@ window.addEventListener("pagehide", () => {
 window.addEventListener("pageshow", event => { if (event.persisted) load(); });
 
 function focusHeading() {
+  focusNext = false;
   const heading = view.querySelector("h1");
   heading.tabIndex = -1;
   heading.focus({preventScroll: true});
@@ -737,9 +742,11 @@ async function load(navigate = false) {
   request?.abort();
   const controller = new AbortController();
   request = controller;
-  const timeout = setTimeout(() => controller.abort(), 12000);
+  let timeout;
   const query = new URLSearchParams(location.hash.slice(1));
   async function read(path) {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => controller.abort(), 12000);
     const response = await fetch(path, {signal: controller.signal, cache: "no-store", redirect: "error"});
     if (request === controller && [401, 403, 404].includes(response.status)) {
       draft = null;
@@ -749,6 +756,7 @@ async function load(navigate = false) {
     return response.json();
   }
   if (navigate) {
+    focusNext = true;
     draft = null;
     view.replaceChildren();
     snapshot = null;
@@ -757,6 +765,11 @@ async function load(navigate = false) {
   try {
     const {runs} = await read("/api/runs");
     if (request !== controller) return;
+    const checking = runs.some(item => item.state === "Checking");
+    for (const item of runs) {
+      if (item.state === "Checking") Object.assign(item, known.get(item.id));
+    }
+    known = new Map(runs.filter(item => item.at).map(({id, label, at}) => [id, {label, at}]));
     const groups = projects(runs);
     const id = query.get("run");
     const selected = runs.find(item => item.id === id);
@@ -769,11 +782,11 @@ async function load(navigate = false) {
         home(groups);
         if (id) view.prepend(element("p", "Run unavailable. Choose another run.", "warn"));
         snapshot = next;
-        if (navigate) focusHeading();
+        if (focusNext) focusHeading();
       }
       statusLine.textContent = groups.length + (groups.length === 1 ? " project" : " projects") +
         " · " + runs.length + (runs.length === 1 ? " run" : " runs");
-      if (runs.some(item => item.state === "Checking")) checkSoon();
+      if (checking) checkSoon();
       return;
     }
     const data = await read("/api/runs/" + encodeURIComponent(id));
@@ -797,7 +810,7 @@ async function load(navigate = false) {
         replacement.setSelectionRange(editing.selectionStart, editing.selectionEnd);
       }
       snapshot = next;
-      if (navigate) focusHeading();
+      if (focusNext) focusHeading();
     }
     statusLine.textContent = when(data.at) + " · " + data.head.slice(0, 8);
   } catch (error) {

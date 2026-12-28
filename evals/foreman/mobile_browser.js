@@ -88,6 +88,11 @@ const refresh = async code => {
   assert.equal(window.document.querySelectorAll(".run-card").length, 6);
   assert(find("#view").textContent.includes("2 open findings"));
   assert(find(".project details .run-card").href.endsWith("run=book1"));
+  // A title already on the page stays while that run's next checkpoint is verified.
+  runs = runs.map(item => item.id === "book1" ? {...item, label:"Large run", state:"Checking", at:undefined} : item);
+  await refresh(200);
+  const large = find('.run-card[href$="run=book1"]');
+  assert(large.textContent.includes("Checking") && large.textContent.includes("Catalog"));
   await navigate("#run=demo&block=books");
   assert(find("#prompt"));
   const visible = value => {

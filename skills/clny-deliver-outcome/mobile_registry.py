@@ -30,10 +30,14 @@ def same_place(recorded, observed):
     return recorded.rpartition(":")[2] == observed.rpartition(":")[2]
 
 
-def refuse_second_path(recorded, path):
-    """An inode seen under another recorded path is a move or alias, unless both paths exist separately."""
+def refuse_second_path(recorded, location, path):
+    """An inode recorded under another path is a move or alias, unless that path still holds its own directory."""
     other = Path(recorded)
-    if other != path and (not other.exists() or other.samefile(path)):
+    try:
+        separate = same_place(location, directory(other)) and not other.samefile(path)
+    except (ValueError, OSError, RuntimeError):
+        separate = False
+    if other != path and not separate:
         raise ValueError("Use the original configured path: " + recorded)
 
 
@@ -82,6 +86,35 @@ def database(*, write=False, create=False):
             yield db
 
 
+def renumber():
+    """Record this boot's device numbers for unchanged directories. Pinned older writers still compare them."""
+    with database(write=True) as db:
+        if db is None:
+            return
+        for row in db.execute("SELECT * FROM projects").fetchall():
+            if current(row):
+                db.execute(
+                    "UPDATE projects SET location=?, output=? WHERE id=?",
+                    (directory(Path(row["project"])), directory(output(row["id"])), row["id"]),
+                )
+        places = {
+            "runs": lambda row: output(row["project_id"]) / row["session"] / "records"
+        }
+        if has_pointers(db):
+            places["pointers"] = lambda row: Path(row["records"])
+        for table, place in places.items():
+            for row in db.execute(f"SELECT * FROM {table}").fetchall():
+                try:
+                    root = place(row)
+                    if matches(root, (row["location"], row["first"])):
+                        db.execute(
+                            f"UPDATE OR IGNORE {table} SET location=? WHERE id=?",
+                            (directory(root), row["id"]),
+                        )
+                except (ValueError, OSError, RuntimeError):
+                    continue
+
+
 def output(key):
     if len(key) != 32 or not all(c in "0123456789abcdef" for c in key):
         raise ValueError("Invalid project key")
@@ -120,7 +153,7 @@ def configure(action, project, name=None):
                 location = directory(project)
                 for other in db.execute("SELECT project, location FROM projects"):
                     if same_place(other["location"], location):
-                        refuse_second_path(other["project"], project)
+                        refuse_second_path(other["project"], other["location"], project)
         if action == "disable":
             db.execute("DELETE FROM projects WHERE project=?", (str(project),))
             return dict(visible=False)
@@ -258,7 +291,7 @@ def bind_pointer(*, project, grant, records, head, location, first):
             return run["id"]
         for other in db.execute("SELECT records, location FROM pointers"):
             if same_place(other["location"], location):
-                refuse_second_path(other["records"], root)
+                refuse_second_path(other["records"], other["location"], root)
         key = uuid4().hex
         db.execute(
             "INSERT INTO pointers VALUES (?,?,?,?,?,?)",

@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 import sys
 from threading import Event, Thread
 import unittest
@@ -261,55 +262,139 @@ class Phone(unittest.TestCase):
                 )
 
     def slow_reader(self):
+        """Hold verification until released, with waits short enough to treat it as a large run."""
         release = Event()
         self.addCleanup(release.set)
         read = mobile.read_map
         calls = []
 
         def verify(run):
-            calls.append(run.id)
+            calls.append(run.receipt)
             release.wait(10)
             return read(run)
 
-        return release, calls, patch.object(mobile, "read_map", side_effect=verify)
+        for name, value in dict(LIST_WAIT=0.05, DETAIL_WAIT=0.05).items():
+            change = patch.object(mobile, name, value)
+            change.start()
+            self.addCleanup(change.stop)
+        change = patch.object(mobile, "read_map", side_effect=verify)
+        change.start()
+        self.addCleanup(change.stop)
+        return release, calls
+
+    def current_read(self):
+        (read,) = self.server.reads.current.values()
+        return read
+
+    def finish(self, release):
+        read = self.current_read()
+        release.set()
+        self.assertTrue(read.done.wait(4))
+        return read
 
     def test_large_run_does_not_hold_up_the_list_and_is_collected_later(self):
-        release, calls, reader = self.slow_reader()
-        with (
-            reader,
-            patch.object(mobile, "LIST_WAIT", 0.05),
-            patch.object(mobile, "DETAIL_WAIT", 0.05),
-        ):
-            (item,) = json.loads(self.request("/api/runs"))["runs"]
-            self.assertEqual(item["state"], "Checking")
-            self.assertEqual(json.loads(self.request()), {"checking": True})
-            (read,) = self.server.reads.values()
-            release.set()
-            self.assertTrue(read.done.wait(4))
-            self.assertEqual(json.loads(self.request())["head"], self.head)
-            (item,) = json.loads(self.request("/api/runs"))["runs"]
-            self.assertEqual(item["state"], "Open")
+        release, calls = self.slow_reader()
+        (item,) = json.loads(self.request("/api/runs"))["runs"]
+        self.assertEqual(item["state"], "Checking")
+        self.assertEqual(json.loads(self.request()), {"checking": True})
+        self.finish(release)
+        self.assertEqual(json.loads(self.request())["head"], self.head)
+        (item,) = json.loads(self.request("/api/runs"))["runs"]
+        self.assertEqual(item["state"], "Open")
         self.assertEqual(len(calls), 1)
 
-    def test_kept_result_never_outlives_access_or_its_checkpoint(self):
-        release, calls, reader = self.slow_reader()
-        with (
-            reader,
-            patch.object(mobile, "LIST_WAIT", 0.05),
-            patch.object(mobile, "DETAIL_WAIT", 0.05),
-        ):
-            self.request()
-            (read,) = self.server.reads.values()
-            release.set()
-            self.assertTrue(read.done.wait(4))
-            self.journal["summary"] = "A newer checkpoint"
+    def test_kept_result_stops_at_a_new_checkpoint_or_withdrawn_access(self):
+        release, _ = self.slow_reader()
+        self.request()
+        kept = self.finish(release)
+        release.clear()
+        self.journal["summary"] = "A newer checkpoint"
+        self.record()
+        self.assertEqual(json.loads(self.request()), {"checking": True})
+        self.assertIsNot(self.current_read(), kept)
+        self.finish(release)
+        self.assertEqual(json.loads(self.request())["head"], self.head)
+        self.configure("disable")
+        self.request(status=404)
+        self.assertEqual(json.loads(self.request("/api/runs")), {"runs": []})
+        self.assertFalse(self.server.reads.current)
+
+    def test_kept_result_stops_when_local_controls_or_the_directory_change(self):
+        release, _ = self.slow_reader()
+        self.request()
+        self.finish(release)
+        self.request()
+        index = self.root / "index.json"
+        original = index.read_bytes()
+        index.write_bytes(original + b" ")
+        release.clear()
+        self.assertEqual(json.loads(self.request()), {"checking": True})
+        self.finish(release)
+        self.request()
+        self.root.rename(self.root.with_name("moved"))
+        (run,) = mobile.registry.catalog().values()
+        read = self.server.reads.get(run)
+        self.assertTrue(read.done.wait(4))
+        with self.assertRaises(ValueError):
+            read.result()
+
+    def test_superseded_verifications_wait_their_turn_and_are_skipped(self):
+        release, calls = self.slow_reader()
+        self.request()
+        for number in range(3):
+            self.journal["summary"] = f"Checkpoint {number}"
             self.record()
+            self.request()
+        self.assertEqual(len(calls), 1)
+        self.finish(release)
+        self.assertEqual(json.loads(self.request())["head"], self.head)
+        self.assertEqual(set(calls[1:]), {self.head})
+
+    def test_failed_or_expired_reads_release_the_journal(self):
+        release, _ = self.slow_reader()
+        with (
+            patch.object(mobile, "KEEP_FAILURE", 0.1),
+            patch.object(mobile, "read_map", side_effect=ValueError("changed")),
+            patch.object(mobile, "LIST_WAIT", 0),
+        ):
             (run,) = mobile.registry.catalog().values()
-            self.assertFalse(read.reusable(run))
-            self.configure("disable")
-            self.request(status=404)
-            self.assertEqual(json.loads(self.request("/api/runs")), {"runs": []})
-            self.assertFalse(self.server.reads)
+            read = self.server.reads.get(run)
+            self.assertTrue(read.done.wait(4))
+            self.assertFalse(
+                [v for v in vars(read).values() if isinstance(v, BaseException)]
+            )
+            with self.assertRaises(ValueError):
+                read.result()
+            for _ in range(100):
+                if not self.server.reads.current:
+                    break
+                time.sleep(0.02)
+            self.assertFalse(self.server.reads.current)
+
+    def test_viewer_start_records_new_device_numbers_for_pinned_writers(self):
+        def stored():
+            with closing(
+                mobile.registry.sqlite3.connect(mobile.registry.home() / "projects.sqlite3")
+            ) as db:
+                return (
+                    db.execute("SELECT location, output FROM projects").fetchall()
+                    + db.execute("SELECT location, receipt FROM runs").fetchall()
+                )
+
+        before = stored()
+        self.renumber_disk()
+        self.assertNotEqual(stored(), before)
+        mobile.registry.renumber()
+        self.assertEqual(stored(), before)
+
+    def test_replacing_an_old_path_does_not_free_a_moved_project(self):
+        old = self.project / "old"
+        old.mkdir()
+        self.configure("enable", old)
+        moved = old.rename(self.project / "moved")
+        old.mkdir()
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.configure("enable", moved)
 
     def test_shared_evidence_is_hashed_once_per_verification(self):
         report = self.root / "shared.md"

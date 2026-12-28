@@ -1,6 +1,7 @@
 """Serve the verified, reader-safe portion of registered work maps to this machine's Tailscale user."""
 
 import argparse
+from contextlib import nullcontext
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -25,12 +26,21 @@ ASSETS = {
 }
 
 
-# Leave the page time to answer within its own 12 second limit.
+# The page allows 12 seconds for each request.
 LIST_WAIT = 3
-DETAIL_WAIT = 8
-# A slow result stays long enough for the page to collect it on a later poll.
-KEEP_RESULT = 60
+DETAIL_WAIT = 5
+# A slow result is kept for later polls while its checkpoint and local controls stay the same.
+KEEP_RESULT = 600
 KEEP_FAILURE = 15
+CONTROLS = (
+    "index.json",
+    "control.json",
+    "review.json",
+    "checkpoint.md",
+    "recovery.head",
+    "costs.md",
+    "../SHA256SUMS",
+)
 INVALID = (
     OSError,
     ValueError,
@@ -43,39 +53,87 @@ INVALID = (
 )
 
 
-class Read:
-    """Verify one run away from the request, so a large journal cannot hold up the others."""
-
-    def __init__(self, run):
-        self.run = run
-        self.data = self.error = None
-        self.finished = None
-        self.done = Event()
-        self.started = time.monotonic()
-        Thread(target=self.verify, daemon=True).start()
-
-    def verify(self):
+def controls(run):
+    """Notice a moved journal or an edited hold without reading the history again."""
+    if not registry.matches(run.root, run.expected):
+        raise ValueError("run replaced")
+    state = []
+    for name in CONTROLS:
         try:
-            self.data = read_map(self.run)
-        except Exception as error:
-            self.error = error
-        self.finished = time.monotonic()
-        self.done.set()
+            info = (run.root / name).stat()
+            state.append((info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
+        except FileNotFoundError:
+            state.append(None)
+    return state
 
-    def reusable(self, run):
-        if self.run != run:
-            return False
-        if not self.done.is_set():
-            return True
-        # Quick reads always start again. Only a result nobody could wait for is kept.
-        if self.finished - self.started < LIST_WAIT:
-            return False
-        keep = KEEP_FAILURE if self.error else KEEP_RESULT
-        return time.monotonic() - self.finished < keep
+
+class Reads:
+    """Verify runs away from the request, so a large journal cannot hold up the others."""
+
+    def __init__(self):
+        self.lock = Lock()
+        self.large = Lock()  # Large journals take turns. Small ones never wait for them.
+        self.slow = set()
+        self.current = {}
+
+    def get(self, run):
+        """Join a verification of this same checkpoint, or start one."""
+        try:
+            state = controls(run)
+        except INVALID:
+            state = None
+        with self.lock:
+            read = self.current.get(run.id)
+            if not read or read.run != run or read.state != state:
+                read = self.current[run.id] = Read(run, state, previous=read)
+                Thread(target=self.verify, args=(read,), daemon=True).start()
+            return read
+
+    def verify(self, read):
+        key = read.run.id
+        # Never verify two checkpoints of one run together, and skip those already superseded.
+        if read.previous:
+            read.previous.done.wait()
+            read.previous = None
+        started = time.monotonic()
+        try:
+            with self.large if key in self.slow else nullcontext():
+                started = time.monotonic()
+                if self.current.get(key) is read:
+                    read.data = read_map(read.run)
+        except Exception:
+            # Keep no traceback. It would hold the whole decoded journal in memory.
+            pass
+        slow = time.monotonic() - started >= LIST_WAIT
+        with self.lock:
+            (self.slow.add if slow else self.slow.discard)(key)
+            # A quick read is dropped at once, so every request verifies again.
+            if not slow:
+                self.drop(read)
+        read.done.set()
+        if slow:
+            time.sleep(KEEP_RESULT if read.data else KEEP_FAILURE)
+            with self.lock:
+                self.drop(read)
+
+    def drop(self, read):
+        if self.current.get(read.run.id) is read:
+            del self.current[read.run.id]
+
+    def keep_only(self, shown):
+        with self.lock:
+            self.current = {k: v for k, v in self.current.items() if k in shown}
+
+
+class Read:
+    def __init__(self, run, state, previous=None):
+        self.run, self.state, self.previous = run, state, previous
+        self.data = None
+        self.done = Event()
 
     def result(self):
-        if self.error:
-            raise self.error
+        if self.data is None:
+            raise ValueError("run could not be verified")
         return self.data
 
 
@@ -284,8 +342,8 @@ class Viewer(BaseHTTPRequestHandler):
         try:
             runs = self.server.visible()
             if self.path == "/api/runs":
-                self.server.forget_hidden(runs)
-                reads = {key: self.server.read(run) for key, (run, _) in runs.items()}
+                self.server.reads.keep_only({run.id for run, _ in runs.values()})
+                reads = {key: self.server.reads.get(run) for key, (run, _) in runs.items()}
                 deadline = time.monotonic() + LIST_WAIT
                 for read in reads.values():
                     read.done.wait(max(0, deadline - time.monotonic()))
@@ -303,7 +361,7 @@ class Viewer(BaseHTTPRequestHandler):
                 and (key := self.path.removeprefix("/api/runs/")) in runs
             ):
                 run, _ = runs[key]
-                read = self.server.read(run)
+                read = self.server.reads.get(run)
                 ready = read.done.wait(DETAIL_WAIT)
                 data = (
                     dict(read.result(), registration=run.id)
@@ -324,7 +382,7 @@ class Viewer(BaseHTTPRequestHandler):
 class LocalServer(ThreadingHTTPServer):
     def __init__(self, runs, host, login):
         self.aliases = {}
-        self.reads, self.reading = {}, Lock()
+        self.reads = Reads()
         if runs:
             allowed = {r.root: r for r in registry.catalog().values()}
             for alias, (label, root) in runs.items():
@@ -340,19 +398,6 @@ class LocalServer(ThreadingHTTPServer):
                 self.aliases[run.id] = (alias, label)
         self.host, self.login = host, login
         super().__init__(("127.0.0.1", 0), Viewer)
-
-    def read(self, run):
-        """Join a verification of this same checkpoint, or start one."""
-        with self.reading:
-            read = self.reads.get(run.id)
-            if not read or not read.reusable(run):
-                read = self.reads[run.id] = Read(run)
-            return read
-
-    def forget_hidden(self, runs):
-        shown = {run.id for run, _ in runs.values()}
-        with self.reading:
-            self.reads = {key: read for key, read in self.reads.items() if key in shown}
 
     def visible(self):
         result = {}
@@ -415,6 +460,7 @@ def serve(cli, port, runs, *, expected_identity=None):
         raise ValueError(
             "Service account or address changed. Check authorization before reinstalling."
         )
+    registry.renumber()
     with LocalServer(runs, host, login) as server, mobile_registration.listener():
         backend = f"http://127.0.0.1:{server.server_port}"
         # The proxy owns a foreground Serve session. Stop it before releasing
