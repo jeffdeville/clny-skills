@@ -1,6 +1,7 @@
 """Serve the verified, reader-safe portion of registered work maps to this machine's Tailscale user."""
 
 import argparse
+from contextlib import nullcontext
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -9,11 +10,13 @@ import re
 import signal
 import subprocess
 import sys
-from threading import Thread
+from threading import Event, Lock, Thread
+import time
 from urllib.parse import urlsplit
 
 import mobile_registry as registry
 import mobile_registration
+import mobile_reports
 import recover
 
 
@@ -22,6 +25,123 @@ ASSETS = {
     "/mobile.css": ("mobile.css", "text/css"),
     "/mobile.js": ("mobile.js", "text/javascript"),
 }
+
+
+# The page allows 12 seconds for each request.
+LIST_WAIT = 3
+DETAIL_WAIT = 5
+# A slow result is kept for later polls while its checkpoint and local controls stay the same.
+KEEP_RESULT = 600
+KEEP_FAILURE = 15
+CONTROLS = (
+    "index.json",
+    "control.json",
+    "review.json",
+    "checkpoint.md",
+    "recovery.head",
+    "costs.md",
+    ".recovery-writer",
+    "../SHA256SUMS",
+)
+INVALID = (
+    OSError,
+    ValueError,
+    TypeError,
+    KeyError,
+    RuntimeError,
+    AttributeError,
+    IndexError,
+    OverflowError,
+)
+
+
+def controls(run):
+    """Notice a moved journal or an edited hold without reading the history again."""
+    if not registry.matches(run.root, run.expected):
+        raise ValueError("run replaced")
+    state = []
+    for name in CONTROLS:
+        try:
+            info = (run.root / name).stat()
+            state.append((info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
+        except FileNotFoundError:
+            state.append(None)
+    return state
+
+
+class Reads:
+    """Verify runs away from the request, so a large journal cannot hold up the others."""
+
+    def __init__(self):
+        self.lock = Lock()
+        self.large = Lock()  # Journals that were slow last time take turns.
+        self.slow = set()
+        self.current = {}
+
+    def get(self, run):
+        """Join a verification of this same checkpoint, or start one."""
+        try:
+            state = controls(run)
+        except INVALID:
+            state = None
+        with self.lock:
+            read = self.current.get(run.id)
+            if not read or read.run != run or read.state != state:
+                read = self.current[run.id] = Read(run, state, previous=read)
+                Thread(target=self.verify, args=(read,), daemon=True).start()
+            return read
+
+    def verify(self, read):
+        key = read.run.id
+        # Never verify two checkpoints of one run together, and skip those already superseded.
+        if read.previous:
+            read.previous.done.wait()
+            read.previous = None
+        started = time.monotonic()
+        try:
+            with self.large if key in self.slow else nullcontext():
+                started = time.monotonic()
+                read.skipped = self.current.get(key) is not read
+                if not read.skipped:
+                    read.data = verified_map(read.run)
+        except Exception:
+            # Keep no traceback. It would hold the whole decoded journal in memory.
+            pass
+        slow = time.monotonic() - started >= LIST_WAIT
+        with self.lock:
+            if slow:
+                self.slow.add(key)
+            elif read.data:
+                self.slow.discard(key)
+            # A quick read is dropped at once, so every request verifies again.
+            if not slow:
+                self.drop(read)
+        read.done.set()
+        if slow:
+            time.sleep(KEEP_RESULT if read.data else KEEP_FAILURE)
+            with self.lock:
+                self.drop(read)
+
+    def drop(self, read):
+        if self.current.get(read.run.id) is read:
+            del self.current[read.run.id]
+
+    def keep_only(self, shown):
+        with self.lock:
+            self.current = {k: v for k, v in self.current.items() if k in shown}
+
+
+class Read:
+    def __init__(self, run, state, previous=None):
+        self.run, self.state, self.previous = run, state, previous
+        self.data = None
+        self.skipped = False
+        self.done = Event()
+
+    def result(self):
+        if self.data is None:
+            raise ValueError("run could not be verified")
+        return self.data
 
 
 def select(record, names):
@@ -126,15 +246,15 @@ def phone_view(view, revision):
     )
 
 
-def read_map(run):
+def verified_map(run):
     root, expected = run.root, run.expected
     # Re-read with the first receipt pinned. Refuse mixed generations, including
     # a changed control file or local report with an unchanged history head.
-    if registry.identity(root) != expected:
+    if not registry.matches(root, expected):
         raise ValueError("run replaced")
     first = recover.review_view(root, run.receipt)
     second = recover.review_view(root, run.receipt)
-    if first != second or registry.identity(root) != expected:
+    if first != second or not registry.matches(root, expected):
         raise ValueError("work changed during read")
     view, revision, policy, effects = second
     data = phone_view(view, revision)
@@ -146,23 +266,26 @@ def read_map(run):
             or data.get("tracking", {}).get("pending")
         ):
             data["unsettled"] = True
-    return data
+    # Recovery binds each local change source to a digest. A changed source
+    # restricts its block. Never send these host-only names to the browser.
+    sources = set()
+    if not data["restricted"] and not data.get("brief_pending"):
+        sources = {
+            change["source"]
+            for step in view["steps"]
+            for change in step.get("changes", [])
+            if "source" in change
+        }
+    return data, sources
 
 
-def summary(key, run, label):
+def summary(key, run, label, read):
     item = dict(id=key, project=run.project, projectName=run.name)
+    if read.skipped or not read.done.is_set():
+        return dict(item, label="Large run", state="Checking")
     try:
-        data = read_map(run)
-    except (
-        OSError,
-        ValueError,
-        TypeError,
-        KeyError,
-        RuntimeError,
-        AttributeError,
-        IndexError,
-        OverflowError,
-    ):
+        data, _ = read.result()
+    except INVALID:
         return dict(item, label="Unavailable run", state="Unavailable")
     if data["restricted"]:
         return dict(item, label="Work map", state="Restricted", at=data["at"])
@@ -201,7 +324,7 @@ class Viewer(BaseHTTPRequestHandler):
     def send_error(self, code, *args):
         self.reply(code, "text/plain", b"Unavailable")
 
-    def reply(self, code, content_type, content):
+    def reply(self, code, content_type, content, *, report=False):
         self.send_response(code)
         self.send_header("Content-Type", content_type + "; charset=utf-8")
         self.send_header("Content-Length", str(len(content)))
@@ -211,12 +334,43 @@ class Viewer(BaseHTTPRequestHandler):
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+            mobile_reports.POLICY
+            if report
+            else "frame-src 'self'; default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
             "frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         )
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(content)
+
+    def run_page(self, runs, key, report_id=None):
+        run, _ = runs[key]
+        approvals = mobile_reports.approved(run)
+        read = self.server.reads.get(run)
+        ready = read.done.wait(DETAIL_WAIT) and not read.skipped
+        if not ready and report_id:
+            return self.send_error(503)
+        data, sources = read.result() if ready else (dict(checking=True), set())
+        if report_id:
+            row = next((r for r in approvals if r["id"] == report_id), None)
+            if not row or row["source"] not in sources:
+                return self.send_error(404)
+            content = mobile_reports.load(run, sources, row)
+        else:
+            # A kept result is shared between requests. Never change it in place.
+            if ready:
+                reports = [
+                    select(r, "id title") for r in approvals if r["source"] in sources
+                ]
+                data = dict(data, registration=run.id, reports=reports)
+            content = json.dumps(data, allow_nan=False).encode()
+        if (
+            self.server.visible().get(key) != runs[key]
+            or mobile_reports.approved(run) != approvals
+        ):
+            return self.send_error(404)
+        kind = "text/html" if report_id else "application/json"
+        return self.reply(200, kind, content, report=bool(report_id))
 
     def do_GET(self):
         host = self.server.host
@@ -236,7 +390,12 @@ class Viewer(BaseHTTPRequestHandler):
         try:
             runs = self.server.visible()
             if self.path == "/api/runs":
-                items = [summary(key, *pair) for key, pair in runs.items()]
+                self.server.reads.keep_only({run.id for run, _ in runs.values()})
+                reads = {key: self.server.reads.get(run) for key, (run, _) in runs.items()}
+                deadline = time.monotonic() + LIST_WAIT
+                for read in reads.values():
+                    read.done.wait(max(0, deadline - time.monotonic()))
+                items = [summary(key, *pair, reads[key]) for key, pair in runs.items()]
                 current = self.server.visible()
                 data = dict(
                     runs=[
@@ -249,23 +408,17 @@ class Viewer(BaseHTTPRequestHandler):
                 self.path.startswith("/api/runs/")
                 and (key := self.path.removeprefix("/api/runs/")) in runs
             ):
-                run, _ = runs[key]
-                data = dict(read_map(run), registration=run.id)
-                if self.server.visible().get(key) != runs[key]:
-                    return self.send_error(404)
+                return self.run_page(runs, key)
+            elif (
+                (match := re.fullmatch(r"/reports/([^/]+)/([a-f0-9]{32})", self.path))
+                and match[1] in runs
+                and self.headers.get_all("Sec-Fetch-Dest") == ["iframe"]
+                and self.headers.get_all("Sec-Fetch-Site") == ["same-origin"]
+            ):
+                return self.run_page(runs, match[1], match[2])
             else:
                 return self.send_error(404)
-        except (
-            OSError,
-            ValueError,
-            TypeError,
-            KeyError,
-            RuntimeError,
-            AttributeError,
-            IndexError,
-            OverflowError,
-            registry.sqlite3.Error,
-        ):
+        except (*INVALID, registry.sqlite3.Error):
             return self.send_error(503)
         self.reply(200, "application/json", json.dumps(data, allow_nan=False).encode())
 
@@ -275,6 +428,7 @@ class Viewer(BaseHTTPRequestHandler):
 class LocalServer(ThreadingHTTPServer):
     def __init__(self, runs, host, login):
         self.aliases = {}
+        self.reads = Reads()
         if runs:
             allowed = {r.root: r for r in registry.catalog().values()}
             for alias, (label, root) in runs.items():
@@ -282,7 +436,7 @@ class LocalServer(ThreadingHTTPServer):
                 if (
                     not run
                     or run.id in self.aliases
-                    or registry.identity(run.root) != run.expected
+                    or not registry.matches(run.root, run.expected)
                 ):
                     raise ValueError(
                         "Expected a distinct registered run for each alias"
@@ -352,6 +506,11 @@ def serve(cli, port, runs, *, expected_identity=None):
         raise ValueError(
             "Service account or address changed. Check authorization before reinstalling."
         )
+    try:
+        registry.renumber()
+    except registry.sqlite3.Error:
+        # Only older writers need the new numbers. Try again at the next start.
+        print("Could not record this restart's disk numbers.", file=sys.stderr)
     with LocalServer(runs, host, login) as server, mobile_registration.listener():
         backend = f"http://127.0.0.1:{server.server_port}"
         # The proxy owns a foreground Serve session. Stop it before releasing

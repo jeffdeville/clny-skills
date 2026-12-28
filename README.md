@@ -83,6 +83,12 @@ Codex checks out the catalog and plugin directories explicitly because the sourc
 
 In Claude Code open `/plugin`, select **Marketplaces → clny-skills** and turn auto-update on. Start a fresh session and invoke `/clny:clny-configure` in Claude Code or `$clny:clny-configure` in Codex. The [two-version walkthrough](evals/client-walkthrough/marketplace-updates.md) records the observed startup and background refresh behavior. A machine can keep its previous version while offline. Project-specific migration advice comes from the installed changelog when you next use a workflow.
 
+### Claude cloud sessions
+
+A plugin installed on a computer does not reach Claude Code cloud sessions. Those load the plugins enabled on your claude.ai account. On [claude.ai/customize/plugins](https://claude.ai/customize/plugins), select **Add → Add marketplace**, enter `jeffdeville/clny-skills` and add **clny**. Start a new cloud session to load it. The [root catalog](.claude-plugin/marketplace.json) on the default branch points that page at the published `marketplace` branch.
+
+Keep the install above on each computer as well. Project hooks can run the guidance recorder from that installed marketplace, and Claude Code loads the installed copy ahead of the account copy when both exist.
+
 ### Update the hosted viewer
 
 Marketplace updates leave the macOS login viewer on its own copy. When the [changelog](skills/clny-configure/references/changelog.md) calls for a viewer update, run [clny-update-viewer](skills/clny-update-viewer/README.md) on each host from the updated suite. Use `$clny:clny-update-viewer` in Codex or `/clny:clny-update-viewer` in Claude Code. A phone that only opens the bookmark needs no install.

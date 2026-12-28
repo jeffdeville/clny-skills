@@ -29,6 +29,14 @@ Viewer update: Run `clny-update-viewer` on each Mac hosting work maps before rec
 
 Acceptance: No project action. Projects without `review-lanes.yaml` keep their current review and proposal digests. To adopt lanes, ask Configure and review the [lane choices](../../clny-review-changes/references/review-lanes.md#choose-the-lanes-with-configure) with the owner. Continue existing adopted runs with their pinned writer. Manual installations need `clny-review-changes` beside `clny-deliver-outcome`.
 
+## 0.21.1 — 2026-12-28
+
+Blocking: no. The private viewer keeps showing projects after a Mac restarts with a different disk number. A large run no longer holds up the run list. It shows **Checking** while the viewer verifies it in the background. Checking operation status reads each evidence file once instead of once for every path through its dependencies. The page now separates a run it could not verify from a lost connection. The viewer can also display individually approved interactive HTML reports from a registered work map. A new checkpoint requires a new report approval.
+
+Viewer update: Run `clny-update-viewer` on each Mac hosting work maps after updating the skills. Projects hidden since a restart return without being enabled again. A run that recorded checkpoints while hidden can show Unavailable until its next checkpoint, because its registration was not updated. Check that the project list matches your Configure settings, that a large run opens and that a reviewed [interactive report](../../clny-deliver-outcome/mobile.md#read-an-interactive-report) displays. If the installed viewer came from an unreleased branch, compare its files first because the update replaces them.
+
+Acceptance: No project action. Existing permissions, registrations, bookmarks and journals keep working without changes. Approve each report separately on the host. Continue adopted runs with their pinned writer.
+
 ## 0.21.0 — 2026-12-27
 
 Blocking: no. Deliver Outcome extends the executive brief with optional owner mandate, reversibility status, unanchored judgment forks, blast-radius ranked blind spots and folded routine step counts on desktop and phone. While any judgment fork is unresolved, viewers withhold the agent's choice, rationale and top-level recommendation until the reader weighs in or explicitly reveals them. Discuss Work resolves claims, judgment forks and blind spots.

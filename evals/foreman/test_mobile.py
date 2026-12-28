@@ -8,8 +8,9 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 import sys
-from threading import Thread
+from threading import Event, Thread
 import unittest
 from unittest.mock import patch
 
@@ -90,15 +91,112 @@ class Phone(unittest.TestCase):
             response = client.getresponse()
             self.assertEqual(response.status, status)
             self.assertIn("no-store", response.headers["Cache-Control"])
-            self.assertIn(
-                "frame-ancestors 'none'", response.headers["Content-Security-Policy"]
-            )
+            report = status == 200 and path.startswith("/reports/")
+            policy = response.headers["Content-Security-Policy"]
+            if report:
+                self.assertIn("frame-ancestors 'self'", policy)
+                self.assertIn("sandbox allow-scripts;", policy)
+                self.assertIn("connect-src 'none'", policy)
+                self.assertIn("img-src data:", policy)
+            else:
+                self.assertIn("frame-ancestors 'none'", policy)
             if status == 200:
                 self.assertIn(
-                    "text/html" if path == "/" else "application/json",
+                    "text/html" if path == "/" or report else "application/json",
                     response.headers["Content-Type"],
                 )
             return response.read()
+
+    def report_fixture(self):
+        page = self.root / "catalog.html"
+        page.write_text(
+            "<!doctype html><title>Title counts</title><details>Results</details>"
+        )
+        self.spec["sources"] = {page.name: maps.recovery.sha(page)}
+        self.spec["steps"][0]["changes"][0]["source"] = page.name
+        self.record()
+        run = self.server.visible()["library"][0]
+        return page, [
+            sys.executable,
+            "-B",
+            str(maps.recovery.SKILL / "mobile_reports.py"),
+            "approve",
+            "--run",
+            run.id,
+            "--title",
+            "Counts",
+            "--head",
+            self.head,
+            "--source",
+            page.name,
+            "--sha256",
+            maps.recovery.sha(page),
+        ]
+
+    frame = (("Sec-Fetch-Dest", "iframe"), ("Sec-Fetch-Site", "same-origin"))
+
+    def test_only_explicit_approval_opens_a_report_and_removal_revokes_it(self):
+        page, command = self.report_fixture()
+        self.assertEqual(json.loads(self.request())["reports"], [])
+        for field, value in (
+            ("--source", "other.html"),
+            ("--sha256", "a" * 64),
+            ("--head", "b" * 64),
+        ):
+            bad = command.copy()
+            bad[bad.index(field) + 1] = value
+            self.assertEqual(subprocess.run(bad, capture_output=True).returncode, 2)
+        link = subprocess.check_output(command, text=True)
+        self.assertEqual(subprocess.check_output(command, text=True), link)
+        data = self.request()
+        self.assertNotIn(page.name.encode(), data)
+        (report,) = json.loads(data)["reports"]
+        self.assertEqual(report["title"], "Counts")
+        self.assertTrue(link.strip().endswith("&report=" + report["id"]))
+        path = "/reports/library/" + report["id"]
+        self.request(path, status=404)
+        self.request(path, extra=self.frame, login=None, status=403)
+        self.request(path.replace("library", "other"), extra=self.frame, status=404)
+        self.assertIn(b"Title counts", self.request(path, extra=self.frame))
+        subprocess.check_call(command[:3] + ["remove", report["id"]])
+        self.request(path, extra=self.frame, status=404)
+        self.assertEqual(json.loads(self.request())["reports"], [])
+
+    def test_source_drift_and_later_checkpoints_retire_approved_reports(self):
+        page, command = self.report_fixture()
+        subprocess.check_output(command)
+        path = "/reports/library/" + json.loads(self.request())["reports"][0]["id"]
+        original = page.read_bytes()
+        page.write_text("Changed")
+        self.assertEqual(json.loads(self.request())["reports"], [])
+        self.request(path, extra=self.frame, status=404)
+        page.write_bytes(original)
+        self.spec["steps"][0]["what"] = "New count"
+        self.record()
+        self.assertEqual(json.loads(self.request())["reports"], [])
+        self.request(path, extra=self.frame, status=404)
+        self.spec["withheld"] = ["audit-1"]
+        self.record()
+        command[command.index("--head") + 1] = self.head
+        self.assertEqual(subprocess.run(command, capture_output=True).returncode, 2)
+
+    def test_hide_during_report_read_withdraws_the_response(self):
+        _, command = self.report_fixture()
+        subprocess.check_output(command)
+        path = "/reports/library/" + json.loads(self.request())["reports"][0]["id"]
+        load = mobile.mobile_reports.load
+
+        def withdraw(*args):
+            content = load(*args)
+            self.configure("disable")
+            return content
+
+        with patch.object(mobile.mobile_reports, "load", side_effect=withdraw):
+            self.request(path, extra=self.frame, status=404)
+        with mobile.registry.database() as db:
+            self.assertEqual(
+                db.execute("SELECT count(*) FROM reports").fetchone()[0], 0
+            )
 
     def test_required_owner_and_known_routes_only(self):
         self.assertEqual(self.server.server_address[0], "127.0.0.1")
@@ -217,6 +315,250 @@ class Phone(unittest.TestCase):
         original = self.root.rename(self.root.with_name("old"))
         shutil.copytree(original, self.root)
         self.assertEqual(self.request(status=503), b"Unavailable")
+
+    def renumber_disk(self):
+        """Record the device numbers of an earlier boot. The directories and their inodes are unchanged."""
+        with closing(mobile.registry.sqlite3.connect(mobile.registry.home() / "projects.sqlite3")) as db:
+            tables = {"projects": ("location", "output"), "runs": ("location",)}
+            if mobile.registry.has_pointers(db):
+                tables["pointers"] = ("location",)
+            for table, columns in tables.items():
+                for column in columns:
+                    db.execute(
+                        f"UPDATE {table} SET {column}='999' || substr({column}, instr({column}, ':'))"
+                    )
+            db.commit()
+
+    def test_restart_with_a_new_disk_number_keeps_projects_and_registrations(self):
+        (before,) = mobile.registry.catalog()
+        self.renumber_disk()
+        self.assertEqual(self.configure("status")["runs"], str(self.runs))
+        self.assertEqual(json.loads(self.request())["head"], self.head)
+        self.adopt()
+        self.change("--record", "Continue after the restart")
+        self.assertEqual(list(mobile.registry.catalog()), [before])
+        self.assertEqual(json.loads(self.request())["head"], self.head)
+
+    def test_restart_keeps_an_external_pointer_and_still_rejects_a_moved_journal(self):
+        base = self.project / "research"
+        base.mkdir()
+        with (
+            patch.object(tempfile, "tempdir", str(base)),
+            patch.dict(os.environ, CLNY_MOBILE_GRANT=self.runs.name),
+        ):
+            maps.WorkMap.setUp(self)
+            before = set(mobile.registry.catalog())
+            self.assertEqual(len(before), 2)
+            self.renumber_disk()
+            self.adopt()
+            self.assertEqual(set(mobile.registry.catalog()), before)
+            moved = self.root.rename(self.root.with_name("moved"))
+            with self.assertRaises(ValueError):
+                mobile.registry.publish_pointer(
+                    moved, self.project, self.runs.name, self.head
+                )
+
+    def slow_reader(self):
+        """Hold verification until released, with waits short enough to treat it as a large run."""
+        release = Event()
+        self.addCleanup(release.set)
+        read = mobile.verified_map
+        calls = []
+
+        def verify(run):
+            calls.append(run.receipt)
+            release.wait(10)
+            return read(run)
+
+        for name, value in dict(LIST_WAIT=0.05, DETAIL_WAIT=0.05).items():
+            change = patch.object(mobile, name, value)
+            change.start()
+            self.addCleanup(change.stop)
+        change = patch.object(mobile, "verified_map", side_effect=verify)
+        change.start()
+        self.addCleanup(change.stop)
+        return release, calls
+
+    def current_read(self):
+        (read,) = self.server.reads.current.values()
+        return read
+
+    def finish(self, release):
+        read = self.current_read()
+        release.set()
+        self.assertTrue(read.done.wait(4))
+        return read
+
+    def test_kept_result_serves_reports_without_verifying_again(self):
+        page, command = self.report_fixture()
+        subprocess.check_output(command)
+        release, calls = self.slow_reader()
+        self.assertEqual(json.loads(self.request()), {"checking": True})
+        self.finish(release)
+        for _ in range(2):
+            (report,) = json.loads(self.request())["reports"]
+        path = "/reports/library/" + report["id"]
+        self.assertIn(b"Title counts", self.request(path, extra=self.frame))
+        self.assertEqual(len(calls), 1)
+        page.write_text("Changed")
+        self.request(path, extra=self.frame, status=503)
+        subprocess.check_call(command[:3] + ["remove", report["id"]])
+        self.assertEqual(json.loads(self.request())["reports"], [])
+        self.request(path, extra=self.frame, status=404)
+
+    def test_large_run_does_not_hold_up_the_list_and_is_collected_later(self):
+        release, calls = self.slow_reader()
+        (item,) = json.loads(self.request("/api/runs"))["runs"]
+        self.assertEqual(item["state"], "Checking")
+        self.assertEqual(json.loads(self.request()), {"checking": True})
+        self.finish(release)
+        self.assertEqual(json.loads(self.request())["head"], self.head)
+        (item,) = json.loads(self.request("/api/runs"))["runs"]
+        self.assertEqual(item["state"], "Open")
+        self.assertEqual(len(calls), 1)
+
+    def test_kept_result_stops_at_a_new_checkpoint_or_withdrawn_access(self):
+        release, _ = self.slow_reader()
+        self.request()
+        kept = self.finish(release)
+        release.clear()
+        self.journal["summary"] = "A newer checkpoint"
+        self.record()
+        self.assertEqual(json.loads(self.request()), {"checking": True})
+        self.assertIsNot(self.current_read(), kept)
+        self.finish(release)
+        self.assertEqual(json.loads(self.request())["head"], self.head)
+        self.configure("disable")
+        self.request(status=404)
+        self.assertEqual(json.loads(self.request("/api/runs")), {"runs": []})
+        self.assertFalse(self.server.reads.current)
+
+    def test_kept_result_stops_when_local_controls_or_the_directory_change(self):
+        release, _ = self.slow_reader()
+        self.request()
+        self.finish(release)
+        self.request()
+        index = self.root / "index.json"
+        original = index.read_bytes()
+        index.write_bytes(original + b" ")
+        release.clear()
+        self.assertEqual(json.loads(self.request()), {"checking": True})
+        self.finish(release)
+        self.request()
+        self.root.rename(self.root.with_name("moved"))
+        (run,) = mobile.registry.catalog().values()
+        read = self.server.reads.get(run)
+        self.assertTrue(read.done.wait(4))
+        with self.assertRaises(ValueError):
+            read.result()
+
+    def test_superseded_verifications_wait_their_turn_and_are_skipped(self):
+        release, calls = self.slow_reader()
+        self.request()
+        for number in range(3):
+            self.journal["summary"] = f"Checkpoint {number}"
+            self.record()
+            self.request()
+        self.assertEqual(len(calls), 1)
+        self.finish(release)
+        self.assertEqual(json.loads(self.request())["head"], self.head)
+        self.assertEqual(set(calls[1:]), {self.head})
+
+    def test_superseded_read_still_checks_and_keeps_its_large_mark(self):
+        (run,) = mobile.registry.catalog().values()
+        reads = self.server.reads
+        reads.slow.add(run.id)
+        read = mobile.Read(run, None)
+        reads.verify(read)
+        self.assertTrue(read.skipped)
+        self.assertIn(run.id, reads.slow)
+        self.assertEqual(mobile.summary("a", run, None, read)["state"], "Checking")
+        with patch.object(reads, "get", return_value=read):
+            self.assertEqual(json.loads(self.request()), {"checking": True})
+
+    def test_pending_writer_stops_a_kept_result(self):
+        (run,) = mobile.registry.catalog().values()
+        before = mobile.controls(run)
+        (self.root / ".recovery-writer").mkdir()
+        self.assertNotEqual(mobile.controls(run), before)
+
+    def test_failed_or_expired_reads_release_the_journal(self):
+        release, _ = self.slow_reader()
+        with (
+            patch.object(mobile, "KEEP_FAILURE", 0.1),
+            patch.object(mobile, "verified_map", side_effect=ValueError("changed")),
+            patch.object(mobile, "LIST_WAIT", 0),
+        ):
+            (run,) = mobile.registry.catalog().values()
+            read = self.server.reads.get(run)
+            self.assertTrue(read.done.wait(4))
+            self.assertFalse(
+                [v for v in vars(read).values() if isinstance(v, BaseException)]
+            )
+            with self.assertRaises(ValueError):
+                read.result()
+            for _ in range(100):
+                if not self.server.reads.current:
+                    break
+                time.sleep(0.02)
+            self.assertFalse(self.server.reads.current)
+
+    def test_viewer_start_records_new_device_numbers_for_pinned_writers(self):
+        def stored():
+            with closing(
+                mobile.registry.sqlite3.connect(mobile.registry.home() / "projects.sqlite3")
+            ) as db:
+                return (
+                    db.execute("SELECT location, output FROM projects").fetchall()
+                    + db.execute("SELECT location, receipt FROM runs").fetchall()
+                )
+
+        before = stored()
+        self.renumber_disk()
+        self.assertNotEqual(stored(), before)
+        mobile.registry.renumber()
+        self.assertEqual(stored(), before)
+
+    def test_replacing_an_old_path_does_not_free_a_moved_project(self):
+        old = self.project / "old"
+        old.mkdir()
+        self.configure("enable", old)
+        moved = old.rename(self.project / "moved")
+        old.mkdir()
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.configure("enable", moved)
+
+    def test_shared_evidence_is_hashed_once_per_verification(self):
+        report = self.root / "shared.md"
+        report.write_text("Approved evidence")
+        sources = {"shared.md": mobile.recover.fingerprint(self.root, "shared.md")}
+        operation = dict(sources=sources, state="ready", cost_cents=0)
+        tasks = {
+            f"op-{n}": dict(
+                operation,
+                assignment=f"index-{n}",
+                depends_on=[f"op-{k}" for k in range(n)],
+            )
+            for n in range(6)
+        }
+        rows = [dict(id=f"index-{n}", parent=None, end=None) for n in range(6)]
+        effects = {
+            key: dict(task, **{"return": sources}) for key, task in tasks.items()
+        }
+        policy = dict(operations=tasks, holds=[], remaining_cents=0, state="active")
+        with patch.object(
+            mobile.recover, "fingerprint", wraps=mobile.recover.fingerprint
+        ) as hashed:
+            statuses = mobile.recover.classify(
+                self.root, {"iterations": rows}, policy, effects, {}
+            )
+            self.assertEqual(set(statuses.values()), {"returned"})
+            self.assertEqual(hashed.call_count, 1)
+        report.write_text("Changed evidence")
+        statuses = mobile.recover.classify(
+            self.root, {"iterations": rows}, policy, effects, {}
+        )
+        self.assertNotIn("returned", statuses.values())
 
     def test_visibility_change_expires_alias_and_preserves_local_journal(self):
         self.assertEqual(self.configure("enable")["runs"], str(self.runs))
@@ -549,14 +891,14 @@ class Phone(unittest.TestCase):
             self.assertFalse(mobile.registry.catalog())
 
     def test_inflight_hide_drops_metadata_and_rejects_detail(self):
-        read = mobile.read_map
+        read = mobile.verified_map
 
         def withdraw(*args):
             data = read(*args)
             self.configure("disable")
             return data
 
-        with patch.object(mobile, "read_map", side_effect=withdraw):
+        with patch.object(mobile, "verified_map", side_effect=withdraw):
             self.assertEqual(json.loads(self.request("/api/runs")), {"runs": []})
         self.request(PATH, status=404)
 

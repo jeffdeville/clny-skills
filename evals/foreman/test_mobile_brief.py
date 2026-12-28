@@ -5,7 +5,6 @@ from pathlib import Path
 from types import SimpleNamespace
 import sys
 import unittest
-from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills/clny-deliver-outcome"))
 import mobile
@@ -28,8 +27,10 @@ class PhoneBrief(unittest.TestCase):
 
     def listed_state(self, data):
         run = SimpleNamespace(project="catalog", name="Library")
-        with patch.object(mobile, "read_map", return_value=data):
-            return mobile.summary("demo", run, None)["state"]
+        read = mobile.Read(run, None)
+        read.data = data, set()
+        read.done.set()
+        return mobile.summary("demo", run, None, read)["state"]
 
     def test_reviewed_brief_excludes_local_bindings_at_every_level(self):
         brief = dict(self.brief, digest="private", review=dict(self.brief["review"], digest="private"),
