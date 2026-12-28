@@ -3,7 +3,7 @@ name: clny-update-viewer
 description: >-
   Check or update an existing private CLNY work map viewer on this Mac after a skills upgrade. Use for an outdated Tailscale phone view, missing executive briefs after an upgrade, or a viewer update notice. Preserve the account, address, port, registry and project access.
 metadata:
-  version: "0.24.1"
+  version: "0.25.0"
   status: draft
 ---
 
