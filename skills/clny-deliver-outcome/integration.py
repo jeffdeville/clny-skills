@@ -110,6 +110,18 @@ def summarize(blocks, owners, selected, git):
     )
 
 
+def line_review_stops(lanes, selected, blocks):
+    """A Lane 3 proposal needs each selected block's approval to state that a person read every line."""
+    if not lanes or lanes["lane"] < 3:
+        return []
+    paths = ", ".join(f["path"] for f in lanes["files"] if f["lane"] == 3)
+    return [
+        f"Lane 3, record a line-by-line human approval for {key} ({paths})"
+        for key in selected
+        if (blocks[key]["decisions"] or [{}])[-1].get("review") != "line-by-line"
+    ]
+
+
 def proposal(args, view, revision, policy):
     from merge_preview import preview
 
@@ -174,6 +186,7 @@ def proposal(args, view, revision, policy):
             approvals[key] = last
         else:
             report["stops"].append("Review " + key + " for this scope")
+    report["stops"] += line_review_stops(git.get("lanes"), selected, blocks)
     return dict(
         receipt=view["head"],
         proposal=operation,

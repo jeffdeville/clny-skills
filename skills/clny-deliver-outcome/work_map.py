@@ -233,7 +233,8 @@ def validate_decisions(step, seen):
         keys = "id kind by at source reason scope"
         if choice.get("kind") == "approve":
             keys += " proposal"
-        fields(choice, required=keys)
+        fields(choice, required=keys, optional="review" if choice.get("kind") == "approve" else "")
+        require(choice.get("review") in (None, "line-by-line"), "unknown review depth")
         require(all(map(text, choice.values())), "incomplete decision")
         require(choice["kind"] in ("accept", "approve", "revoke"), "unknown decision")
         require(choice["id"] not in seen, "reuse the existing decision")

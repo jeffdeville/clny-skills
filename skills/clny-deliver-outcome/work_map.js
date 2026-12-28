@@ -379,6 +379,7 @@ function decisionHistory(step) {
         (d) =>
           '<div class="decision"><b>' +
           labels[d.kind] +
+          (d.review ? " · read line by line" : "") +
           "</b> · " +
           (d.current ? "Scope matches" : "Stale or superseded") +
           "<small>" +

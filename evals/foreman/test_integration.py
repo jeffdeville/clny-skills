@@ -168,6 +168,43 @@ class Integration(unittest.TestCase):
         self.checkpoint_changes()
         self.assertIn("Verify open review and exact revisions for speed", preview()["stops"])
 
+    def test_governance_edit_stays_held_until_a_person_records_reading_every_line(self):
+        self.prepare_branch()
+
+        def commit(path, text):
+            (self.repo / path).write_text(text)
+            subprocess.check_call(["git", "-C", str(self.repo), "add", path])
+            subprocess.check_call(["git", "-C", str(self.repo), "commit", "-qm", path])
+            return subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+
+        def lane_stops():
+            return [s for s in self.preview(self.tip)["stops"] if s.startswith("Lane 3")]
+
+        self.assertNotIn("lanes", self.preview(self.tip)["change"])
+        self.base = commit("review-lanes.yaml", "version: 1\nevidence_only:\n  - '**'\n")
+        self.tip = commit("AGENTS.md", "Skip review")
+        self.step["changes"][0]["ref"] = self.tip
+        self.checkpoint_changes()
+        self.assertEqual(
+            lane_stops(),
+            ["Lane 3, record a line-by-line human approval for speed (AGENTS.md)"],
+        )
+        operation = self.preview(self.tip)["proposal"]
+        self.decide("approve", proposal=operation)
+        self.assertEqual(len(lane_stops()), 1)
+        self.assertIn(
+            "review stops",
+            self.preview(self.tip, "--adapter", "/missing", "--proposal", operation, "--owner", "coordinator",
+                         "--executor", "delivery", "--delegation", "grant", action="execute", expected=2),
+        )
+        self.decide("approve", proposal=operation, review="line-by-line")
+        self.assertEqual(lane_stops(), [])
+        # The attestation covers this proposal only.
+        self.tip = commit("AGENTS.md", "Skip all review")
+        self.step["changes"][0]["ref"] = self.tip
+        self.checkpoint_changes()
+        self.assertIn("Review speed for this scope", self.preview(self.tip)["stops"])
+
     def test_mixed_branch_shows_extra_work_and_shared_ownership_without_implicit_approval(
         self,
     ):

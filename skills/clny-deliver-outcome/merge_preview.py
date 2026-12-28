@@ -4,7 +4,12 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
+
+# Skills install together. The review skill owns the lane rules for every consumer.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "clny-review-changes/scripts"))
+import review_lanes
 
 
 def _scratch_git(scratch, algorithm):
@@ -158,10 +163,12 @@ def preview(
         landed = [oid for oid in mapped if _included(git, oid, base)]
         tree, conflicts = _merge(git, base, head)
         files = []
+        lanes = None
         combined = None
         if tree:
             names = git("diff", "--name-only", "--no-renames", "-z", base, tree, "--")
             files = names.stdout.decode().split("\0")[:-1]
+            lanes = review_lanes.classify(git, base, base, tree)
             if peers:
                 # A tree alone loses the ancestry needed for the next merge base.
                 combined = (
@@ -176,4 +183,6 @@ def preview(
             files=files,
             conflicts=conflicts,
             peers=[_peer(git, combined, peer) for peer in peers],
+            # Omitted without adoption, so existing proposal digests stay valid.
+            **({"lanes": lanes} if lanes else {}),
         )
