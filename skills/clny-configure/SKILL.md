@@ -3,7 +3,7 @@ name: clny-configure
 description: >-
   Use when establishing, auditing, or maintaining a repository's guidance hierarchy, including the charter of what the repository is responsible for, its entry point, architecture rules, component guides, and validation instructions, or reconciling that guidance with a proposed or completed change. Controls which projects are visible in the private mobile viewer. Interviews the owner about the repository's standing responsibilities. Not for interviews about a specific change, implementation task decomposition, or changing application behavior. Repository workflow: rerun across the project or investigate a named guidance gap; the change workflow reads what it maintains.
 metadata:
-  version: "0.25.0"
+  version: "0.24.1"
   status: "draft"
 ---
 
@@ -63,10 +63,6 @@ Use the [installed component catalog](references/guides/README.md). For each ado
 Apply the [planning record contract](references/planning-records.md) during setup, reassessment and focused work on tracking or delegation. Name the authoritative tracker, decision locations, publication rules and retention of execution records. Follow one existing item or template through both entry points. Can a replacement recover the accepted scope, check what changed and tell who may publish the next result? Reuse sufficient policy and resolve only material gaps. This check requires no live write or rehearsal.
 
 Treat “show this project on my phone” or “hide this project” as focused Configure requests. Use the [mobile visibility procedure](../clny-deliver-outcome/mobile.md#choose-visible-projects-with-clny-configure) and verify the result. Keep projects hidden by default. Only enable with explicit authority for the project, its display name, storage and audience. Respect private-register and export restrictions. Routine setup, upgrades and audits grant no access. For approved runs, return the current grant to the local coordinator. Check the exact journal before [enrolling an existing run in place](../clny-deliver-outcome/mobile.md#register-a-journal-in-place). Never scan for journals. Never check machine permissions or identifiers into the repository.
-
-## Offer review lanes
-
-When the owner reports skimmed reviews, agents author most changes or a named request asks for it, offer [review lanes](../clny-review-changes/references/review-lanes.md#choose-the-lanes-with-configure) under the Change and Exposure concerns. Adoption is the owner's decision. Draft the paths from the scan, then confirm what cannot be undone, who may approve Lane 3 and who audits Lane 1. Ask where the charter, holdout answers, prompts and the scripts behind agent hooks, Git hooks and CI live, and list any the built-in locks miss. Record a decline like any other charter decision. On reassessment, check that listed paths still exist and that new auth, billing, migration, route or agent instruction paths are covered.
 
 ## Preserve authority while reconciling facts
 

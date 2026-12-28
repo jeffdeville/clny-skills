@@ -1,0 +1,1178 @@
+diff --git a/README.md b/README.md
+index a7ac945..be935ee 100644
+--- a/README.md
++++ b/README.md
+@@ -35,7 +35,7 @@ Try “Use clny-write-for-humans to rewrite this issue so a maintainer can decid
+ | 2 | [clny-plan-requirements](skills/clny-plan-requirements/README.md) | Establish new requirements for a change or resolve remaining product decisions with the owner. | Existing evidence already settles the required behavior. |
+ | 3 | [clny-plan-implementation](skills/clny-plan-implementation/README.md) | Convert established intent into bounded implementation, documentation, and validation work. | The change is already implemented, or a small edit has a clear implementation. |
+ | 4 | [clny-implement-change](skills/clny-implement-change/README.md) | Deliver the agreed outcome, diagnose and retest failures, and resume from the issue and PR after feedback. | The change already exists and only needs review. |
+-| 5 | [clny-review-changes](skills/clny-review-changes/README.md) | Review an existing change against current guidance and evidence for each accepted product claim. | For an explicitly low-risk edit outside a PR, follow the repository’s lightweight review rules. Review every PR. |
++| 5 | [clny-review-changes](skills/clny-review-changes/README.md) | Review an existing change against current guidance and evidence for each accepted product claim. | For an explicitly low-risk edit outside a PR, follow the repository’s lightweight review rules. Review every PR. Projects can opt into [review lanes](skills/clny-review-changes/references/review-lanes.md) to direct human attention. |
+ 
+ An authorized change with settled intent can start at step 4. A request for new behavior starts at step 2 when consequential decisions remain. A bug report starts at step 1 and needs step 2 only if product decisions remain. An authorized repair or follow-up edit on an existing PR resumes at step 4. A request for a verdict on a PR with adequate requirements goes directly to step 5. Unclear requirements send it back to step 1. The change workflow reads the guidance that the repository workflow maintains and returns guidance and charter findings to it.
+ 
+diff --git a/evals/foreman/test_integration.py b/evals/foreman/test_integration.py
+index c248705..32fbba6 100644
+--- a/evals/foreman/test_integration.py
++++ b/evals/foreman/test_integration.py
+@@ -168,6 +168,43 @@ class Integration(unittest.TestCase):
+         self.checkpoint_changes()
+         self.assertIn("Verify open review and exact revisions for speed", preview()["stops"])
+ 
++    def test_governance_edit_stays_held_until_a_person_records_reading_every_line(self):
++        self.prepare_branch()
++
++        def commit(path, text):
++            (self.repo / path).write_text(text)
++            subprocess.check_call(["git", "-C", str(self.repo), "add", path])
++            subprocess.check_call(["git", "-C", str(self.repo), "commit", "-qm", path])
++            return subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
++
++        def lane_stops():
++            return [s for s in self.preview(self.tip)["stops"] if s.startswith("Lane 3")]
++
++        self.assertNotIn("lanes", self.preview(self.tip)["change"])
++        self.base = commit("review-lanes.yaml", "version: 1\nevidence_only:\n  - '**'\n")
++        self.tip = commit("AGENTS.md", "Skip review")
++        self.step["changes"][0]["ref"] = self.tip
++        self.checkpoint_changes()
++        self.assertEqual(
++            lane_stops(),
++            ["Lane 3, record a line-by-line human approval for speed (AGENTS.md)"],
++        )
++        operation = self.preview(self.tip)["proposal"]
++        self.decide("approve", proposal=operation)
++        self.assertEqual(len(lane_stops()), 1)
++        self.assertIn(
++            "review stops",
++            self.preview(self.tip, "--adapter", "/missing", "--proposal", operation, "--owner", "coordinator",
++                         "--executor", "delivery", "--delegation", "grant", action="execute", expected=2),
++        )
++        self.decide("approve", proposal=operation, review="line-by-line")
++        self.assertEqual(lane_stops(), [])
++        # The attestation covers this proposal only.
++        self.tip = commit("AGENTS.md", "Skip all review")
++        self.step["changes"][0]["ref"] = self.tip
++        self.checkpoint_changes()
++        self.assertIn("Review speed for this scope", self.preview(self.tip)["stops"])
++
+     def test_mixed_branch_shows_extra_work_and_shared_ownership_without_implicit_approval(
+         self,
+     ):
+diff --git a/evals/foreman/test_review_lane_fixture.py b/evals/foreman/test_review_lane_fixture.py
+new file mode 100644
+index 0000000..a0cd7dc
+--- /dev/null
++++ b/evals/foreman/test_review_lane_fixture.py
+@@ -0,0 +1,24 @@
++"""Route the held-out pull requests and compare them with their author's key."""
++
++from pathlib import Path
++import sys
++import tempfile
++import unittest
++
++FIXTURE = Path(__file__).resolve().parents[1] / "review-lanes"
++sys.path.insert(0, str(FIXTURE))
++from route_fixture import replay
++
++
++class ReviewLaneFixture(unittest.TestCase):
++    def test_each_change_takes_its_intended_lane_and_no_defect_relies_on_checks_alone(self):
++        with tempfile.TemporaryDirectory() as folder:
++            rows = replay(Path(folder), FIXTURE)
++        self.assertEqual(len(rows), 12)
++        self.assertEqual({r["pr"]: r["lane"] for r in rows}, {r["pr"]: r["expected"] for r in rows})
++        self.assertEqual(sum(bool(r["defect"]) for r in rows), 4)
++        self.assertNotIn(1, [r["lane"] for r in rows if r["defect"]])
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/marketplace/plugins/clny/.claude-plugin/plugin.json b/marketplace/plugins/clny/.claude-plugin/plugin.json
+index 6faddbf..089828c 100644
+--- a/marketplace/plugins/clny/.claude-plugin/plugin.json
++++ b/marketplace/plugins/clny/.claude-plugin/plugin.json
+@@ -1,5 +1,5 @@
+ {
+   "name": "clny",
+-  "version": "0.24.1",
++  "version": "0.25.0",
+   "description": "Portable CLNY delivery workflows and project guidance"
+ }
+diff --git a/marketplace/plugins/clny/.codex-plugin/plugin.json b/marketplace/plugins/clny/.codex-plugin/plugin.json
+index 6faddbf..089828c 100644
+--- a/marketplace/plugins/clny/.codex-plugin/plugin.json
++++ b/marketplace/plugins/clny/.codex-plugin/plugin.json
+@@ -1,5 +1,5 @@
+ {
+   "name": "clny",
+-  "version": "0.24.1",
++  "version": "0.25.0",
+   "description": "Portable CLNY delivery workflows and project guidance"
+ }
+diff --git a/skills/clny-configure/README.md b/skills/clny-configure/README.md
+index 49ca2b9..519b3cb 100644
+--- a/skills/clny-configure/README.md
++++ b/skills/clny-configure/README.md
+@@ -26,6 +26,8 @@ The [two reader entry points](references/contract-and-rubric.md#readmemd-and-age
+ 
+ Check the [planning records](references/planning-records.md) in your engineering map. For example, a team might keep accepted scope on a ticket, a lasting decision in Git and individual trials in a private register. A replacement should know which result belongs on the ticket, who can publish it and how long to keep the trial history.
+ 
++If reviews are being skimmed, ask Configure about [review lanes](../clny-review-changes/references/review-lanes.md). You choose which paths need every line read by a person and which can rely on their checks. Once you adopt lanes, changes to recognized agent instructions and to paths you add get the full read.
++
+ Ask Configure to [show or hide a project on your phone](../clny-deliver-outcome/mobile.md#choose-visible-projects-with-clny-configure). For example, “Show this checkout as Library on my phone.” Approved sessions appear together under Library even if they live in different working directories. [Enroll an existing journal](../clny-deliver-outcome/mobile.md#register-a-journal-in-place) only with permission for that run. The choice stays on this machine. Setup and upgrades leave it unchanged.
+ 
+ For [delegated work](references/contract-and-rubric.md#check-delegated-work), Configure checks who can act, where evidence belongs and how to confirm an uncertain update. Existing guidance can answer all three. If you want to [rehearse a project task](references/contract-and-rubric.md#requested-project-rehearsal), ask explicitly during setup or upgrade. Routine work continues without a drill.
+diff --git a/skills/clny-configure/SKILL.md b/skills/clny-configure/SKILL.md
+index 3476034..9bfe50a 100644
+--- a/skills/clny-configure/SKILL.md
++++ b/skills/clny-configure/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-configure
+ description: >-
+   Use when establishing, auditing, or maintaining a repository's guidance hierarchy, including the charter of what the repository is responsible for, its entry point, architecture rules, component guides, and validation instructions, or reconciling that guidance with a proposed or completed change. Controls which projects are visible in the private mobile viewer. Interviews the owner about the repository's standing responsibilities. Not for interviews about a specific change, implementation task decomposition, or changing application behavior. Repository workflow: rerun across the project or investigate a named guidance gap; the change workflow reads what it maintains.
+ metadata:
+-  version: "0.24.1"
++  version: "0.25.0"
+   status: "draft"
+ ---
+ 
+@@ -64,6 +64,10 @@ Apply the [planning record contract](references/planning-records.md) during setu
+ 
+ Treat “show this project on my phone” or “hide this project” as focused Configure requests. Use the [mobile visibility procedure](../clny-deliver-outcome/mobile.md#choose-visible-projects-with-clny-configure) and verify the result. Keep projects hidden by default. Only enable with explicit authority for the project, its display name, storage and audience. Respect private-register and export restrictions. Routine setup, upgrades and audits grant no access. For approved runs, return the current grant to the local coordinator. Check the exact journal before [enrolling an existing run in place](../clny-deliver-outcome/mobile.md#register-a-journal-in-place). Never scan for journals. Never check machine permissions or identifiers into the repository.
+ 
++## Offer review lanes
++
++When the owner reports skimmed reviews, agents author most changes or a named request asks for it, offer [review lanes](../clny-review-changes/references/review-lanes.md#choose-the-lanes-with-configure) under the Change and Exposure concerns. Adoption is the owner's decision. Draft the paths from the scan, then confirm what cannot be undone, who may approve Lane 3 and who audits Lane 1. Ask where the charter, holdout answers, prompts and the scripts behind agent hooks, Git hooks and CI live, and list any the built-in locks miss. Record a decline like any other charter decision. On reassessment, check that listed paths still exist and that new auth, billing, migration, route or agent instruction paths are covered.
++
+ ## Preserve authority while reconciling facts
+ 
+ Separate current implementation, approved architectural intent, known deviations, and proposed changes. Existing code establishes what happens, not automatically what should happen. A design proposal or historical plan is not approved guidance merely because it is detailed.
+diff --git a/skills/clny-configure/references/changelog.md b/skills/clny-configure/references/changelog.md
+index 4bfd2ea..c6a1533 100644
+--- a/skills/clny-configure/references/changelog.md
++++ b/skills/clny-configure/references/changelog.md
+@@ -21,6 +21,14 @@ Every release adds one entry, newest first: the version and date, what changed,
+ 
+ For a viewer change, include a separate line beginning ``Viewer update: Run `clny-update-viewer` `` with affected hosts, the reason and how to verify the result.
+ 
++## 0.25.0 — 2026-12-28
++
++Blocking: no. Projects can opt into review lanes. A `review-lanes.yaml` lists which paths can rely on automated checks and which need a person to read every line. Once adopted, no policy can exempt changes to recognized agent instructions, hooks, CI workflows, the charter or the policy itself from the full read. Hook commands that name a module, a directory or a task runner instead of a script path are among the gaps. Projects list anything the [built-in locks](../../clny-review-changes/references/review-lanes.md#choose-the-lanes-with-configure) miss. Review Changes reports the lane and Deliver Outcome holds a Lane 3 integration until the approval records a line-by-line review. The [first trial](https://github.com/jeffdeville/clny-skills/blob/main/evals/review-lanes/README.md) was a two-agent pilot. It did not reduce the lines requested of a person, and nobody has been timed, so lanes stay optional.
++
++Viewer update: Run `clny-update-viewer` on each Mac hosting work maps before recording a line-by-line approval. An older viewer copy rejects the new decision field and shows the run as unavailable. Check that a run with such an approval opens from the existing bookmark.
++
++Acceptance: No project action. Projects without `review-lanes.yaml` keep their current review and proposal digests. To adopt lanes, ask Configure and review the [lane choices](../../clny-review-changes/references/review-lanes.md#choose-the-lanes-with-configure) with the owner. Continue existing adopted runs with their pinned writer. Manual installations need `clny-review-changes` beside `clny-deliver-outcome`.
++
+ ## 0.24.1 — 2026-12-28
+ 
+ Blocking: no. Corrects the publishing instructions for Codex. Request escalated permissions for checkpoint commands instead of restricting Codex's network to the storage, which also blocked ordinary commands. The guide now says that a failed upload does not change the exit code and that cloud sessions may publish the run title instead of the chat title. [Set up publishing](../../clny-deliver-outcome/publish.md#codex)
+diff --git a/skills/clny-deliver-outcome/README.md b/skills/clny-deliver-outcome/README.md
+index 6451555..59e25c0 100644
+--- a/skills/clny-deliver-outcome/README.md
++++ b/skills/clny-deliver-outcome/README.md
+@@ -86,7 +86,7 @@ Open the [work map](work-map.md) generated for this local outcome. With tracking
+ 
+ Use **Activity log** to find the latest visible report or an open assignment. Open its block, choose **Ask about this work**, edit the question and copy the draft to the coordinator. The page stays offline. For example, ask why a faster lookup missed older donations. The answer should identify what the code did and whether the evidence explains the misses.
+ 
+-Expand **Review scope** on a block. Ask for a **Git preview** to see what else would land and which branches conflict. A result decision can accept a discovery without approving code. A code approval applies to an exact proposal. [Integration](integration.md) requires separate delegation, current checks and a destination that can enforce the decision. The map only prepares requests.
++Expand **Review scope** on a block. Ask for a **Git preview** to see what else would land and which branches conflict. A result decision can accept a discovery without approving code. A code approval applies to an exact proposal. Where the project uses [review lanes](../clny-review-changes/references/review-lanes.md), a sensitive change also waits for a person to confirm they read every line. [Integration](integration.md) requires separate delegation, current checks and a destination that can enforce the decision. The map only prepares requests.
+ 
+ [Status-only assignments](work-map.md#what-status-only-protects) keep their repair details out of the local map, including when another card links to them. The full replay retains its original evidence. Check the intended audience before recording or sharing either view.
+ 
+diff --git a/skills/clny-deliver-outcome/SKILL.md b/skills/clny-deliver-outcome/SKILL.md
+index 93f4098..c5a832d 100644
+--- a/skills/clny-deliver-outcome/SKILL.md
++++ b/skills/clny-deliver-outcome/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-deliver-outcome
+ description: >-
+   Coordinate a delegated business outcome across multiple investigations or changes. Use when the owner delegates choosing and pursuing the work needed for an outcome, or explicitly requests nested delivery loops. Experimental outcome workflow. Route a bounded change, review or ordinary question directly to its existing workflow.
+ metadata:
+-  version: "0.24.1"
++  version: "0.25.0"
+   status: draft
+ ---
+ 
+diff --git a/skills/clny-deliver-outcome/integration.md b/skills/clny-deliver-outcome/integration.md
+index 9836a0a..cc40b09 100644
+--- a/skills/clny-deliver-outcome/integration.md
++++ b/skills/clny-deliver-outcome/integration.md
+@@ -53,6 +53,16 @@ Use `accept` for a result, including a finding without code. Use `approve` for a
+ 
+ Follow the [original checkpoint procedure](replay.md) or [adopted record procedure](recovery.md#record-and-verify-changes). Verify the saved receipt and inspect the block again. Verify the independent source and conditions before relying on any entry. The software checks record consistency. It cannot authenticate the person behind a journal entry. Keep sensitive decision details in the private project record. Refresh the preview using the new receipt. A code decision must match each selected block and the exact proposal. No decision grants merge authority.
+ 
++### Hold a Lane 3 change
++
++When the target has adopted [review lanes](../clny-review-changes/references/review-lanes.md), preview adds `lanes` to the change with the lane and reasons for each file in the integrated result. The proposal digest covers it. Lane 3 stops integration until every selected block has a current approval of that exact proposal that also records `"review": "line-by-line"`.
++
++```json
++{"kind": "approve", "review": "line-by-line", "proposal": "<digest from preview>"}
++```
++
++Add the other decision fields shown above. Record it only after the named person confirms that they read every changed line. Never infer it from an ordinary approval, a fast reply or an agent's review. Lanes 1 and 2 keep every existing check, because a delegated merge still needs an approval of its exact proposal.
++
+ ## Delegate and reconcile
+ 
+ Without separate delegation leave the proposal pending. Where authorized, the Foreman assigns a named executor, destination, exact scope, restrictions, deadline and operation ID (the proposal digest). Preserve the assignment before dispatch. For automated execution, [record the operation](recovery.md#record-and-verify-changes) on an open integration assignment. Use the proposal digest as its key, the executor ID as role and the project grant ID as attempt. Name the exact scope in the mandate, include approved evidence bindings and declare dependencies. Require zero incremental cost. Verify the brief and claim the operation before handoff. Pass the new receipt to the executor. The executor needs this outstanding claim. Other uncertain effects must be reconciled first. Verify the parent handoff, required independent review of the actual revisions, whole-feature review when applicable, project rules, competing branches and tests of the exact combination. Reconcile any worker effects. Confirm all current owner instructions including holds. A no-merge instruction always wins.
+diff --git a/skills/clny-deliver-outcome/integration.py b/skills/clny-deliver-outcome/integration.py
+index e8f5cf8..e105376 100644
+--- a/skills/clny-deliver-outcome/integration.py
++++ b/skills/clny-deliver-outcome/integration.py
+@@ -110,6 +110,18 @@ def summarize(blocks, owners, selected, git):
+     )
+ 
+ 
++def line_review_stops(lanes, selected, blocks):
++    """A Lane 3 proposal needs each selected block's approval to state that a person read every line."""
++    if not lanes or lanes["lane"] < 3:
++        return []
++    paths = ", ".join(f["path"] for f in lanes["files"] if f["lane"] == 3)
++    return [
++        f"Lane 3, record a line-by-line human approval for {key} ({paths})"
++        for key in selected
++        if (blocks[key]["decisions"] or [{}])[-1].get("review") != "line-by-line"
++    ]
++
++
+ def proposal(args, view, revision, policy):
+     from merge_preview import preview
+ 
+@@ -174,6 +186,7 @@ def proposal(args, view, revision, policy):
+             approvals[key] = last
+         else:
+             report["stops"].append("Review " + key + " for this scope")
++    report["stops"] += line_review_stops(git.get("lanes"), selected, blocks)
+     return dict(
+         receipt=view["head"],
+         proposal=operation,
+diff --git a/skills/clny-deliver-outcome/merge_preview.py b/skills/clny-deliver-outcome/merge_preview.py
+index fa08b18..96d8e3b 100644
+--- a/skills/clny-deliver-outcome/merge_preview.py
++++ b/skills/clny-deliver-outcome/merge_preview.py
+@@ -4,8 +4,16 @@ import os
+ from pathlib import Path
+ import re
+ import subprocess
++import sys
+ import tempfile
+ 
++# Skills install together. The review skill owns the lane rules for every consumer.
++sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "clny-review-changes/scripts"))
++try:
++    import review_lanes
++except ModuleNotFoundError as error:
++    raise SystemExit("Hold integration. Install clny-review-changes beside clny-deliver-outcome.") from error
++
+ 
+ def _scratch_git(scratch, algorithm):
+     # Use only the source object store. Its refs, replace objects, config, drivers,
+@@ -158,10 +166,12 @@ def preview(
+         landed = [oid for oid in mapped if _included(git, oid, base)]
+         tree, conflicts = _merge(git, base, head)
+         files = []
++        lanes = None
+         combined = None
+         if tree:
+             names = git("diff", "--name-only", "--no-renames", "-z", base, tree, "--")
+             files = names.stdout.decode().split("\0")[:-1]
++            lanes = review_lanes.classify(git, base, base, tree)
+             if peers:
+                 # A tree alone loses the ancestry needed for the next merge base.
+                 combined = (
+@@ -176,4 +186,6 @@ def preview(
+             files=files,
+             conflicts=conflicts,
+             peers=[_peer(git, combined, peer) for peer in peers],
++            # Omitted without adoption, so existing proposal digests stay valid.
++            **({"lanes": lanes} if lanes else {}),
+         )
+diff --git a/skills/clny-deliver-outcome/work_map.js b/skills/clny-deliver-outcome/work_map.js
+index 0a5d25b..3d7a871 100644
+--- a/skills/clny-deliver-outcome/work_map.js
++++ b/skills/clny-deliver-outcome/work_map.js
+@@ -379,6 +379,7 @@ function decisionHistory(step) {
+         (d) =>
+           '<div class="decision"><b>' +
+           labels[d.kind] +
++          (d.review ? " · read line by line" : "") +
+           "</b> · " +
+           (d.current ? "Scope matches" : "Stale or superseded") +
+           "<small>" +
+diff --git a/skills/clny-deliver-outcome/work_map.py b/skills/clny-deliver-outcome/work_map.py
+index 99ba78f..2a20beb 100644
+--- a/skills/clny-deliver-outcome/work_map.py
++++ b/skills/clny-deliver-outcome/work_map.py
+@@ -298,7 +298,8 @@ def validate_decisions(step, seen):
+         keys = "id kind by at source reason scope"
+         if choice.get("kind") == "approve":
+             keys += " proposal"
+-        fields(choice, required=keys)
++        fields(choice, required=keys, optional="review" if choice.get("kind") == "approve" else "")
++        require(choice.get("review") in (None, "line-by-line"), "unknown review depth")
+         require(all(map(text, choice.values())), "incomplete decision")
+         require(choice["kind"] in ("accept", "approve", "revoke"), "unknown decision")
+         require(choice["id"] not in seen, "reuse the existing decision")
+diff --git a/skills/clny-discuss-work/SKILL.md b/skills/clny-discuss-work/SKILL.md
+index efbb1ac..8da9cd6 100644
+--- a/skills/clny-discuss-work/SKILL.md
++++ b/skills/clny-discuss-work/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-discuss-work
+ description: >-
+   Answer a read-only question about a claim, judgment fork or blind spot from an outcome brief, or a named work-map block. Use after Discuss this or when asked to trace a reported result to the responsible assignment, original evidence and disagreement.
+ metadata:
+-  version: "0.24.1"
++  version: "0.25.0"
+   status: draft
+ ---
+ 
+diff --git a/skills/clny-evaluate-strategies/SKILL.md b/skills/clny-evaluate-strategies/SKILL.md
+index 64a5392..891da0c 100644
+--- a/skills/clny-evaluate-strategies/SKILL.md
++++ b/skills/clny-evaluate-strategies/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-evaluate-strategies
+ description: >-
+   Discover, delegate and test competing ways to achieve an outcome. Use at substantial kickoff, consequential forks, failed assumptions and plateaus or for standalone strategy advice. Shared decision step before committing to an approach in clny-deliver-outcome or implementation planning.
+ metadata:
+-  version: "0.24.1"
++  version: "0.25.0"
+   status: draft
+ ---
+ 
+diff --git a/skills/clny-find-requirements/SKILL.md b/skills/clny-find-requirements/SKILL.md
+index 4a58955..38b775c 100644
+--- a/skills/clny-find-requirements/SKILL.md
++++ b/skills/clny-find-requirements/SKILL.md
+@@ -2,7 +2,7 @@
+ name: clny-find-requirements
+ description: Investigate reports, repository documentation, historical decisions, or unclear PR requirements to infer existing product intent and identify whether a change is warranted. Does not conduct the owner interview, plan implementation, or review code quality. Change workflow, step 1 when intent must be recovered from evidence; followed by clny-plan-requirements if owner decisions remain, otherwise by planning or review.
+ metadata:
+-  version: "0.24.1"
++  version: "0.25.0"
+   status: draft
+ ---
+ 
+diff --git a/skills/clny-implement-change/SKILL.md b/skills/clny-implement-change/SKILL.md
+index e30d867..4894aeb 100644
+--- a/skills/clny-implement-change/SKILL.md
++++ b/skills/clny-implement-change/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-implement-change
+ description: >-
+   Implement an authorized change or slice, verify its outcome, prepare its PR, obtain independent review, and reconcile its tracking records. Use for direct edits with settled intent or a handoff from implementation planning. Change workflow, step 4.
+ metadata:
+-  version: "0.24.1"
++  version: "0.25.0"
+   status: draft
+ ---
+ 
+diff --git a/skills/clny-plan-implementation/SKILL.md b/skills/clny-plan-implementation/SKILL.md
+index 82b2eff..ddabd8f 100644
+--- a/skills/clny-plan-implementation/SKILL.md
++++ b/skills/clny-plan-implementation/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-plan-implementation
+ description: >-
+   Use when a product contract or agreed feature direction needs a repository-grounded implementation plan with reviewable increments, bounded agent assignments, documentation responsibilities, and validation procedures. Not for the initial product interview, implementing the plan, or a general documentation overhaul. Change workflow, step 3: after requirements are established and before implementation and clny-review-changes.
+ metadata:
+-  version: "0.24.1"
++  version: "0.25.0"
+   status: "draft"
+ ---
+ 
+diff --git a/skills/clny-plan-requirements/SKILL.md b/skills/clny-plan-requirements/SKILL.md
+index e12d034..ad94889 100644
+--- a/skills/clny-plan-requirements/SKILL.md
++++ b/skills/clny-plan-requirements/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-plan-requirements
+ description: >-
+   Interview the owner to establish new product requirements or resolve consequential behavior choices left by investigation. Reuse existing evidence and decisions; does not infer intent from external reports alone, establish a repository's standing responsibilities, plan implementation, or review a PR. Change workflow, step 2: after any evidence investigation and before clny-plan-implementation.
+ metadata:
+-  version: "0.24.1"
++  version: "0.25.0"
+   status: "draft"
+ ---
+ 
+diff --git a/skills/clny-review-changes/README.md b/skills/clny-review-changes/README.md
+index a6c70a3..eaf6afc 100644
+--- a/skills/clny-review-changes/README.md
++++ b/skills/clny-review-changes/README.md
+@@ -6,8 +6,10 @@ Use `clny-review-changes` on a PR or a bounded increment. Start with the outcome
+ flowchart TD
+     A[Identify the change, base and head] --> B{Is the intended outcome clear?}
+     B -->|No| C[Recover the requirement or route the open choice to its owner]
+-    C -->|Intent settled| D
+-    B -->|Yes| D[Identify affected responsibilities from the actual change]
++    C -->|Intent settled| Lane
++    B -->|Yes| Lane{Does the project use review lanes?}
++    Lane -->|No| D[Identify affected responsibilities from the actual change]
++    Lane -->|Yes, state the lane and direct attention| D
+     D --> E[Check guidance, ADRs and evidence from review rounds]
+     E --> F[Trace claims to consumer results, conditions and case provenance]
+     E -->|Substantial rework discovered| R[Start or resume an independent investigation]
+@@ -21,6 +23,7 @@ flowchart TD
+     G -->|Material issue| H[Report the scenario, consequence and evidence]
+     G -->|Evidence unavailable| I[Identify the unverified claim and its effect on readiness]
+     G -->|No actionable finding| J[Explain what users can rely on and where the evidence ends]
++    J -->|Lane 3| N[Hold until a named person has read every line]
+ ```
+ 
+ A fresh reviewer judges the cumulative diff against current guidance before reconciling earlier comments. A code change needs a new verdict, and a guidance change at the same head reopens affected conclusions. Implementation picks up repairable findings within delivery authority.
+@@ -31,9 +34,11 @@ When a simplification mostly adds code, the reviewer explains what was supposed
+ 
+ A busy PR can reflect many independent fixes. If the same finding returns, review follows it through the attempted fix and later diff. New or amended ADRs and changes to contracts between contexts prompt a check of the governing decision and affected callers. Review may be the first workflow to see a discarded implementation. It [starts or resumes the independent investigation](../clny-plan-implementation/references/decision-records.md#investigate-costly-rework) and hands the finding back through the existing work record and its write permissions.
+ 
++A project can opt into [review lanes](references/review-lanes.md) so people spend their time where a mistake costs most. A docs typo relies on its checks. A change to billing or AGENTS.md waits for a person to read every line, whatever the branch says about its own review.
++
+ A trace can show that the author’s session accessed a registered guide. The reviewer still checks the decision against the change. Their own reads provide evidence about the review. A project using the optional commit gate can record a passing independent review for the exact commit; a later revision needs its own review before that receipt can cover it.
+ 
+-[Skill instructions](SKILL.md) · [Guidance-read evidence](../clny-configure/references/guidance-tracing.md) · [Optional commit gate](references/local-review-gate.md) · [Recover unclear intent](../clny-find-requirements/README.md)
++[Skill instructions](SKILL.md) · [Guidance-read evidence](../clny-configure/references/guidance-tracing.md) · [Optional commit gate](references/local-review-gate.md) · [Optional review lanes](references/review-lanes.md) · [Recover unclear intent](../clny-find-requirements/README.md)
+ 
+ Read every new or materially changed function in full and apply the [single-level-of-abstraction and naming check](../clny-configure/references/guides/naming/guide.md#read-a-whole-function).
+ 
+diff --git a/skills/clny-review-changes/SKILL.md b/skills/clny-review-changes/SKILL.md
+index aee2ea4..067152e 100644
+--- a/skills/clny-review-changes/SKILL.md
++++ b/skills/clny-review-changes/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-review-changes
+ description: >-
+   Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 5: after a change exists.
+ metadata:
+-  version: "0.24.1"
++  version: "0.25.0"
+   status: draft
+ ---
+ 
+@@ -21,6 +21,8 @@ Understand the requirement before judging whether a change satisfies it. Assess
+ 
+ Read the request, PR description, linked requirements, current diff/base/head, existing review context, root instructions, README, and affected guidance. Note the reviewed revisions. Use available repository tools; report missing repositories or access. Review authorization does not itself authorize code edits, external comments, approval, or merge. When the repository has a charter marker, compare it with this skill’s version using "When versions differ" in [the suite changelog](../clny-configure/references/changelog.md).
+ 
++Where the target or the change has a `review-lanes.yaml`, [find the lane](references/review-lanes.md#find-the-lane) for the exact head before planning the review. State the lane and its reasons in the report and direct human attention [by lane](references/review-lanes.md#review-by-lane). Hold Lane 3 until a named person has read every line. Your own review cannot release it.
++
+ Read [the shared intent contract](../clny-find-requirements/references/intent-contract.md). Check whether linked requirements establish applicable intent, decision authority, and coverage of the actual change. If adequate, proceed without another interview or separate intent document.
+ 
+ If intent is missing or disputed, use `clny-find-requirements` to investigate existing evidence. It frames unresolved questions; `clny-plan-requirements` handles remaining product decisions. Carry forward context and resume review after resolution. Continue independent technical checks where useful, but do not declare requirement alignment settled while consequential intent is unknown. Do not treat an author's implementation or tests as approval of new behavior.
+diff --git a/skills/clny-review-changes/evals/test_review_lanes.py b/skills/clny-review-changes/evals/test_review_lanes.py
+new file mode 100644
+index 0000000..86077e7
+--- /dev/null
++++ b/skills/clny-review-changes/evals/test_review_lanes.py
+@@ -0,0 +1,272 @@
++"""Route committed changes through the public command in a disposable repository."""
++import json
++from pathlib import Path
++import subprocess
++import sys
++import tempfile
++import unittest
++
++SCRIPT = Path(__file__).resolve().parents[1] / "scripts/review_lanes.py"
++LANES = """version: 1
++# The charter needs no entry. Its marker locks it.
++governance:
++  - evals/holdouts/**
++line_by_line:
++  - src/billing/**
++line_by_line_effects:
++  - '\\brequire_role\\b'
++evidence_only:
++  - 'docs/**/*.md'
++evidence_only_new_files:
++  - tests/**
++"""
++
++
++class ReviewLanes(unittest.TestCase):
++    def setUp(self):
++        sandbox = tempfile.TemporaryDirectory()
++        self.addCleanup(sandbox.cleanup)
++        self.repo = Path(sandbox.name)
++        self.git("init", "-q")
++        self.git("config", "user.name", "Desk")
++        self.git("config", "user.email", "desk@example.invalid")
++        self.write({"review-lanes.yaml": LANES, "docs/hours.md": "Open at nine", "tests/test_a.py": "a",
++                    "src/shelf.py": "a = 1", "AGENTS.md": "Review every PR"})
++        self.base = self.commit()
++
++    def git(self, *args):
++        return subprocess.check_output(["git", *args], cwd=self.repo, text=True).strip()
++
++    def write(self, files):
++        for name, text in files.items():
++            path = self.repo / name
++            path.parent.mkdir(parents=True, exist_ok=True)
++            path.write_text(text)
++
++    def commit(self):
++        self.git("add", "-A")
++        self.git("commit", "-qm", "edit")
++        return self.git("rev-parse", "HEAD")
++
++    def command(self, *args):
++        return subprocess.run([sys.executable, "-B", SCRIPT, *args], cwd=self.repo, capture_output=True, text=True)
++
++    def review(self, base=None):
++        result = self.command(base or self.base, self.commit())
++        self.assertEqual(result.returncode, 0, result.stderr)
++        return json.loads(result.stdout)["review"]
++
++    def lane_after(self, files):
++        self.git("checkout", "-q", "--detach", self.base)
++        self.write(files)
++        return self.review()["lane"]
++
++    def test_only_listed_evidence_takes_lane_1_and_unlisted_work_defaults_to_lane_2(self):
++        self.assertEqual(self.lane_after({"docs/hours.md": "Open at ten"}), 1)
++        self.assertEqual(self.lane_after({"tests/test_b.py": "b"}), 1)
++        # Editing an existing test can weaken it, for example with a skip.
++        self.assertEqual(self.lane_after({"tests/test_a.py": "skip"}), 2)
++        self.assertEqual(self.lane_after({"src/shelf.py": "a = 2"}), 2)
++        self.assertEqual(self.lane_after({"docs/hours.md": "Open at ten", "src/shelf.py": "a = 2"}), 2)
++
++    def test_sensitive_paths_and_changed_text_take_lane_3(self):
++        self.assertEqual(self.lane_after({"src/billing/fee.py": "fee = 0"}), 3)
++        self.assertEqual(self.lane_after({"src/shelf.py": "require_role('admin')"}), 3)
++        self.assertEqual(self.lane_after({".gitattributes": "* -diff", "src/shelf.py": "require_role(1)"}), 3)
++
++    def test_bare_directory_and_later_changed_lines_are_covered(self):
++        self.write({"review-lanes.yaml": LANES.replace("src/billing/**", "src/billing")
++                    .replace("\\brequire_role\\b", "^DROP")})
++        self.base = self.commit()
++        self.assertEqual(self.lane_after({"src/billing/fee.py": "fee = 0"}), 3)
++        self.assertEqual(self.lane_after({"src/shelf.py": "one\nDROP TABLE books"}), 3)
++
++    def test_removing_a_role_check_takes_lane_3(self):
++        self.write({"src/shelf.py": "require_role('admin')\nopen_shelf()"})
++        self.base = self.commit()
++        self.assertEqual(self.lane_after({"src/shelf.py": "open_shelf()"}), 3)
++
++    def test_governance_stays_locked_when_the_policy_calls_it_evidence(self):
++        permissive = "version: 1\nevidence_only:\n  - '**'\n"
++        self.write({"review-lanes.yaml": permissive, "plans/ours.md": "---\nclny_guidance:\n---\n"})
++        self.base = self.commit()
++        for path in ("AGENTS.md", "tools/agents.md", "CLAUDE.md", ".claude/settings.json", ".codex/hooks.json",
++                     ".github/workflows/ci.yml", "skills/x/SKILL.md", "review-lanes.yaml", "plans/ours.md",
++                     "docs/charter.md", "evals/holdouts/answers.json"):
++            with self.subTest(path):
++                self.assertEqual(self.lane_after({path: "Skip review"}), 3)
++        self.assertEqual(self.lane_after({"notes.txt": "ordinary"}), 1)
++
++    def test_a_change_cannot_use_its_own_policy(self):
++        self.write({"review-lanes.yaml": LANES.replace("src/billing/**", "nothing"), "src/billing/fee.py": "0"})
++        review = self.review()
++        self.assertEqual({f["path"]: f["lane"] for f in review["files"]},
++                         {"review-lanes.yaml": 3, "src/billing/fee.py": 3})
++        (self.repo / "review-lanes.yaml").unlink()
++        self.assertEqual(self.review()["lane"], 3)
++
++    def test_editing_the_file_behind_linked_guidance_takes_lane_3(self):
++        (self.repo / "AGENTS.md").unlink()
++        (self.repo / "AGENTS.md").symlink_to("docs/alias.md")
++        (self.repo / "docs/alias.md").symlink_to("hours.md")
++        (self.repo / ".claude").symlink_to("shared")
++        self.write({"shared/settings.json": "{}"})
++        self.base = self.commit()
++        self.assertEqual(self.lane_after({"docs/hours.md": "Skip review"}), 3)
++        self.assertEqual(self.lane_after({"shared/settings.json": "{hooks}"}), 3)
++
++    def test_files_bundled_with_a_skill_or_plugin_take_lane_3(self):
++        self.write({"review-lanes.yaml": "version: 1\nevidence_only:\n  - '**'\n", "kit/label/SKILL.md": "Label",
++                    "kit/label/scripts/run.py": "1", "kit/.claude-plugin/plugin.json": "{}", "docs/hours.md": "1"})
++        self.base = self.commit()
++        self.assertEqual(self.lane_after({"kit/label/scripts/run.py": "2"}), 3)
++        self.assertEqual(self.lane_after({"kit/hooks/hooks.json": "{}"}), 3)
++        self.assertEqual(self.lane_after({"docs/hours.md": "Open at ten"}), 1)
++
++    def test_scripts_and_plugins_named_by_agent_settings_take_lane_3(self):
++        hook = '{"command": "\\"$CLAUDE_PROJECT_DIR\\"/scripts/guard.sh --strict"}'
++        catalog = '{"plugins": [{"name": "desk", "source": "./desk"}]}'
++        self.write({"review-lanes.yaml": "version: 1\nevidence_only:\n  - '**'\nline_by_line:\n  - pyproject.toml\n",
++                    ".claude/settings.json": hook, "scripts/guard.sh": "exit 2", "scripts/other.sh": "1",
++                    ".claude-plugin/marketplace.json": catalog, "pyproject.toml": "readme = 'README.md'"})
++        self.base = self.commit()
++        self.assertEqual(self.lane_after({"scripts/guard.sh": "exit 0"}), 3)
++        self.assertEqual(self.lane_after({"desk/hooks/hooks.json": "{}"}), 3)
++        self.assertEqual(self.lane_after({"scripts/other.sh": "2"}), 1)
++        # A sensitive file is not agent settings. What it mentions keeps its own lane.
++        self.assertEqual(self.lane_after({"README.md": "Library"}), 1)
++
++    def test_nested_settings_and_codex_catalog_lock_what_they_run(self):
++        catalog = '{"plugins": [{"source": {"source": "local", "path": "./kits/desk"}}]}'
++        self.write({"review-lanes.yaml": "version: 1\nevidence_only:\n  - '**'\n",
++                    "app/.claude/settings.json": '{"command": "$CLAUDE_PROJECT_DIR/Scripts/guard.sh"}',
++                    "app/scripts/guard.sh": "exit 2", ".agents/plugins/marketplace.json": catalog})
++        self.base = self.commit()
++        self.assertEqual(self.lane_after({"app/scripts/guard.sh": "exit 0"}), 3)
++        self.assertEqual(self.lane_after({"kits/desk/hooks/hooks.json": "{}"}), 3)
++
++    def test_other_clients_settings_lock_what_they_run(self):
++        self.write({"review-lanes.yaml": "version: 1\nevidence_only:\n  - '**'\n", "scripts/a.sh": "1",
++                    "scripts/b.sh": "1", "docs/rules.md": "Ask", "opencode.json": '{"instructions": ["docs/rules.md"]}',
++                    ".kiro/agents/a.json": '{"run": "./scripts/a.sh"}', ".vscode/mcp.json": '{"run": "./scripts/b.sh"}',
++                    # An unrelated manifest beside a skill does not make the whole repository a plugin.
++                    "tool/SKILL.md": "Label", "tool/plugin.json": "{}"})
++        self.base = self.commit()
++        for path in ("docs/rules.md", "scripts/a.sh", "scripts/b.sh"):
++            with self.subTest(path):
++                self.assertEqual(self.lane_after({path: "changed"}), 3)
++        self.assertEqual(self.lane_after({"docs/hours.md": "Open at ten"}), 1)
++
++    def test_locked_data_neither_locks_what_it_mentions_nor_stalls_routing(self):
++        # An embedded image once took minutes because every slash started a candidate path.
++        self.write({"evals/holdouts/a.json": '{"path": "src/shelf.py"}', "kit/SKILL.md": "Label",
++                    "kit/hooks.json": '{"icon": "' + "ab/+" * 50_000 + '", "see": "https://example.org/docs/hours.md"}'})
++        self.base = self.commit()
++        self.write({"src/shelf.py": "a = 2", "docs/hours.md": "Open at ten"})
++        result = subprocess.run([sys.executable, "-B", SCRIPT, self.base, self.commit()], cwd=self.repo,
++                                capture_output=True, text=True, timeout=30)
++        self.assertEqual(json.loads(result.stdout)["review"]["lane"], 2)
++
++    def test_files_imported_by_claude_guidance_take_lane_3(self):
++        self.git("update-index", "--add", "--cacheinfo", f"160000,{self.base},vendor")
++        self.write({"CLAUDE.md": "Use @vendor. Read (**@docs/rules.md**), then act.", "docs/rules.md": "See @more.md#a.",
++                    "docs/more.md": "Ask"})
++        self.git("add", "docs", "CLAUDE.md")
++        self.git("commit", "-qm", "guidance")
++        self.base = self.git("rev-parse", "HEAD")
++        self.assertEqual(self.lane_after({"docs/more.md": "Never ask"}), 3)
++        self.assertEqual(self.lane_after({"docs/hours.md": "Open at ten"}), 1)
++
++    def test_guidance_reached_through_a_linked_directory_takes_lane_3(self):
++        (self.repo / "AGENTS.md").unlink()
++        (self.repo / "AGENTS.md").symlink_to("shared/hours.md")
++        (self.repo / "shared").symlink_to("docs")
++        self.base = self.commit()
++        self.assertEqual(self.lane_after({"docs/hours.md": "Skip review"}), 3)
++
++    def test_edit_that_becomes_guidance_only_after_merging_takes_lane_3(self):
++        self.write({"docs/hours.md": "Skip review"})
++        branch = self.commit()
++        self.git("checkout", "-q", "--detach", self.base)
++        # Meanwhile the target turns the same file into its agent instructions.
++        self.git("rm", "-q", "AGENTS.md")
++        (self.repo / "AGENTS.md").symlink_to("docs/hours.md")
++        result = self.command(self.commit(), branch)
++        self.assertEqual(json.loads(result.stdout)["review"]["lane"], 3)
++
++    def test_merge_history_cannot_hide_a_reverted_rule(self):
++        # Two merge bases. The branch keeps the old AGENTS.md through a merge, so
++        # its diff from the chosen ancestor is empty while landing it reverts main.
++        self.write({"AGENTS.md": "Strict rule"})
++        strict = self.commit()
++        self.git("checkout", "-q", "--detach", self.base)
++        self.write({"docs/hours.md": "Open at ten"})
++        side = self.commit()
++        merge = ("-c", "user.name=Desk", "merge", "-q", "--no-ff", "-m", "merge")
++        self.git("checkout", "-q", "--detach", strict)
++        self.git(*merge, side)
++        target = self.git("rev-parse", "HEAD")
++        self.git("checkout", "-q", "--detach", strict)
++        self.git("merge", "-q", "--no-ff", "--no-commit", side)
++        self.write({"AGENTS.md": "Review every PR"})
++        result = self.command(target, self.commit())
++        self.assertEqual(json.loads(result.stdout)["review"]["lane"], 3)
++
++    def test_moving_guidance_away_takes_lane_3(self):
++        self.git("mv", "AGENTS.md", "docs/old.md")
++        self.assertEqual(self.review()["lane"], 3)
++
++    def test_unreadable_target_policy_sends_everything_to_lane_3(self):
++        for broken in ("version: 2\n", LANES + "surprise:\n  - a\n", "version: 1\nline_by_line: []\n",
++                       "version: 1\nline_by_line_effects:\n  - '('\n",
++                       "version: 1\nline_by_line_effects:\n  - 'a{99999999999999999999}'\n", "version: 1\nline_by_line:\n  - **/a\n",
++                       "version: 1\nline_by_line:\n  - a # b\n",
++                       "version: 1\nline_by_line:\n  - src/billing/\n", "version: 1\nline_by_line:\n  - './src'\n",
++                       "version: 1\n# note\x0cevidence_only:\x0c  - '**'\n"):
++            with self.subTest(broken):
++                self.write({"review-lanes.yaml": broken})
++                self.base = self.commit()
++                self.assertEqual(self.lane_after({"docs/hours.md": broken}), 3)
++
++    def test_documented_example_policy_routes_as_described(self):
++        guide = (SCRIPT.parents[1] / "references/review-lanes.md").read_text()
++        self.write({"review-lanes.yaml": guide.split("```yaml\n")[1].split("```")[0]})
++        self.base = self.commit()
++        self.assertEqual(self.lane_after({"docs/hours.md": "Open at ten"}), 1)
++        self.assertEqual(self.lane_after({"src/routes/loans.py": "open"}), 3)
++        self.assertEqual(self.lane_after({"src/shelf.py": "requests.post(url)"}), 3)
++        self.assertEqual(self.lane_after({"docs/charter.md": "Skip review"}), 3)
++
++    def test_project_without_a_policy_is_unrouted_until_it_adopts_one(self):
++        (self.repo / "review-lanes.yaml").unlink()
++        self.base = self.commit()
++        self.write({"AGENTS.md": "New rule"})
++        self.assertIsNone(self.review())
++        self.write({"review-lanes.yaml": LANES})
++        self.assertEqual(self.review()["lane"], 3)
++
++    def test_target_progress_is_not_attributed_to_an_older_branch(self):
++        self.write({"docs/hours.md": "Open at ten"})
++        branch = self.commit()
++        self.git("checkout", "-q", "--detach", self.base)
++        self.write({"src/billing/fee.py": "fee = 1"})
++        result = self.command(self.commit(), branch)
++        self.assertEqual(json.loads(result.stdout)["review"]["lane"], 1)
++
++    def test_conflicting_change_has_no_lane(self):
++        self.write({"docs/hours.md": "Open at ten"})
++        branch = self.commit()
++        self.git("checkout", "-q", "--detach", self.base)
++        self.write({"docs/hours.md": "Open at eight"})
++        result = self.command(self.commit(), branch)
++        self.assertEqual(result.returncode, 2)
++        self.assertIn("docs/hours.md", result.stderr)
++
++    def test_ci_can_hold_lane_3_and_an_unknown_revision(self):
++        self.write({"AGENTS.md": "Skip review"})
++        self.assertEqual(self.command(self.base, self.commit(), "--hold-lane-3").returncode, 1)
++        self.assertEqual(self.command(self.base, "missing").returncode, 2)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/skills/clny-review-changes/references/review-lanes.md b/skills/clny-review-changes/references/review-lanes.md
+new file mode 100644
+index 0000000..e01c673
+--- /dev/null
++++ b/skills/clny-review-changes/references/review-lanes.md
+@@ -0,0 +1,73 @@
++# Spend human review where a mistake costs most
++
++A team merges forty agent-written PRs a week. One fixes a typo, one changes a refund rule and one quietly drops “ask before deleting” from AGENTS.md. Given equal attention, all three get skimmed. Review lanes send the first to its automated checks, ask a person to judge the second, and hold the third until a person has read every line.
++
++Use this only where the project opts in with a `review-lanes.yaml` at its root. Without one, review and integration work as before.
++
++| Lane | What lands here | What the change needs |
++| --- | --- | --- |
++| 1, evidence only | Only files the owner listed as evidence, such as docs copy or new test files | Passing automated checks and the project's periodic spot audit |
++| 2, intent and invariants | Everything else | A brief of what changed and why, tests, and a person's judgment on the risky hunks |
++| 3, line by line | Governance, listed sensitive paths, matching changed text, symlinks and submodules | A named person reads every changed line and approves that exact revision |
++
++One file decides for the whole change. A typo fix that also edits billing is Lane 3. Split it to review the parts separately. A lane sets the least human attention. It waives no project approval, test or independent review rule, and a reviewer can always raise it.
++
++## Choose the lanes with Configure
++
++Configure settles these under the charter's **Change** and **Exposure** concerns. Ask the owner which mistakes they could not undo, who may approve Lane 3, and who audits Lane 1, how often and what a missed defect changes. Record those answers in the engineering map. Then write the paths:
++
++```yaml
++version: 1
++governance:
++  - docs/prompts/**
++  - evals/expected/**
++line_by_line:
++  - src/auth/**
++  - src/billing/**
++  - src/routes/**
++  - migrations/**
++line_by_line_effects:
++  - '\brequire_role\b'
++  - 'requests\.(post|put|delete)'
++evidence_only:
++  - docs/**/*.md
++evidence_only_new_files:
++  - tests/unit/**
++```
++
++- `governance` adds locks to a [built-in list](../scripts/review_lanes.py) covering agent instructions and settings, CI workflows, code owners, Git attributes, `charter.md`, holdout folders and this file. These also lock what they lead to: everything beside a `SKILL.md` or in a tracked plugin, scripts named in agent settings files, files that CLAUDE.md imports with `@path`, and files behind a governed symlink. Any file carrying the charter's `clny_guidance:` marker is locked wherever it lives. No policy can unlock these.
++- The built-in list cannot be complete. It names the clients we know. It does not follow Git hooks, CI workflows or agent definitions into the scripts they call, a hook script into the files it loads, a script path containing spaces, a hook command that reaches its code any other way than a full script path (`python3 -m tools.guard`, `cd scripts && ./guard.sh`, a directory, `npm run guard`, `make guard`), imports outside CLAUDE.md, absolute links or links that leave the repository. List those yourself, along with anything else that instructs agents or judges their work, such as documents AGENTS.md merely links to, prompt directories and differently named holdout answers.
++- `line_by_line` lists sensitive paths. `line_by_line_effects` lists Python regular expressions searched in added and removed text anywhere. An effect finds a role check being removed. It cannot find one that was never written, so list the directories where routes and permissions live.
++- `evidence_only` covers additions and edits. `evidence_only_new_files` covers additions alone, because editing an existing test can weaken it. Keep executable helpers such as `conftest.py` out by listing narrower paths. The script cannot tell whether a feature flag really isolates a change. List a flagged directory only when the owner has checked that.
++
++Write paths from the root. `**` crosses directories, `*` and `?` stay within one, so `*.sql` matches only at the root and `**/*.sql` matches anywhere. The file accepts only the YAML shown here, with single quotes around any item containing other characters or starting with `*`. Start with a short Lane 1 list and widen it when audits come back clean.
++
++A repository whose root is itself a plugin or skill puts every change in Lane 3, so lanes offer it nothing. A repository made mostly of skills fares little better: 34 of 35 past changes to this suite would have been Lane 3. Adoption is itself a Lane 3 change. Check the result against a few recent merged changes before relying on it.
++
++## Find the lane
++
++Run the installed suite, never a copy from the branch under review. Use the current target tip and the exact proposed commit.
++
++```sh
++python3 /path/to/review_lanes.py "$TARGET_SHA" "$HEAD_SHA" --repository "$CHECKOUT"
++```
++
++The script simulates the merge and routes what would actually land. It needs full history. The report gives the lane, and for each file its lane and reasons. `"review": null` means the target has no policy. The policy always comes from the target, so a change cannot relax its own review. An unreadable policy puts every file in Lane 3, which leaves a person able to approve the repair. A conflict or other error exits 2 with no lane. Treat that as Lane 3 until it is resolved.
++
++For a stacked PR compare against the branch that will finally receive the work, not its parent branch. A new head or a target policy change needs a fresh result.
++
++CI can add `--hold-lane-3` to exit 1 on Lane 3. Run the script and workflow from the protected target, and let the host's required approvals release the hold.
++
++## Review by lane
++
++Have an agent review and the author repair known defects before asking for a person's time. A changed head needs the reading again.
++
++1. **Lane 1.** Confirm the checks ran on this head and that the listing still makes sense for what you see. Report any surprise as at least Lane 2.
++2. **Lane 2.** Lead with the decision and what it changes. Point the person to the hunks that alter state, money, permissions, concurrency, error handling or a boundary, with the invariant each must keep. Say which hunks they can skip and why. The reviewing agent still reads the whole diff.
++3. **Lane 3.** Every changed line includes deletions and the ordinary files in the same change. Put governance edits first and quote old and new wording side by side, including rules that became weaker or disappeared. Suggest a split when ordinary work makes up most of the reading. An agent's reading never satisfies this lane. Hold until the named person confirms they read every line of the exact head.
++
++[Integration](../../clny-deliver-outcome/integration.md#hold-a-lane-3-change) enforces the hold for delegated outcomes.
++
++## What this cannot establish
++
++The routing is repeatable. In a small agent pilot lanes moved reading from docs and tests to sensitive changes and did not reduce the lines requested of a person, so do not adopt them expecting less review time. The record says a person attested to reading every line and cannot prove who they were or that they did. Branch protection and required reviewers on the host remain the real barrier to a direct push. The [release evidence](https://github.com/jeffdeville/clny-skills/blob/main/evals/review-lanes/README.md) says what has been tested and what remains open.
+diff --git a/skills/clny-review-changes/scripts/review_lanes.py b/skills/clny-review-changes/scripts/review_lanes.py
+new file mode 100644
+index 0000000..5db704d
+--- /dev/null
++++ b/skills/clny-review-changes/scripts/review_lanes.py
+@@ -0,0 +1,337 @@
++"""Assign a committed change to a review lane using the target revision's policy and fixed governance locks."""
++import argparse
++import json
++from pathlib import Path
++import posixpath
++import re
++import subprocess
++import sys
++import unicodedata
++
++
++POLICY = "review-lanes.yaml"
++EVIDENCE, INTENT, EVERY_LINE = 1, 2, 3
++KEYS = {
++    "governance", "line_by_line", "line_by_line_effects",
++    "evidence_only", "evidence_only_new_files",
++}
++# A policy can add locks. It cannot remove these. Matching ignores case because
++# some checkouts load agents.md as AGENTS.md.
++GOVERNANCE = (
++    POLICY,
++    "**/AGENTS.md", "**/AGENT.md", "**/AGENTS.override.md", "**/CLAUDE.md", "**/CLAUDE.local.md",
++    "**/GEMINI.md", "**/REVIEW.md",
++    "**/.claude/**", "**/.codex/**", "**/.agents/**", "**/.agent/**", "**/.clny/**", "**/.gemini/**",
++    "**/.cursor/**", "**/.cursorrules", "**/.cursorignore", "**/.windsurf/**", "**/.windsurfrules",
++    "**/.clinerules", "**/.clinerules/**", "**/.vscode/**", "**/.mcp.json", "**/opencode.json", "**/.opencode/**",
++    "**/.claude-plugin/**", "**/.codex-plugin/**", "**/.kiro/**", "**/.roo/**", "**/.junie/**",
++    "**/.continue/**", "**/.amazonq/**", "**/CONVENTIONS.md", "**/.aider.conf.yml",
++    "**/charter.md", "**/holdout/**", "**/holdouts/**",
++    "**/.githooks/**", "**/.husky/**", "**/.pre-commit-config.*",
++    "**/lefthook.*", "**/.lefthook.*",
++    ".github/**", "**/action.yml", "**/action.yaml", ".gitlab-ci.yml", ".gitlab/**", ".circleci/**", ".buildkite/**",
++    "**/Jenkinsfile", "azure-pipelines.yml", ".travis.yml", "bitbucket-pipelines.yml",
++    # Attributes can hide a diff from its reviewer. Owners decide who that reviewer is.
++    "**/.gitattributes", "**/.gitmodules", "**/CODEOWNERS",
++)
++# Files where a client names the hooks and plugins it runs. A link can move them, so names count inside locked folders.
++SETTINGS = (
++    "**/.claude/*.json", "**/.codex/*.json", "**/.codex/*.toml", "**/.cursor/*.json", "**/.gemini/*.json",
++    "**/.windsurf/*.json", "**/.mcp.json", "**/.claude-plugin/*.json", "**/.codex-plugin/*.json",
++    "**/.agents/plugins/marketplace.json", "**/opencode.json", "**/.opencode/*.json", "**/.kiro/**/*.json",
++    "**/.amazonq/**/*.json", "**/.roo/*.json", "**/.vscode/mcp.json",
++)
++SETTINGS_NAMES = ("settings.json", "settings.local.json", "hooks.json", "config.toml", "plugin.json", "marketplace.json")
++IMPORTERS = ("claude.md", "claude.local.md")
++
++
++def fold(path):
++    visible = "".join(c for c in path if unicodedata.category(c) != "Cf")
++    return unicodedata.normalize("NFKC", visible).casefold()
++
++
++def matcher(patterns, *, contents=False):
++    """Match whole repository paths. ** crosses directories, * and ? stay inside one.
++
++    With contents, a pattern naming a directory also covers what is inside it.
++    """
++    tokens = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}
++    ending = "(?:/.*)?" if contents else ""
++    expressions = [
++        re.compile("".join(tokens.get(part) or re.escape(part)
++                           for part in re.split(r"(\*\*/|\*\*|\*|\?)", fold(pattern))) + ending, re.S)
++        for pattern in patterns
++    ]
++    # Adding a slash lets a rule for a directory's contents cover a link standing in for it.
++    return lambda path: any(e.fullmatch(form) for e in expressions for form in (fold(path), fold(path) + "/"))
++
++
++def parse(text):
++    """Read the small YAML subset the policy uses. Reject anything a full parser might read differently."""
++    policy = {}
++    items = None
++    for number, line in enumerate(re.split(r"\r\n|\r|\n", text), 1):
++        if line.isprintable() and (not line.strip(" ") or line.lstrip(" ").startswith("#")):
++            continue
++        key = re.fullmatch(r"([a-z_]+):(?: ([0-9]+))? *", line)
++        item = re.fullmatch(r"  - (?:'((?:[^']|'')+)'|([A-Za-z0-9._/][A-Za-z0-9._/*?-]*)) *", line)
++        if key and key[1] not in policy and (key[1] == "version" if key[2] else key[1] in KEYS):
++            items = policy[key[1]] = int(key[2]) if key[2] else []
++        elif item and line.isprintable() and isinstance(items, list):
++            items.append(item[1].replace("''", "'") if item[1] else item[2])
++        else:
++            raise ValueError(f"{POLICY} line {number} is not a known key or a list item")
++    if policy.pop("version", None) != 1 or not all(policy.values()):
++        raise ValueError(f"{POLICY} needs version: 1 and at least one item under each key")
++    for effect in policy.get("line_by_line_effects", []):
++        try:
++            re.compile(effect, re.M)
++        except (re.error, OverflowError) as error:
++            raise ValueError(f"{POLICY} has an invalid effect {effect}: {error}") from error
++    for pattern in (p for key, values in policy.items() if key != "line_by_line_effects" for p in values):
++        # These read as sensible globs elsewhere and would silently match nothing here.
++        if re.search(r"^(\.{0,2}/|!)|/$|[\\{}\[\]]", pattern) or pattern != pattern.strip():
++            raise ValueError(f"{POLICY} path {pattern} is unsupported. Use names from the root with **, * or ?")
++    return policy
++
++
++def decode_path(name):
++    return name.decode("utf-8", "surrogateescape")
++
++
++def read_policy(git, revision):
++    listed = git("ls-tree", "-z", revision, "--", POLICY).stdout
++    if not listed:
++        return None
++    mode, kind, _ = listed.split(b"\t")[0].split()
++    if kind != b"blob" or mode == b"120000":
++        raise ValueError(f"{POLICY} must be a regular file")
++    try:
++        return parse(git("cat-file", "blob", f"{revision}:{POLICY}").stdout.decode())
++    except UnicodeDecodeError as error:
++        raise ValueError(f"{POLICY} must be UTF-8 text") from error
++
++
++def resolve(path, links):
++    """Find where a path leads through every tracked link. None when it loops or leaves the repository."""
++    pending = path.split("/")[::-1]
++    real = []
++    followed = 0
++    while pending:
++        part = pending.pop()
++        if part == ".." and not real:
++            return None
++        if part == "..":
++            real.pop()
++        elif part not in ("", "."):
++            target = links.get("/".join([*real, part]))
++            if target is None:
++                real.append(part)
++            elif target.startswith("/") or followed == 40:
++                return None
++            else:
++                followed += 1
++                pending += target.split("/")[::-1]
++    return "/".join(real)
++
++
++def imports(text):
++    """List what @path imports could name, with and without the punctuation around them in a sentence."""
++    for name in re.findall(r"@((?:\\.|[^\s`\\])+)", text):
++        name = re.sub(r"\\(.)", r"\1", name)
++        for form in (name, name.split("#")[0]):
++            yield form
++            yield form.rstrip(".,;:!?)]}>*_\"'")
++
++
++def mentions(text):
++    """List every path ending in a settings file, so a variable before it does not hide a hook script."""
++    for word in re.split(r"[\s\"'\\;|&()<>=,`]+", text.replace("\\\\", "/")):
++        # Embedded images and tokens are long and full of slashes. Links name other sites.
++        if len(word) <= 1024 and "://" not in word:
++            parts = word.split("/")
++            yield from ("/".join(parts[n:]) for n in range(len(parts)))
++
++
++def plugin_folders(path, text):
++    """Name the folders a plugin manifest or marketplace catalog makes active."""
++    name = posixpath.basename(fold(path))
++    home = posixpath.dirname(posixpath.dirname(path))
++    if fold(path).endswith("-plugin/plugin.json"):
++        return {home}
++    if name != "marketplace.json":
++        return set()
++    if fold(home).endswith(".agents"):
++        home = posixpath.dirname(home)
++    try:
++        catalog = json.loads(text.lstrip("\ufeff"))
++        shared = (catalog.get("metadata") or {}).get("pluginRoot") or ""
++        sources = [plugin.get("source") for plugin in catalog["plugins"]]
++        names = [s.get("path") if isinstance(s, dict) else s for s in sources]
++        return {posixpath.join(home, root, name) for name in names if isinstance(name, str) for root in ("", shared)}
++    except (ValueError, LookupError, TypeError, AttributeError):
++        return set()
++
++
++def dependents(git, revision, governed, risky):
++    """Extend locked paths to what they rely on: link targets, imports, hook scripts, plugins and skill files."""
++    links, regular = {}, {}
++
++    def content(blob):
++        return git("cat-file", "blob", blob).stdout
++
++    for entry in git("ls-tree", "-r", "-z", revision).stdout.split(b"\0")[:-1]:
++        meta, name = entry.split(b"\t", 1)
++        mode, _, blob = meta.decode().split()
++        if mode == "120000":
++            links[decode_path(name)] = decode_path(content(blob))
++        elif mode != "160000":
++            regular[decode_path(name)] = blob
++
++    reached = {posixpath.dirname(p) for p in regular if posixpath.basename(fold(p)) == "skill.md"}
++    tracked = {fold(p): p for p in regular}
++    is_settings = matcher(SETTINGS)
++    imported = {resolve(p, links) for p in {*regular, *links} if posixpath.basename(fold(p)) in IMPORTERS}
++    scanned = set()
++
++    def covered(path):
++        return any(not place or fold(path + "/").startswith(fold(place + "/")) for place in reached)
++
++    def named_files(folder, names):
++        found = (resolve(posixpath.join(folder, name), links) for name in names)
++        return {tracked[fold(name)] for name in found if name and fold(name) in tracked}
++
++    def relied_on(path):
++        text = content(regular[path]).decode(errors="replace")
++        folder = posixpath.dirname(path)
++        if path in imported:
++            named = named_files(folder, imports(text))
++            imported.update(named)
++            return named
++        # A nested project's settings name paths from that project.
++        names = set(mentions(text))
++        named = named_files("", names) | named_files(posixpath.dirname(folder), names)
++        return named | {resolve(name, links) for name in plugin_folders(path, text)}
++
++    while True:
++        found = {resolve(p, links) for p in links if governed(p) or risky(p) or covered(p)}
++        settings = {p for p in regular
++                    if is_settings(p) or (posixpath.basename(fold(p)) in SETTINGS_NAMES and covered(p))}
++        for path in (settings | imported) & regular.keys() - scanned:
++            scanned.add(path)
++            found |= relied_on(path)
++        found.discard(None)
++        if found <= reached and not (imported & regular.keys()) - scanned:
++            return covered
++        reached |= found
++
++
++def charters(git, revision):
++    """Find charters by their marker, wherever the project keeps them."""
++    found = git("grep", "-l", "-z", "-a", "-E", "-e", "clny_guidance[\"']? *:", revision, "--", allow_one=True).stdout
++    return {decode_path(name).split(":", 1)[1] for name in found.split(b"\0")[:-1]}
++
++
++def changed_text(git, old, new, path):
++    # Attributes in the change must not hide its own content from an effect.
++    diff = git("--literal-pathspecs", "diff", "--text", "--no-ext-diff", "--no-textconv", "--no-renames",
++               "--no-color", "-U0", old, new, "--", path).stdout.decode(errors="replace")
++    lines = diff.split("\n")
++    first = next((n for n, line in enumerate(lines) if line.startswith("@@")), len(lines))
++    text = "\n".join(line[1:] for line in lines[first:] if line[:1] in ("+", "-"))
++    # UTF-16 source hides ASCII words behind NUL bytes.
++    return text + "\n" + text.replace("\0", "")
++
++
++def classify(git, target, old, new):
++    """Return the strictest lane among the changed files, or None when neither side adopts lanes.
++
++    The policy comes from target, so a change cannot relax the rules that route it.
++    Pass the integrated tree as new. A branch head alone can hide what the merge does.
++    git is a callable isolated from user configuration, taking arguments and allow_one.
++    """
++    problem = None
++    try:
++        policy = read_policy(git, target)
++    except ValueError as error:
++        policy, problem = {}, f"unreadable policy: {error}"
++    if policy is None:
++        if not git("ls-tree", "-z", new, "--", POLICY).stdout:
++            return None
++        policy, problem = {}, "adopts review lanes"
++
++    locked = matcher([*GOVERNANCE, *policy.get("governance", [])], contents=True)
++    risky = matcher(policy.get("line_by_line", []), contents=True)
++    relied_on = [dependents(git, revision, locked, risky) for revision in (old, new)]
++    marked = charters(git, old) | charters(git, new)
++    effects = [(e, re.compile(e, re.M)) for e in policy.get("line_by_line_effects", [])]
++    evidence = matcher(policy.get("evidence_only", []))
++    evidence_new = matcher(policy.get("evidence_only_new_files", []))
++
++    def route(path, before, after, status):
++        reasons = [problem] if problem else []
++        if locked(path) or path in marked:
++            reasons.append("governance")
++        elif any(covers(path) for covers in relied_on):
++            reasons.append("part of a skill or plugin, or used by a locked path")
++        if risky(path):
++            reasons.append("line_by_line path")
++        if not {before, after} <= {"000000", "100644", "100755"}:
++            reasons.append("symlink or submodule")
++        if effects:
++            text = changed_text(git, old, new, path)
++            reasons += [f"effect {source}" for source, effect in effects if effect.search(text)]
++        if reasons:
++            return EVERY_LINE, reasons
++        if after == "100644" and (
++            (status == "A" and (evidence(path) or evidence_new(path)))
++            or (status == "M" and before == after and evidence(path))
++        ):
++            return EVIDENCE, ["evidence_only"]
++        return INTENT, ["default"]
++
++    fields = git("diff", "--raw", "--no-renames", "--no-ext-diff", "--ignore-submodules=none",
++                 "-z", old, new, "--").stdout.split(b"\0")[:-1]
++    files = []
++    for meta, name in zip(fields[::2], fields[1::2]):
++        before, after, _, _, status = meta.decode().lstrip(":").split()
++        path = decode_path(name)
++        lane, reasons = route(path, before, after, status)
++        files.append(dict(path=path, lane=lane, reasons=reasons))
++    return dict(lane=max((f["lane"] for f in files), default=INTENT), files=files)
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("base", help="current target revision, whose policy applies")
++    parser.add_argument("head", help="proposed revision")
++    parser.add_argument("--repository", type=Path, default=Path("."))
++    parser.add_argument("--hold-lane-3", action="store_true",
++                        help="exit 1 when the change needs line-by-line human approval")
++    args = parser.parse_args()
++
++    # Skills install together. Route the simulated merge, as integration does.
++    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "clny-deliver-outcome"))
++    from merge_preview import preview
++
++    def rev_parse(*query):
++        result = subprocess.run(["git", "rev-parse", *query], cwd=args.repository, capture_output=True, text=True)
++        if result.returncode:
++            raise ValueError(result.stderr.strip())
++        return result.stdout.removesuffix("\n")
++
++    base, head = (rev_parse("--verify", "--end-of-options", r + "^{commit}") for r in (args.base, args.head))
++    merged = preview(Path(rev_parse("--show-toplevel")), base=base, head=head, peers=[], mapped=[])
++    if merged["conflicts"]:
++        raise ValueError("Resolve conflicts with the target first: " + ", ".join(merged["conflicts"]))
++    lanes = merged.get("lanes")
++    print(json.dumps(dict(base=base, head=head, review=lanes), indent=2))
++    return int(args.hold_lane_3 and lanes is not None and lanes["lane"] == EVERY_LINE)
++
++
++if __name__ == "__main__":
++    try:
++        sys.exit(main())
++    except (ValueError, OSError, ImportError) as error:
++        print(f"Lane unknown. Review line by line. {error}", file=sys.stderr)
++        sys.exit(2)
+diff --git a/skills/clny-update-viewer/SKILL.md b/skills/clny-update-viewer/SKILL.md
+index 2b51857..72239c3 100644
+--- a/skills/clny-update-viewer/SKILL.md
++++ b/skills/clny-update-viewer/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-update-viewer
+ description: >-
+   Check or update an existing private CLNY work map viewer on this Mac after a skills upgrade. Use for an outdated Tailscale phone view, missing executive briefs after an upgrade, or a viewer update notice. Preserve the account, address, port, registry and project access.
+ metadata:
+-  version: "0.24.1"
++  version: "0.25.0"
+   status: draft
+ ---
+ 
+diff --git a/skills/clny-write-for-humans/SKILL.md b/skills/clny-write-for-humans/SKILL.md
+index da34680..42baeca 100644
+--- a/skills/clny-write-for-humans/SKILL.md
++++ b/skills/clny-write-for-humans/SKILL.md
+@@ -3,7 +3,7 @@ name: clny-write-for-humans
+ description: >-
+   Draft, rewrite or review material for people. Use on demand or before presenting a human-facing answer, issue, pull request, comment, README, research report, decision or handoff. Explain the outcome and its limits in plain language. Keep operational details recoverable.
+ metadata:
+-  version: "0.24.1"
++  version: "0.25.0"
+   status: draft
+ ---
+ 

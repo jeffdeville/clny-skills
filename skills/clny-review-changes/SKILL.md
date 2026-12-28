@@ -3,7 +3,7 @@ name: clny-review-changes
 description: >-
   Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 5: after a change exists.
 metadata:
-  version: "0.25.0"
+  version: "0.24.1"
   status: draft
 ---
 
@@ -20,8 +20,6 @@ Understand the requirement before judging whether a change satisfies it. Assess 
 ## Establish scope and intent
 
 Read the request, PR description, linked requirements, current diff/base/head, existing review context, root instructions, README, and affected guidance. Note the reviewed revisions. Use available repository tools; report missing repositories or access. Review authorization does not itself authorize code edits, external comments, approval, or merge. When the repository has a charter marker, compare it with this skill’s version using "When versions differ" in [the suite changelog](../clny-configure/references/changelog.md).
-
-Where the target or the change has a `review-lanes.yaml`, [find the lane](references/review-lanes.md#find-the-lane) for the exact head before planning the review. State the lane and its reasons in the report and direct human attention [by lane](references/review-lanes.md#review-by-lane). Hold Lane 3 until a named person has read every line. Your own review cannot release it.
 
 Read [the shared intent contract](../clny-find-requirements/references/intent-contract.md). Check whether linked requirements establish applicable intent, decision authority, and coverage of the actual change. If adequate, proceed without another interview or separate intent document.
 

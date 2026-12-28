@@ -6,10 +6,8 @@ Use `clny-review-changes` on a PR or a bounded increment. Start with the outcome
 flowchart TD
     A[Identify the change, base and head] --> B{Is the intended outcome clear?}
     B -->|No| C[Recover the requirement or route the open choice to its owner]
-    C -->|Intent settled| Lane
-    B -->|Yes| Lane{Does the project use review lanes?}
-    Lane -->|No| D[Identify affected responsibilities from the actual change]
-    Lane -->|Yes, state the lane and direct attention| D
+    C -->|Intent settled| D
+    B -->|Yes| D[Identify affected responsibilities from the actual change]
     D --> E[Check guidance, ADRs and evidence from review rounds]
     E --> F[Trace claims to consumer results, conditions and case provenance]
     E -->|Substantial rework discovered| R[Start or resume an independent investigation]
@@ -23,7 +21,6 @@ flowchart TD
     G -->|Material issue| H[Report the scenario, consequence and evidence]
     G -->|Evidence unavailable| I[Identify the unverified claim and its effect on readiness]
     G -->|No actionable finding| J[Explain what users can rely on and where the evidence ends]
-    J -->|Lane 3| N[Hold until a named person has read every line]
 ```
 
 A fresh reviewer judges the cumulative diff against current guidance before reconciling earlier comments. A code change needs a new verdict, and a guidance change at the same head reopens affected conclusions. Implementation picks up repairable findings within delivery authority.
@@ -34,11 +31,9 @@ When a simplification mostly adds code, the reviewer explains what was supposed 
 
 A busy PR can reflect many independent fixes. If the same finding returns, review follows it through the attempted fix and later diff. New or amended ADRs and changes to contracts between contexts prompt a check of the governing decision and affected callers. Review may be the first workflow to see a discarded implementation. It [starts or resumes the independent investigation](../clny-plan-implementation/references/decision-records.md#investigate-costly-rework) and hands the finding back through the existing work record and its write permissions.
 
-A project can opt into [review lanes](references/review-lanes.md) so people spend their time where a mistake costs most. A docs typo relies on its checks. A change to billing or AGENTS.md waits for a person to read every line, whatever the branch says about its own review.
-
 A trace can show that the author’s session accessed a registered guide. The reviewer still checks the decision against the change. Their own reads provide evidence about the review. A project using the optional commit gate can record a passing independent review for the exact commit; a later revision needs its own review before that receipt can cover it.
 
-[Skill instructions](SKILL.md) · [Guidance-read evidence](../clny-configure/references/guidance-tracing.md) · [Optional commit gate](references/local-review-gate.md) · [Optional review lanes](references/review-lanes.md) · [Recover unclear intent](../clny-find-requirements/README.md)
+[Skill instructions](SKILL.md) · [Guidance-read evidence](../clny-configure/references/guidance-tracing.md) · [Optional commit gate](references/local-review-gate.md) · [Recover unclear intent](../clny-find-requirements/README.md)
 
 Read every new or materially changed function in full and apply the [single-level-of-abstraction and naming check](../clny-configure/references/guides/naming/guide.md#read-a-whole-function).
 

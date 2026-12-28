@@ -26,8 +26,6 @@ The [two reader entry points](references/contract-and-rubric.md#readmemd-and-age
 
 Check the [planning records](references/planning-records.md) in your engineering map. For example, a team might keep accepted scope on a ticket, a lasting decision in Git and individual trials in a private register. A replacement should know which result belongs on the ticket, who can publish it and how long to keep the trial history.
 
-If reviews are being skimmed, ask Configure about [review lanes](../clny-review-changes/references/review-lanes.md). You choose which paths need every line read by a person and which can rely on their checks. Once you adopt lanes, changes to recognized agent instructions and to paths you add get the full read.
-
 Ask Configure to [show or hide a project on your phone](../clny-deliver-outcome/mobile.md#choose-visible-projects-with-clny-configure). For example, “Show this checkout as Library on my phone.” Approved sessions appear together under Library even if they live in different working directories. [Enroll an existing journal](../clny-deliver-outcome/mobile.md#register-a-journal-in-place) only with permission for that run. The choice stays on this machine. Setup and upgrades leave it unchanged.
 
 For [delegated work](references/contract-and-rubric.md#check-delegated-work), Configure checks who can act, where evidence belongs and how to confirm an uncertain update. Existing guidance can answer all three. If you want to [rehearse a project task](references/contract-and-rubric.md#requested-project-rehearsal), ask explicitly during setup or upgrade. Routine work continues without a drill.

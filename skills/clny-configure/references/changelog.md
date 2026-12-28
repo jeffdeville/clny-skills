@@ -21,14 +21,6 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 For a viewer change, include a separate line beginning ``Viewer update: Run `clny-update-viewer` `` with affected hosts, the reason and how to verify the result.
 
-## 0.25.0 — 2026-12-28
-
-Blocking: no. Projects can opt into review lanes. A `review-lanes.yaml` lists which paths can rely on automated checks and which need a person to read every line. Once adopted, no policy can exempt changes to recognized agent instructions, hooks, CI workflows, the charter or the policy itself from the full read. Hook commands that name a module, a directory or a task runner instead of a script path are among the gaps. Projects list anything the [built-in locks](../../clny-review-changes/references/review-lanes.md#choose-the-lanes-with-configure) miss. Review Changes reports the lane and Deliver Outcome holds a Lane 3 integration until the approval records a line-by-line review. The [first trial](https://github.com/jeffdeville/clny-skills/blob/main/evals/review-lanes/README.md) was a two-agent pilot. It did not reduce the lines requested of a person, and nobody has been timed, so lanes stay optional.
-
-Viewer update: Run `clny-update-viewer` on each Mac hosting work maps before recording a line-by-line approval. An older viewer copy rejects the new decision field and shows the run as unavailable. Check that a run with such an approval opens from the existing bookmark.
-
-Acceptance: No project action. Projects without `review-lanes.yaml` keep their current review and proposal digests. To adopt lanes, ask Configure and review the [lane choices](../../clny-review-changes/references/review-lanes.md#choose-the-lanes-with-configure) with the owner. Continue existing adopted runs with their pinned writer. Manual installations need `clny-review-changes` beside `clny-deliver-outcome`.
-
 ## 0.24.1 — 2026-12-28
 
 Blocking: no. Corrects the publishing instructions for Codex. Request escalated permissions for checkpoint commands instead of restricting Codex's network to the storage, which also blocked ordinary commands. The guide now says that a failed upload does not change the exit code and that cloud sessions may publish the run title instead of the chat title. [Set up publishing](../../clny-deliver-outcome/publish.md#codex)
