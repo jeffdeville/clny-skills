@@ -24,6 +24,7 @@ VERDICT_UNACTIONABLE = "UNACTIONABLE / CRASH"
 VERDICT_BLOCKED = "BLOCKED"
 
 DIAGNOSTIC_LIMIT = 240
+VALID_KINDS = {"automated", "prose_only"}
 
 
 @dataclass(frozen=True)
@@ -53,9 +54,17 @@ def isolated_git_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     env["GIT_CONFIG_NOSYSTEM"] = "1"
     env["GIT_CONFIG_GLOBAL"] = os.devnull
     env["GIT_TERMINAL_PROMPT"] = "0"
-    env.pop("GIT_DIR", None)
-    env.pop("GIT_WORK_TREE", None)
-    env.pop("GIT_INDEX_FILE", None)
+    for key in (
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_COMMON_DIR",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_CONFIG_PARAMETERS",
+        "GIT_CONFIG_COUNT",
+    ):
+        env.pop(key, None)
     if extra:
         env.update(extra)
     return env
@@ -90,10 +99,16 @@ def clone_isolated(source_repo: Path, revision: str, dest: Path) -> None:
     if proc.returncode != 0:
         if dest.exists():
             shutil.rmtree(dest, ignore_errors=True)
-        # Fallback for shallow repositories where Git rejects direct local cloning.
+        # Only copy standalone shallow repos whose .git is a real directory, never a linked worktree pointer.
+        if not (shallow and (source_repo / ".git").is_dir()):
+            reason = proc.stderr.strip() or f"git clone exited {proc.returncode}"
+            raise ValueError(f"failed to create isolated clone: {reason}")
         shutil.copytree(source_repo, dest, symlinks=True)
+        hooks_dir = dest / ".git" / "hooks"
+        if hooks_dir.exists():
+            shutil.rmtree(hooks_dir, ignore_errors=True)
         subprocess.run(
-            ["git", "-C", str(dest), "reset", "--hard", "--quiet", revision],
+            ["git", "-C", str(dest), "checkout", "--detach", "--force", "--quiet", revision],
             capture_output=True,
             text=True,
             env=env,
@@ -168,13 +183,14 @@ def run_check(
             timeout=timeout_seconds,
             check=False,
         )
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, PermissionError) as exc:
+        label = "missing executable" if isinstance(exc, FileNotFoundError) else "unexecutable command"
         return CommandOutcome(
             returncode=None,
             full_output="",
             excerpt="",
             elapsed_seconds=round(time.monotonic() - started, 3),
-            blocked_reason=f"missing executable: {exc.filename}",
+            blocked_reason=f"{label}: {exc.filename or rendered[0]}",
         )
     except subprocess.TimeoutExpired:
         return CommandOutcome(
@@ -233,8 +249,8 @@ def apply_single_mutation(workspace: Path, spec: dict) -> None:
         return
 
     if kind == "remove_file":
-        if not target.exists():
-            raise ValueError(f"target file missing: {spec['path']}")
+        if not (target.is_file() or target.is_symlink()):
+            raise ValueError(f"target file missing or not a file: {spec['path']}")
         target.unlink()
         return
 
@@ -310,12 +326,51 @@ def apply_mutation_and_verify(workspace: Path, mutation: dict) -> str:
         )
         subprocess.run(["git", "-C", str(workspace), "add", "-A"], env=env, check=True, capture_output=True)
         subprocess.run(
-            ["git", "-C", str(workspace), "commit", "--quiet", "-m", commit_msg],
+            ["git", "-C", str(workspace), "-c", "commit.gpgsign=false", "commit", "--no-verify", "--quiet", "-m", commit_msg],
             env=env,
             check=True,
             capture_output=True,
         )
     return diff_status
+
+
+def validate_spec(spec: dict) -> list[dict]:
+    if not isinstance(spec, dict):
+        raise ValueError("Calibration spec must be a JSON object")
+    guardrails = spec.get("guardrails")
+    if not isinstance(guardrails, list) or not guardrails:
+        raise ValueError("Calibration spec must declare a non-empty guardrails list")
+    seen: set[str] = set()
+    for index, entry in enumerate(guardrails):
+        if not isinstance(entry, dict):
+            raise ValueError(f"Guardrail entry {index} must be an object")
+        gid = entry.get("id")
+        rule = entry.get("rule")
+        if not isinstance(gid, str) or not gid.strip():
+            raise ValueError(f"Guardrail entry {index} requires a non-empty string 'id'")
+        if gid in seen:
+            raise ValueError(f"Calibration spec contains duplicate guardrail ID: {gid}")
+        seen.add(gid)
+        if not isinstance(rule, str) or not rule.strip():
+            raise ValueError(f"Guardrail '{gid}' requires a non-empty string 'rule'")
+        kind = entry.get("kind", "automated")
+        if kind not in VALID_KINDS:
+            raise ValueError(f"Guardrail '{gid}' has invalid kind '{kind}'; expected one of {sorted(VALID_KINDS)}")
+        if kind == "automated":
+            check = entry.get("check")
+            if not isinstance(check, list) or not check or not all(isinstance(part, str) for part in check):
+                raise ValueError(f"Automated guardrail '{gid}' requires a non-empty string list 'check'")
+            if not isinstance(entry.get("mutation"), dict):
+                raise ValueError(f"Automated guardrail '{gid}' requires a 'mutation' object")
+            expected_diag = entry.get("expected_diagnostic")
+            if expected_diag is not None:
+                if not isinstance(expected_diag, str):
+                    raise ValueError(f"Guardrail '{gid}' expected_diagnostic must be a string")
+                try:
+                    re.compile(expected_diag, re.IGNORECASE)
+                except re.error as exc:
+                    raise ValueError(f"Guardrail '{gid}' has invalid expected_diagnostic regex: {exc}") from exc
+    return guardrails
 
 
 def _run_clean_control(
@@ -333,6 +388,7 @@ def _run_clean_control(
     cache_key = json.dumps(
         {
             "cmd": control_command,
+            "timeout_seconds": timeout,
             "env": extra_env,
             "stdin": stdin_text,
             "control_mutation": control_mutation,
@@ -348,7 +404,7 @@ def _run_clean_control(
         if control_mutation:
             try:
                 apply_mutation_and_verify(control_dir, control_mutation)
-            except (ValueError, KeyError, IndexError, json.JSONDecodeError) as exc:
+            except (ValueError, KeyError, IndexError, json.JSONDecodeError, re.error) as exc:
                 return None, f"Control mutation could not be applied: {exc}"
         outcome = run_check(control_dir, control_command, timeout, extra_env, stdin_text)
     finally:
@@ -370,18 +426,21 @@ def evaluate_guardrail(
     kind = entry.get("kind", "automated")
     started = time.monotonic()
 
-    if kind == "prose_only":
+    def build(verdict: str, detail: str, control_rc: int | None = None, mutated_rc: int | None = None, diagnostic: str = "") -> GuardrailResult:
         return GuardrailResult(
             id=gid,
             rule=rule,
             category=category,
-            verdict=VERDICT_PROSE_ONLY,
-            detail=entry.get("rationale", "No automated check backs this rule."),
-            control_rc=None,
-            mutated_rc=None,
-            diagnostic="",
+            verdict=verdict,
+            detail=detail,
+            control_rc=control_rc,
+            mutated_rc=mutated_rc,
+            diagnostic=diagnostic,
             elapsed_seconds=round(time.monotonic() - started, 3),
         )
+
+    if kind == "prose_only":
+        return build(VERDICT_PROSE_ONLY, entry.get("rationale", "No automated check backs this rule."))
 
     command = entry["check"]
     timeout = int(entry.get("timeout_seconds", 120))
@@ -390,41 +449,15 @@ def evaluate_guardrail(
 
     control, control_error = _run_clean_control(source_repo, revision, entry, scratch_root, control_cache)
     if control_error is not None or control is None:
-        return GuardrailResult(
-            id=gid,
-            rule=rule,
-            category=category,
-            verdict=VERDICT_STALE,
-            detail=control_error or "Control setup failed.",
-            control_rc=None,
-            mutated_rc=None,
-            diagnostic="",
-            elapsed_seconds=round(time.monotonic() - started, 3),
-        )
-
+        return build(VERDICT_STALE, control_error or "Control setup failed.")
     if control.blocked_reason:
-        return GuardrailResult(
-            id=gid,
-            rule=rule,
-            category=category,
-            verdict=VERDICT_BLOCKED,
-            detail=f"Clean control blocked: {control.blocked_reason}",
-            control_rc=None,
-            mutated_rc=None,
-            diagnostic=control.excerpt,
-            elapsed_seconds=round(time.monotonic() - started, 3),
-        )
+        return build(VERDICT_BLOCKED, f"Clean control blocked: {control.blocked_reason}", diagnostic=control.excerpt)
     if control.returncode != 0:
-        return GuardrailResult(
-            id=gid,
-            rule=rule,
-            category=category,
-            verdict=VERDICT_NOISY,
-            detail=f"Clean control failed with exit {control.returncode}; mutation skipped.",
+        return build(
+            VERDICT_NOISY,
+            f"Clean control failed with exit {control.returncode}; mutation skipped.",
             control_rc=control.returncode,
-            mutated_rc=None,
             diagnostic=control.excerpt,
-            elapsed_seconds=round(time.monotonic() - started, 3),
         )
 
     mutated_dir = scratch_root / f"mut-{re.sub(r'[^a-zA-Z0-9_-]', '_', gid)}"
@@ -432,78 +465,57 @@ def evaluate_guardrail(
     try:
         try:
             apply_mutation_and_verify(mutated_dir, entry["mutation"])
-        except (ValueError, KeyError, IndexError, json.JSONDecodeError) as exc:
-            return GuardrailResult(
-                id=gid,
-                rule=rule,
-                category=category,
-                verdict=VERDICT_STALE,
-                detail=f"Fault mutation could not be applied: {exc}",
-                control_rc=control.returncode,
-                mutated_rc=None,
-                diagnostic="",
-                elapsed_seconds=round(time.monotonic() - started, 3),
-            )
-
+        except (ValueError, KeyError, IndexError, json.JSONDecodeError, re.error) as exc:
+            return build(VERDICT_STALE, f"Fault mutation could not be applied: {exc}", control_rc=control.returncode)
         mutated = run_check(mutated_dir, command, timeout, extra_env, stdin_text)
     finally:
         shutil.rmtree(mutated_dir, ignore_errors=True)
 
     if mutated.blocked_reason:
-        return GuardrailResult(
-            id=gid,
-            rule=rule,
-            category=category,
-            verdict=VERDICT_BLOCKED,
-            detail=f"Mutated check blocked: {mutated.blocked_reason}",
+        return build(
+            VERDICT_BLOCKED,
+            f"Mutated check blocked: {mutated.blocked_reason}",
             control_rc=control.returncode,
-            mutated_rc=None,
             diagnostic=mutated.excerpt,
-            elapsed_seconds=round(time.monotonic() - started, 3),
         )
-
     if mutated.returncode == 0:
-        return GuardrailResult(
-            id=gid,
-            rule=rule,
-            category=category,
-            verdict=VERDICT_SILENT_MISS,
-            detail="Check exited 0 despite verified fault mutation.",
+        return build(
+            VERDICT_SILENT_MISS,
+            "Check exited 0 despite verified fault mutation.",
             control_rc=control.returncode,
             mutated_rc=0,
             diagnostic=mutated.excerpt,
-            elapsed_seconds=round(time.monotonic() - started, 3),
         )
 
     expected_diag = entry.get("expected_diagnostic")
     if expected_diag:
         if not re.search(expected_diag, mutated.full_output, re.IGNORECASE):
-            return GuardrailResult(
-                id=gid,
-                rule=rule,
-                category=category,
-                verdict=VERDICT_UNACTIONABLE,
-                detail=f"Check exited {mutated.returncode}, but output did not match expected diagnostic /{expected_diag}/.",
+            return build(
+                VERDICT_UNACTIONABLE,
+                f"Check exited {mutated.returncode}, but output did not match expected diagnostic /{expected_diag}/.",
                 control_rc=control.returncode,
                 mutated_rc=mutated.returncode,
                 diagnostic=mutated.excerpt,
-                elapsed_seconds=round(time.monotonic() - started, 3),
             )
-        anchored_excerpt = compact_excerpt(mutated.full_output, focus_pattern=expected_diag)
-    else:
-        anchored_excerpt = mutated.excerpt
+        return build(
+            VERDICT_CALIBRATED,
+            f"Clean control passed (0); fault failed ({mutated.returncode}) with actionable diagnostic.",
+            control_rc=control.returncode,
+            mutated_rc=mutated.returncode,
+            diagnostic=compact_excerpt(mutated.full_output, focus_pattern=expected_diag),
+        )
 
-    return GuardrailResult(
-        id=gid,
-        rule=rule,
-        category=category,
-        verdict=VERDICT_CALIBRATED,
-        detail=f"Clean control passed (0); fault failed ({mutated.returncode}) with actionable diagnostic.",
+    return build(
+        VERDICT_CALIBRATED,
+        f"Clean control passed (0); fault failed ({mutated.returncode}) with non-zero exit.",
         control_rc=control.returncode,
         mutated_rc=mutated.returncode,
-        diagnostic=anchored_excerpt,
-        elapsed_seconds=round(time.monotonic() - started, 3),
+        diagnostic=mutated.excerpt,
     )
+
+
+def _table_cell(text: str) -> str:
+    return " ".join(text.splitlines()).replace("|", "\\|")
 
 
 def format_markdown_receipt(receipt: dict) -> str:
@@ -525,9 +537,13 @@ def format_markdown_receipt(receipt: dict) -> str:
         "| --- | --- | --- | --- | --- |",
     ]
     for item in receipt["results"]:
-        rcs = f"{item['control_rc']} -> {item['mutated_rc']}" if item["control_rc"] is not None else "n/a"
-        diag = item["diagnostic"].replace("|", "\\|") if item["diagnostic"] else item["detail"].replace("|", "\\|")
-        rule = item["rule"].replace("|", "\\|")
+        if item["control_rc"] is None:
+            rcs = "n/a"
+        else:
+            fault_rc = "n/a" if item["mutated_rc"] is None else str(item["mutated_rc"])
+            rcs = f"{item['control_rc']} -> {fault_rc}"
+        diag = _table_cell(item["diagnostic"] or item["detail"])
+        rule = _table_cell(item["rule"])
         lines.append(f"| `{item['id']}` | {item['category']} | **{item['verdict']}** | `{rcs}` | {rule}<br>_{diag}_ |")
     return "\n".join(lines) + "\n"
 
@@ -539,6 +555,10 @@ def run_drill(
     allow_dirty_head: bool = False,
 ) -> dict:
     repo = repo.resolve()
+    toplevel = Path(git_output(repo, "rev-parse", "--show-toplevel")).resolve()
+    if repo != toplevel:
+        raise ValueError(f"--repo must point to the repository root ({toplevel}), not a subdirectory ({repo})")
+
     before = repo_fingerprint(repo)
     source_dirty = bool(before["status"].strip())
     if source_dirty and not allow_dirty_head:
@@ -547,12 +567,7 @@ def run_drill(
         )
     resolved_rev = git_output(repo, "rev-parse", "--verify", f"{revision}^{{commit}}")
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
-    guardrails = spec.get("guardrails", [])
-    if not guardrails:
-        raise ValueError("Calibration spec must declare at least one guardrail")
-    ids = [entry["id"] for entry in guardrails]
-    if len(ids) != len(set(ids)):
-        raise ValueError("Calibration spec contains duplicate guardrail IDs")
+    guardrails = validate_spec(spec)
 
     started = time.monotonic()
     control_cache: dict[str, CommandOutcome] = {}
@@ -590,7 +605,7 @@ def run_drill(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo", type=Path, default=Path.cwd(), help="Target Git repository")
+    parser.add_argument("--repo", type=Path, default=Path.cwd(), help="Target Git repository root")
     parser.add_argument("--spec", type=Path, required=True, help="Declarative guardrail calibration JSON spec")
     parser.add_argument("--revision", default="HEAD", help="Git revision to drill (default: HEAD)")
     parser.add_argument("--allow-dirty-head", action="store_true", help="Allow drilling committed revision when source tree is dirty")
@@ -606,7 +621,7 @@ def main(argv: list[str] | None = None) -> int:
             revision=args.revision,
             allow_dirty_head=args.allow_dirty_head,
         )
-    except (ValueError, OSError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
+    except (ValueError, KeyError, OSError, subprocess.CalledProcessError, json.JSONDecodeError, re.error) as exc:
         print(f"Calibration error: {exc}", file=sys.stderr)
         return 2
 

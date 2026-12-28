@@ -10,6 +10,7 @@ This evaluation tests [Issue #53](https://github.com/jeffdeville/clny-skills/iss
 
 ## Arms and roles
 
+- **Execution environment & client/model attribution:** Antigravity remote Linux devbox (Ubuntu 24.04, `uv` Python 3.12, Pandoc 3.1.3). The Control Arm, each of the 3 Red-Team Probes, and the Independent Grader ran in separate fresh subagent contexts inheriting the session model, with zero shared conclusions; the deterministic drills ran locally via `calibrate_guardrails.py`.
 - **Control Arm (blinded read-only auditor):** Ran `scripts/check_suite.py` and `scripts/ci.py` on clean HEADs and performed a standard audit-only `clny-configure` review without access to candidate specs or mutation tooling.
 - **Candidate Arm — Deterministic Drill:** Ran `calibrate_guardrails.py` in isolated disposable Git clones (`origin` removed, sanitized Git env) across 18 automated fault mutations (10 on `clny-skills`, 8 on `taskledger`) plus 4 prose-only rules.
 - **Candidate Arm — Bounded Red-Team Probes:** Three fresh contexts each ran inside a separate throwaway clone with no edits to tests or check scripts.

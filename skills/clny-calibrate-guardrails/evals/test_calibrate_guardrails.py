@@ -1,12 +1,15 @@
 """Regression tests for isolated guardrail fault-mutation calibration."""
 
-from pathlib import Path
+import contextlib
 import importlib.util
+import io
 import json
+from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "calibrate_guardrails.py"
@@ -29,6 +32,8 @@ def git_env() -> dict[str, str]:
 
 def init_sample_repo(root: Path) -> Path:
     root.mkdir(parents=True, exist_ok=True)
+    (root / "subdir").mkdir()
+    (root / "subdir" / "extra.txt").write_text("keep\n", encoding="utf-8")
     (root / "app.py").write_text(
         "def require_admin(role):\n"
         "    if role != 'admin':\n"
@@ -56,15 +61,15 @@ def init_sample_repo(root: Path) -> Path:
     )
     (root / "check_always_green.py").write_text("print('always green')\n", encoding="utf-8")
     (root / "check_noisy.py").write_text("import sys\nprint('baseline broken', file=sys.stderr)\nraise SystemExit(1)\n", encoding="utf-8")
-    (root / "check_slow.py").write_text("import time\ntime.sleep(5)\n", encoding="utf-8")
+    (root / "check_slow.py").write_text("import time\ntime.sleep(2)\nprint('finished slowly')\n", encoding="utf-8")
     (root / "check_notes_side_effect.py").write_text(
-        "import subprocess, sys\n"
-        "subprocess.run(['git', 'notes', '--ref', 'refs/notes/clny-review', 'add', '-f', '-m', 'PASS', 'HEAD'], check=True)\n"
+        "import subprocess\n"
+        "subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'notes', '--ref', 'refs/notes/clny-review', 'add', '-f', '-m', 'PASS', 'HEAD'], check=True)\n"
         "print('note written')\n",
         encoding="utf-8",
     )
     (root / "check_commit_msg.py").write_text(
-        "import subprocess, sys\n"
+        "import subprocess\n"
         "msg = subprocess.check_output(['git', 'log', '-1', '--pretty=%s'], text=True).strip()\n"
         "if 'BAD' in msg:\n"
         "    print('COMMIT GUARDRAIL: forbidden marker', file=sys.stderr)\n"
@@ -92,7 +97,7 @@ class TestCalibrateGuardrails(unittest.TestCase):
         return path
 
     def test_all_seven_verdicts_and_full_output_diagnostic_matching(self):
-        # check_app.py prints 20 trailing lines after the real error to prove full-output matching.
+        # check_app.py emits 20 trailing lines after the real error to verify full-output diagnostic matching.
         spec = self.write_spec(
             [
                 {
@@ -158,11 +163,7 @@ class TestCalibrateGuardrails(unittest.TestCase):
                     "kind": "automated",
                     "check": ["{python}", "check_app.py"],
                     "expected_diagnostic": "GUARDRAIL FAILED: member allowed",
-                    "mutation": {
-                        "type": "append_line",
-                        "path": "app.py",
-                        "line": "def broken(:",
-                    },
+                    "mutation": {"type": "append_line", "path": "app.py", "line": "def broken(:"},
                 },
                 {
                     "id": "blocked-missing-binary",
@@ -233,7 +234,97 @@ class TestCalibrateGuardrails(unittest.TestCase):
         self.assertEqual(verdicts["ambiguous-default"], CALIBRATE.VERDICT_STALE)
         self.assertEqual(verdicts["ambiguous-explicit-opt-in"], CALIBRATE.VERDICT_SILENT_MISS)
 
-    def test_path_traversal_mutation_is_rejected_as_stale(self):
+    def test_all_semantic_mutators_and_error_classification(self):
+        spec = self.write_spec(
+            [
+                {
+                    "id": "regex-and-multi",
+                    "rule": "regex replace, delete_lines_matching, json_delete, remove_file in multi",
+                    "kind": "automated",
+                    "check": ["{python}", "check_always_green.py"],
+                    "mutation": {
+                        "type": "multi",
+                        "steps": [
+                            {
+                                "type": "replace_once",
+                                "path": "app.py",
+                                "regex": True,
+                                "old": r"role != 'admin'",
+                                "new": "False",
+                            },
+                            {
+                                "type": "delete_lines_matching",
+                                "path": "app.py",
+                                "pattern": r"def helper_two",
+                            },
+                            {
+                                "type": "json_delete",
+                                "path": "config.json",
+                                "pointer": "enabled",
+                            },
+                            {
+                                "type": "remove_file",
+                                "path": "subdir/extra.txt",
+                            },
+                        ],
+                    },
+                },
+                {
+                    "id": "remove-directory-is-stale",
+                    "rule": "remove_file on a directory reports MUTATION STALE cleanly",
+                    "kind": "automated",
+                    "check": ["{python}", "check_always_green.py"],
+                    "mutation": {"type": "remove_file", "path": "subdir"},
+                },
+                {
+                    "id": "bad-regex-is-stale",
+                    "rule": "invalid regex in mutation reports MUTATION STALE cleanly",
+                    "kind": "automated",
+                    "check": ["{python}", "check_always_green.py"],
+                    "mutation": {
+                        "type": "delete_lines_matching",
+                        "path": "app.py",
+                        "pattern": "[unclosed",
+                    },
+                },
+            ]
+        )
+        receipt = CALIBRATE.run_drill(self.repo, spec)
+        verdicts = {r["id"]: r["verdict"] for r in receipt["results"]}
+        self.assertEqual(verdicts["regex-and-multi"], CALIBRATE.VERDICT_SILENT_MISS)
+        self.assertEqual(verdicts["remove-directory-is-stale"], CALIBRATE.VERDICT_STALE)
+        self.assertEqual(verdicts["bad-regex-is-stale"], CALIBRATE.VERDICT_STALE)
+        md = CALIBRATE.format_markdown_receipt(receipt)
+        self.assertNotIn("0 -> None", md)
+        self.assertIn("`0 -> n/a`", md)
+
+    def test_timeout_seconds_is_part_of_clean_control_cache_key(self):
+        spec = self.write_spec(
+            [
+                {
+                    "id": "short-timeout",
+                    "rule": "1s timeout blocks slow check",
+                    "kind": "automated",
+                    "check": ["{python}", "check_slow.py"],
+                    "timeout_seconds": 1,
+                    "mutation": {"type": "append_line", "path": "app.py", "line": "# a"},
+                },
+                {
+                    "id": "long-timeout",
+                    "rule": "10s timeout lets same slow check pass control",
+                    "kind": "automated",
+                    "check": ["{python}", "check_slow.py"],
+                    "timeout_seconds": 10,
+                    "mutation": {"type": "append_line", "path": "app.py", "line": "# b"},
+                },
+            ]
+        )
+        receipt = CALIBRATE.run_drill(self.repo, spec)
+        verdicts = {r["id"]: r["verdict"] for r in receipt["results"]}
+        self.assertEqual(verdicts["short-timeout"], CALIBRATE.VERDICT_BLOCKED)
+        self.assertEqual(verdicts["long-timeout"], CALIBRATE.VERDICT_SILENT_MISS)
+
+    def test_path_traversal_and_subdirectory_repo_are_rejected(self):
         outside = self.root / "outside.txt"
         outside.write_text("untouched\n", encoding="utf-8")
         spec = self.write_spec(
@@ -243,19 +334,17 @@ class TestCalibrateGuardrails(unittest.TestCase):
                     "rule": "mutation cannot escape clone",
                     "kind": "automated",
                     "check": ["{python}", "check_always_green.py"],
-                    "mutation": {
-                        "type": "write_file",
-                        "path": "../outside.txt",
-                        "content": "pwned\n",
-                    },
+                    "mutation": {"type": "write_file", "path": "../outside.txt", "content": "pwned\n"},
                 }
             ]
         )
         receipt = CALIBRATE.run_drill(self.repo, spec)
         self.assertEqual(receipt["results"][0]["verdict"], CALIBRATE.VERDICT_STALE)
         self.assertEqual(outside.read_text(encoding="utf-8"), "untouched\n")
+        with self.assertRaisesRegex(ValueError, "repository root"):
+            CALIBRATE.run_drill(self.repo / "subdir", spec)
 
-    def test_control_mutation_and_isolated_git_notes_do_not_leak_to_source(self):
+    def test_control_check_control_mutation_and_git_notes_isolation(self):
         spec = self.write_spec(
             [
                 {
@@ -278,6 +367,15 @@ class TestCalibrateGuardrails(unittest.TestCase):
                     },
                 },
                 {
+                    "id": "explicit-control-check",
+                    "rule": "control_check runs separately from fault check",
+                    "kind": "automated",
+                    "control_check": ["{python}", "check_always_green.py"],
+                    "check": ["{python}", "check_noisy.py"],
+                    "expected_diagnostic": "baseline broken",
+                    "mutation": {"type": "append_line", "path": "app.py", "line": "# fault"},
+                },
+                {
                     "id": "notes-isolation",
                     "rule": "git notes written during check stay isolated from source repo",
                     "kind": "automated",
@@ -290,58 +388,61 @@ class TestCalibrateGuardrails(unittest.TestCase):
         self.assertEqual(receipt["source_invariance"], "CLEAN")
         verdicts = {r["id"]: r["verdict"] for r in receipt["results"]}
         self.assertEqual(verdicts["commit-range-with-control-mutation"], CALIBRATE.VERDICT_CALIBRATED)
+        self.assertEqual(verdicts["explicit-control-check"], CALIBRATE.VERDICT_CALIBRATED)
+        self.assertEqual(verdicts["notes-isolation"], CALIBRATE.VERDICT_SILENT_MISS)
         notes = CALIBRATE.git_output(self.repo, "for-each-ref", "refs/notes")
         self.assertEqual(notes, "")
 
-    def test_dirty_repo_refused_unless_override_enabled(self):
-        (self.repo / "untracked.txt").write_text("dirty\n", encoding="utf-8")
-        spec = self.write_spec(
-            [
-                {
-                    "id": "prose-only",
-                    "rule": "dirty check",
-                    "kind": "prose_only",
-                }
-            ]
-        )
-        with self.assertRaisesRegex(ValueError, "uncommitted changes"):
-            CALIBRATE.run_drill(self.repo, spec)
-        receipt = CALIBRATE.run_drill(self.repo, spec, allow_dirty_head=True)
-        self.assertTrue(receipt["source_dirty"])
-        self.assertEqual(receipt["source_invariance"], "CLEAN")
-
-    def test_shallow_clone_repository_drills_cleanly(self):
+    def test_forced_shallow_fallback_strips_hooks_and_refuses_linked_worktree(self):
         shallow = self.root / "shallow-repo"
         subprocess.run(
             ["git", "clone", "--depth", "1", "--quiet", self.repo.as_uri(), str(shallow)],
             env=git_env(),
             check=True,
         )
-        spec = self.write_spec(
-            [
-                {
-                    "id": "shallow-calibrated",
-                    "rule": "admin check in shallow clone",
-                    "kind": "automated",
-                    "check": ["{python}", "check_app.py"],
-                    "expected_diagnostic": "GUARDRAIL FAILED",
-                    "mutation": {
-                        "type": "replace_once",
-                        "path": "app.py",
-                        "old": "if role != 'admin':",
-                        "new": "if False:",
-                    },
-                }
-            ]
+        # Plant a failing pre-commit hook in the shallow source to verify fallback strips hooks.
+        hook = shallow / ".git" / "hooks" / "pre-commit"
+        hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        hook.chmod(0o755)
+        rev = CALIBRATE.git_output(shallow, "rev-parse", "HEAD")
+
+        real_run = subprocess.run
+
+        def fail_git_clone(cmd, *args, **kwargs):
+            if isinstance(cmd, list) and cmd[:2] == ["git", "clone"]:
+                return subprocess.CompletedProcess(cmd, 128, "", "fatal: simulated shallow clone rejection")
+            return real_run(cmd, *args, **kwargs)
+
+        dest = self.root / "fallback-dest"
+        with patch.object(CALIBRATE.subprocess, "run", side_effect=fail_git_clone):
+            CALIBRATE.clone_isolated(shallow, rev, dest)
+        self.assertFalse((dest / ".git" / "hooks").exists())
+        self.assertEqual(CALIBRATE.git_output(dest, "rev-parse", "--abbrev-ref", "HEAD"), "HEAD")
+
+        # Create a linked worktree (.git is a pointer file) and verify fallback refuses to copy it.
+        linked = self.root / "linked-wt"
+        subprocess.run(["git", "-C", str(self.repo), "worktree", "add", "--detach", "--quiet", str(linked)], env=git_env(), check=True)
+        self.addCleanup(
+            lambda: subprocess.run(
+                ["git", "-C", str(self.repo), "worktree", "remove", "--force", str(linked)],
+                env=git_env(),
+                check=False,
+            )
         )
-        receipt = CALIBRATE.run_drill(shallow, spec)
+        with patch.object(CALIBRATE.subprocess, "run", side_effect=fail_git_clone):
+            with self.assertRaisesRegex(ValueError, "failed to create isolated clone"):
+                CALIBRATE.clone_isolated(linked, CALIBRATE.git_output(linked, "rev-parse", "HEAD"), self.root / "linked-dest")
+
+    def test_dirty_repo_refused_unless_override_enabled(self):
+        (self.repo / "untracked.txt").write_text("dirty\n", encoding="utf-8")
+        spec = self.write_spec([{"id": "prose-only", "rule": "dirty check", "kind": "prose_only"}])
+        with self.assertRaisesRegex(ValueError, "uncommitted changes"):
+            CALIBRATE.run_drill(self.repo, spec)
+        receipt = CALIBRATE.run_drill(self.repo, spec, allow_dirty_head=True)
+        self.assertTrue(receipt["source_dirty"])
         self.assertEqual(receipt["source_invariance"], "CLEAN")
-        self.assertEqual(receipt["results"][0]["verdict"], CALIBRATE.VERDICT_CALIBRATED)
 
-    def test_cli_fail_on_miss_exit_codes(self):
-        import contextlib
-        import io
-
+    def test_cli_exit_codes_and_receipt_output_files(self):
         clean_spec = self.write_spec(
             [
                 {
@@ -372,9 +473,34 @@ class TestCalibrateGuardrails(unittest.TestCase):
             ],
             filename="blocked.json",
         )
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(CALIBRATE.main(["--repo", str(self.repo), "--spec", str(clean_spec), "--fail-on-miss"]), 0)
+        bad_kind_spec = self.write_spec(
+            [{"id": "bad", "rule": "bad kind", "kind": "prose-only"}],
+            filename="bad_kind.json",
+        )
+        json_out = self.root / "out" / "receipt.json"
+        md_out = self.root / "out" / "receipt.md"
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(
+                CALIBRATE.main(
+                    [
+                        "--repo",
+                        str(self.repo),
+                        "--spec",
+                        str(clean_spec),
+                        "--json-out",
+                        str(json_out),
+                        "--markdown-out",
+                        str(md_out),
+                        "--fail-on-miss",
+                    ]
+                ),
+                0,
+            )
             self.assertEqual(CALIBRATE.main(["--repo", str(self.repo), "--spec", str(blocked_spec), "--fail-on-miss"]), 1)
+            self.assertEqual(CALIBRATE.main(["--repo", str(self.repo), "--spec", str(bad_kind_spec)]), 2)
+        saved = json.loads(json_out.read_text(encoding="utf-8"))
+        self.assertEqual(saved["summary"][CALIBRATE.VERDICT_CALIBRATED], 1)
+        self.assertIn("# Guardrail Calibration Receipt", md_out.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

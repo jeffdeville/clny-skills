@@ -9,15 +9,16 @@ flowchart TD
     A[Read repo entry points, hooks, and checks] --> B{Dirty working tree?}
     B -->|Yes, without override| X[Stop and ask to commit, stash, or allow HEAD-only drill]
     B -->|Clean or HEAD-only allowed| C[Load or author declarative calibration spec]
-    C --> D[Clone commit into isolated temp directory with origin removed]
-    D --> E{Automated or prose-only rule?}
+    C --> E{Automated or prose-only rule?}
     E -->|Prose-only| P[Record PROSE-ONLY / UNTESTABLE]
-    E -->|Automated| F[Run clean-control check]
+    E -->|Automated| D[Clone commit into isolated temp directory with origin removed]
+    D --> F[Run clean-control check]
     F -->|Blocked| BL[Record BLOCKED]
     F -->|Fails on clean control| N[Record NOISY]
     F -->|Passes clean control| G[Apply semantic fault mutation in fresh isolated clone]
     G -->|Anchor missing, ambiguous, or no-op| S[Record MUTATION STALE]
     G -->|Verified non-empty diff| H[Re-run check against mutated clone]
+    H -->|Blocked| BL
     H -->|Exits 0| M[Record SILENT MISS]
     H -->|Fails without expected diagnostic| U[Record UNACTIONABLE / CRASH]
     H -->|Fails with actionable diagnostic| K[Record CALIBRATED]
