@@ -4,7 +4,7 @@ Open `records/work-map.html` beside the replay. For a reviewed [executive brief]
 
 **Consequential changes** highlights steps whose authors explain why they matter. The dropdown finds individual kinds of change, including routine commits. A branch can have two commits for one decision. The indicators count distinct revision and decision IDs and the sidebar retains each description, including amendments.
 
-For phone access over Tailscale, see the [private work map viewer](mobile.md). It reads the verified local journal and provides a touch-friendly list of blocks.
+For phone access over Tailscale, see the [private work map viewer](mobile.md). It reads the verified local journal and provides a touch-friendly list of blocks. To read runs from several machines in one place, [publish the pages to private storage](publish.md).
 
 ## Follow an update
 
@@ -90,6 +90,8 @@ Use full revisions on one first-parent line. Compare the commit list with actual
 
 ## What status only protects
 
+This applies to the local map and the phone viewer. A machine set to [publish pages](publish.md) also uploads a complete map that includes held and withheld work.
+
 A held, withheld or stale assignment keeps its status in the local map. If a visible finding points to that assignment, the map retains the original obligation, link and state but omits the repair evidence and review details, including in the embedded data. It also hides the run overview and affected branch summaries and replaces their titles. Independent work stays visible.
 
 The journal, previous copies and chronological replay retain their evidence. Use audience-safe IDs and text from the first checkpoint. Review free text and links on visible work for copied details. Before using a map made by an older version, refresh from its verified receipt using the procedure below. A refresh cannot retract earlier disclosures.
@@ -105,6 +107,6 @@ uv run --offline --no-project python -B recover.py "$RECORDS" \
   --owner "$OWNER" --head "$HEAD_RECEIPT" --refresh-map
 ```
 
-For an original journal repeat its verified replay command with `--refresh-map` and no `--record`. Keep history, map, sources and replay in separate destinations. Preserve an existing hand-written map under its own name before adopting the reserved output. The map uses the journal’s run directory, one writer and a temporary file followed by replacement. It does not schedule an agent, execute a proposed change, publish, or combine runs.
+For an original journal repeat its verified replay command with `--refresh-map` and no `--record`. Keep history, map, sources and replay in separate destinations. Preserve an existing hand-written map under its own name before adopting the reserved output. The map uses the journal’s run directory, one writer and a temporary file followed by replacement. It does not schedule an agent, execute a proposed change or combine runs. With a [storage address](publish.md) set, the same step uploads the pages.
 
 Older snapshots retain their exact shape. Rehearse on a copy before adding annotations to a pre-existing run. Retire old writers first. Earlier versions can discard new fields. Preserve the old receipt and pin set. Follow the existing reviewed update procedure for a changed index and basis. Roll back by retaining the new history and using a compatible reader, or inspect the preserved pre-change copy at its own receipt. Never rewrite history to change display words.

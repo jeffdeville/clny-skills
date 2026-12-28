@@ -3,7 +3,7 @@ name: clny-deliver-outcome
 description: >-
   Coordinate a delegated business outcome across multiple investigations or changes. Use when the owner delegates choosing and pursuing the work needed for an outcome, or explicitly requests nested delivery loops. Experimental outcome workflow. Route a bounded change, review or ordinary question directly to its existing workflow.
 metadata:
-  version: "0.23.0"
+  version: "0.25.0"
   status: draft
 ---
 
@@ -61,7 +61,7 @@ At each material checkpoint write or refresh the [executive brief](brief.md) in 
 
 Before dispatch, check that project rules permit the required records, review and replay. If they prohibit the replay, [preserve verification as pending](replay.md#generate-at-each-checkpoint). Continue permitted work in the approved record without exporting restricted material.
 
-For local runs, inspect the automatic work-map status at each checkpoint and on resumption. Resolve stale or ungrouped entries, or explicitly report what is missing. Keep the map beside the replay within disclosure authority. Never repeat an action to rebuild its view.
+For local runs, inspect the automatic work-map status at each checkpoint and on resumption. Resolve stale or ungrouped entries, or explicitly report what is missing. Keep the map beside the replay within disclosure authority. Never repeat an action to rebuild its view. If a command prints `Published pages: failed`, tell the owner the [published pages](publish.md#read-the-status) are behind and continue.
 
 At each parent opening, child return and parent checkpoint, append the decision and save its receipt in the [journal and replay](journal.md#keep-the-replay-current) as part of the same operation. The Foreman owns the combined view. Before declaring delivery, verify the recorded history against the separate latest receipt and require the [independent source comparison](replay.md#independent-source-comparison) and a passing replay check alongside the stop review. Reopen missing or unsupported obligations. Then provide the readable summary and interactive replay within existing disclosure authority. Never delay a hard stop.
 

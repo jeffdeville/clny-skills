@@ -21,13 +21,23 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 For a viewer change, include a separate line beginning ``Viewer update: Run `clny-update-viewer` `` with affected hosts, the reason and how to verify the result.
 
-## 0.23.0 — 2026-12-28
+## 0.25.0 — 2026-12-28
 
 Blocking: no. Projects can opt into review lanes. A `review-lanes.yaml` lists which paths can rely on automated checks and which need a person to read every line. Once adopted, no policy can exempt changes to recognized agent instructions, hooks, CI workflows, the charter or the policy itself from the full read. Hook commands that name a module, a directory or a task runner instead of a script path are among the gaps. Projects list anything the [built-in locks](../../clny-review-changes/references/review-lanes.md#choose-the-lanes-with-configure) miss. Review Changes reports the lane and Deliver Outcome holds a Lane 3 integration until the approval records a line-by-line review. The [first trial](https://github.com/jeffdeville/clny-skills/blob/main/evals/review-lanes/README.md) was a two-agent pilot. It did not reduce the lines requested of a person, and nobody has been timed, so lanes stay optional.
 
 Viewer update: Run `clny-update-viewer` on each Mac hosting work maps before recording a line-by-line approval. An older viewer copy rejects the new decision field and shows the run as unavailable. Check that a run with such an approval opens from the existing bookmark.
 
 Acceptance: No project action. Projects without `review-lanes.yaml` keep their current review and proposal digests. To adopt lanes, ask Configure and review the [lane choices](../../clny-review-changes/references/review-lanes.md#choose-the-lanes-with-configure) with the owner. Continue existing adopted runs with their pinned writer. Manual installations need `clny-review-changes` beside `clny-deliver-outcome`.
+
+## 0.24.0 — 2026-12-28
+
+Blocking: no. A run can publish its pages to your own S3-compatible storage. With an address and a write-only key in its environment, each checkpoint uploads the complete work map and any new or changed HTML report. A static front page, deployed by the clny-skills release process, lists every run and its maps and reports by time. With no address set, nothing changes. [Set up publishing](../../clny-deliver-outcome/publish.md)
+
+The published map includes work that the local map withholds. Set an address only where every project may publish everything to that storage.
+
+Viewer update: Run `clny-update-viewer` only if you want the installed copy to match this release. The private viewer shows the same information as in 0.21.1. After an update, check that your existing bookmark still opens a run.
+
+Acceptance: No project action. Existing journals, permissions, bookmarks and local maps keep working without changes. Continue adopted runs with their pinned writer. Those runs never publish. Runs started with this release do.
 
 ## 0.21.1 — 2026-12-28
 

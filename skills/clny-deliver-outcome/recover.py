@@ -579,7 +579,8 @@ def recover(args, *, for_review=False, locked=False):
                 protected.update(event["proof"])
             return work_map.refresh(snapshot, head=receipt, policy=policy, root=root, protected=protected,
                                     at=entries[-1]["at"], updates=work_map.revisions(chain + entries),
-                                    stale=work_map.outdated(chain + entries), inspect=inspect)
+                                    stale=work_map.outdated(chain + entries), inspect=inspect,
+                                    uploads=getattr(args, "uploads", None))
         except Exception as exc:
             return dict(status="unavailable", error=str(exc), head=receipt)
 
@@ -659,6 +660,7 @@ def main():
     group.add_argument("--confirm", metavar="HEAD", help="repair one lost receipt after inspection")
     group.add_argument("--refresh-map", action="store_true", help="repair this run’s map without a decision")
     args = parser.parse_args()
+    args.uploads = []
     args.write = any(
         [args.adopt, args.record is not None, args.claim is not None, args.finish, args.confirm is not None]
     )
@@ -704,7 +706,12 @@ def main():
                 report = recover(args)
         else:
             report = recover(args)
-        print(report if args.html else json.dumps(report, indent=2, ensure_ascii=False))
+        print(report if args.html else json.dumps(report, indent=2, ensure_ascii=False), flush=True)
+        # The run is released and its receipt is out. An interrupted upload costs only the upload.
+        if args.uploads:
+            from publish import finish
+
+            finish(args.uploads)
         if args.check and (report["issues"] or report["gaps"] or report.get("pending")
                            or report.get("tracking", {}).get("holds")):
             return 1
