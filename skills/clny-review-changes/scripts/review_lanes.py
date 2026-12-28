@@ -34,6 +34,13 @@ GOVERNANCE = (
     # Attributes can hide a diff from its reviewer. Owners decide who that reviewer is.
     "**/.gitattributes", "**/.gitmodules", "**/CODEOWNERS",
 )
+# Files where a client names the hooks and plugins it runs. A link can move them, so names count inside locked folders.
+SETTINGS = (
+    "**/.claude/*.json", "**/.codex/*.json", "**/.codex/*.toml", "**/.cursor/*.json", "**/.gemini/*.json",
+    "**/.windsurf/*.json", "**/.mcp.json", "**/.claude-plugin/*.json", "**/.codex-plugin/*.json",
+    "**/.agents/plugins/marketplace.json",
+)
+SETTINGS_NAMES = ("settings.json", "settings.local.json", "hooks.json", "config.toml", "plugin.json", "marketplace.json")
 IMPORTERS = ("claude.md", "claude.local.md")
 
 
@@ -137,25 +144,32 @@ def imports(text):
 
 
 def mentions(text):
-    """List every path ending in a configuration file, so a variable before it does not hide a hook script."""
-    for word in re.split(r"[\s\"'\\;|&()<>=,`]+", text):
-        parts = word.split("/")
-        yield from ("/".join(parts[n:]) for n in range(len(parts)))
+    """List every path ending in a settings file, so a variable before it does not hide a hook script."""
+    for word in re.split(r"[\s\"'\\;|&()<>=,`]+", text.replace("\\\\", "/")):
+        # Embedded images and tokens are long and full of slashes. Links name other sites.
+        if len(word) <= 1024 and "://" not in word:
+            parts = word.split("/")
+            yield from ("/".join(parts[n:]) for n in range(len(parts)))
 
 
 def plugin_folders(path, text):
     """Name the folders a plugin manifest or marketplace catalog makes active."""
+    name = posixpath.basename(fold(path))
     home = posixpath.dirname(posixpath.dirname(path))
-    if fold(path).endswith("-plugin/plugin.json"):
+    if name == "plugin.json":
         return {home}
-    if not fold(path).endswith("/marketplace.json") and fold(path) != "marketplace.json":
+    if name != "marketplace.json":
         return set()
+    if fold(home).endswith(".agents"):
+        home = posixpath.dirname(home)
     try:
-        sources = [plugin.get("source") for plugin in json.loads(text)["plugins"]]
+        catalog = json.loads(text.lstrip("\ufeff"))
+        shared = (catalog.get("metadata") or {}).get("pluginRoot") or ""
+        sources = [plugin.get("source") for plugin in catalog["plugins"]]
+        names = [s.get("path") if isinstance(s, dict) else s for s in sources]
+        return {posixpath.join(home, root, name) for name in names if isinstance(name, str) for root in ("", shared)}
     except (ValueError, LookupError, TypeError, AttributeError):
         return set()
-    names = [s.get("path") if isinstance(s, dict) else s for s in sources]
-    return {posixpath.join(home, name) for name in names if isinstance(name, str)}
 
 
 def dependents(git, revision, governed, risky):
@@ -174,25 +188,34 @@ def dependents(git, revision, governed, risky):
             regular[decode_path(name)] = blob
 
     reached = {posixpath.dirname(p) for p in regular if posixpath.basename(fold(p)) == "skill.md"}
+    tracked = {fold(p): p for p in regular}
+    is_settings = matcher(SETTINGS)
     imported = {resolve(p, links) for p in {*regular, *links} if posixpath.basename(fold(p)) in IMPORTERS}
     scanned = set()
 
     def covered(path):
         return any(not place or fold(path + "/").startswith(fold(place + "/")) for place in reached)
 
+    def named_files(folder, names):
+        found = (resolve(posixpath.join(folder, name), links) for name in names)
+        return {tracked[fold(name)] for name in found if name and fold(name) in tracked}
+
     def relied_on(path):
         text = content(regular[path]).decode(errors="replace")
         folder = posixpath.dirname(path)
         if path in imported:
-            named = {resolve(posixpath.join(folder, name), links) for name in imports(text)} & regular.keys()
+            named = named_files(folder, imports(text))
             imported.update(named)
             return named
-        named = {resolve(name, links) for name in mentions(text)} & regular.keys()
+        # A nested project's settings name paths from that project.
+        names = set(mentions(text))
+        named = named_files("", names) | named_files(posixpath.dirname(folder), names)
         return named | {resolve(name, links) for name in plugin_folders(path, text)}
 
     while True:
         found = {resolve(p, links) for p in links if governed(p) or risky(p) or covered(p)}
-        settings = {p for p in regular if fold(p).endswith((".json", ".toml")) and (governed(p) or covered(p))}
+        settings = {p for p in regular
+                    if is_settings(p) or (posixpath.basename(fold(p)) in SETTINGS_NAMES and covered(p))}
         for path in (settings | imported) & regular.keys() - scanned:
             scanned.add(path)
             found |= relied_on(path)

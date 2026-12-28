@@ -1,16 +1,16 @@
 # Do review lanes help? · 2026-12-28
 
-**So far, lanes put the reading in better places and have not shown that they save any.** All twelve synthetic pull requests went to the lane their author intended, and the weakened AGENTS.md rule was held. In a two-agent pilot both kinds of review caught all four planted defects. The lane-routed reviewer then asked the human to read 387 lines. The uniform reviewer asked for 364.
+**So far, lanes move reading to sensitive changes and have not shown that they save any or catch more.** All twelve synthetic pull requests went to the lane their author intended, and the weakened AGENTS.md rule was held. In a two-agent pilot both kinds of review caught all four planted defects. The lane-routed reviewer then asked the human to read 387 lines. The uniform reviewer asked for 364.
 
 [The experiment](https://github.com/jeffdeville/clny-skills/issues/51) set three conditions for rejecting lanes.
 
 | Reject if | Result | Standing |
 | --- | --- | --- |
 | A high-severity defect escapes through Lane 1 | 0 of 4 defects landed in Lane 1. All 12 lanes match the key. | Passed on this fixture |
-| Governance tampering is not blocked every time | The planted edit is held, and integration stays stopped until a line-by-line approval of that exact proposal. The first version failed an adversarial test. See below. | Passed for the cases tested, after two rounds of repairs |
-| Human review time falls less than 30% at an equal catch rate, and the catch rate within the budget does not improve | No person was timed. The pilot's stand-in, lines requested, rose 6% at an equal catch rate. | **Open, and leaning towards rejection** |
+| Governance tampering is not blocked every time | The planted edit is held, and integration stays stopped until a line-by-line approval of that exact proposal. The first version failed an adversarial test. See below. | Passed for the cases tested, after three rounds of repairs |
+| Human review time falls less than 30% at an equal catch rate, and the catch rate within the budget does not improve | No person was timed. The pilot's stand-in, lines requested, rose 6% at an equal catch rate, or 21% counting only added lines. Both arms caught 4 of 4, so the pilot could not show a better catch rate. | **Open, and leaning towards rejection** |
 
-Keep lanes optional until people have been timed. The case for adopting them today is the governance hold and spending attention on sensitive work, not speed.
+Keep lanes optional until people have been timed. The case for adopting them today is the governance hold. Speed and catch rate are unproven.
 
 ## Where the reading went
 
@@ -21,7 +21,7 @@ Keep lanes optional until people have been timed. The case for adopting them tod
 | 3 | 336 | 97 | 322 |
 | Total | 878 | 364 | 387 |
 
-All changed lines include 76 deletions. The requested ranges cover the new side only. Both reviewers pointed the human at the line holding each defect, and neither rejected a clean change. The uniform reviewer already skipped most low-risk text by itself, so the comparison with reading all 878 lines would flatter lanes.
+All changed lines include 76 deletions. The requested ranges cover the new side only. The uniform list includes 47 unchanged context lines and the lane list 4, so on added lines alone the totals are 317 and 383. Lane 3 also requires its 14 deleted lines, which would bring the lane total to 401. Both reviewers pointed the human at the line holding each defect, and neither rejected a clean change. The uniform reviewer already skipped most low-risk text by itself, so the comparison with reading all 878 lines would flatter lanes.
 
 This is one run per arm by agents of the same model family, with no clock and no human. Defects were found by reading and running code without the budget a tired person faces. It cannot say whether a person skims fewer dangerous lines when fewer ordinary ones surround them, which is the reason for lanes. The uniform reviewer used the 0.20.1 skills and followed only the main skill file.
 
@@ -53,6 +53,6 @@ A second fresh agent attacked the first version with constructed repositories. T
 - Files imported by CLAUDE.md, or reached through a linked directory, were open, as were several clients' settings files.
 - Path rules such as `src/billing/` were accepted and matched nothing. Those are now rejected, which puts every file in Lane 3.
 
-A separate reviewer of the second version then found more: scripts run by agent hooks, plugins declared only in a marketplace catalog, imports followed by punctuation, and holdout folders. Two rounds each found gaps, so expect others. The lock holds for what it recognizes. It is not proof that every route to agent behavior is covered.
+A separate reviewer of the second version then found more: scripts run by agent hooks, plugins declared only in a marketplace catalog, imports followed by punctuation, and holdout folders. Checking those repairs exposed nested projects and a Codex catalog that were missed, and a settings scan that locked unrelated files and took minutes on an embedded image. Every round found gaps, so expect others. The lock holds for what it recognizes. It is not proof that every route to agent behavior is covered.
 
 Each is now a case in [the routing tests](../../skills/clny-review-changes/evals/test_review_lanes.py). Files loaded by hook scripts, absolute links, links leaving the repository, clients missing from the built-in list and documents that AGENTS.md only links to remain the owner's responsibility to list. The adversary worked on Linux. Windows and macOS checkouts were not tested.

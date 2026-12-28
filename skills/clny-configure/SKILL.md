@@ -66,7 +66,7 @@ Treat “show this project on my phone” or “hide this project” as focused 
 
 ## Offer review lanes
 
-When the owner reports skimmed reviews, agents author most changes or a named request asks for it, offer [review lanes](../clny-review-changes/references/review-lanes.md#choose-the-lanes-with-configure) under the Change and Exposure concerns. Adoption is the owner's decision. Draft the paths from the scan, then confirm what cannot be undone, who may approve Lane 3 and who audits Lane 1. Ask where the charter, holdout answers, prompts and the scripts behind agent hooks live, and list any the built-in locks miss. Record a decline like any other charter decision. On reassessment, check that listed paths still exist and that new auth, billing, migration, route or agent instruction paths are covered.
+When the owner reports skimmed reviews, agents author most changes or a named request asks for it, offer [review lanes](../clny-review-changes/references/review-lanes.md#choose-the-lanes-with-configure) under the Change and Exposure concerns. Adoption is the owner's decision. Draft the paths from the scan, then confirm what cannot be undone, who may approve Lane 3 and who audits Lane 1. Ask where the charter, holdout answers, prompts and the scripts behind agent hooks, Git hooks and CI live, and list any the built-in locks miss. Record a decline like any other charter decision. On reassessment, check that listed paths still exist and that new auth, billing, migration, route or agent instruction paths are covered.
 
 ## Preserve authority while reconciling facts
 

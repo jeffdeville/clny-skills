@@ -136,6 +136,25 @@ class ReviewLanes(unittest.TestCase):
         # A sensitive file is not agent settings. What it mentions keeps its own lane.
         self.assertEqual(self.lane_after({"README.md": "Library"}), 1)
 
+    def test_nested_settings_and_codex_catalog_lock_what_they_run(self):
+        catalog = '{"plugins": [{"source": {"source": "local", "path": "./kits/desk"}}]}'
+        self.write({"review-lanes.yaml": "version: 1\nevidence_only:\n  - '**'\n",
+                    "app/.claude/settings.json": '{"command": "$CLAUDE_PROJECT_DIR/Scripts/guard.sh"}',
+                    "app/scripts/guard.sh": "exit 2", ".agents/plugins/marketplace.json": catalog})
+        self.base = self.commit()
+        self.assertEqual(self.lane_after({"app/scripts/guard.sh": "exit 0"}), 3)
+        self.assertEqual(self.lane_after({"kits/desk/hooks/hooks.json": "{}"}), 3)
+
+    def test_locked_data_neither_locks_what_it_mentions_nor_stalls_routing(self):
+        # An embedded image once took minutes because every slash started a candidate path.
+        self.write({"evals/holdouts/a.json": '{"path": "src/shelf.py"}', "kit/SKILL.md": "Label",
+                    "kit/hooks.json": '{"icon": "' + "ab/+" * 50_000 + '", "see": "https://example.org/docs/hours.md"}'})
+        self.base = self.commit()
+        self.write({"src/shelf.py": "a = 2", "docs/hours.md": "Open at ten"})
+        result = subprocess.run([sys.executable, "-B", SCRIPT, self.base, self.commit()], cwd=self.repo,
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(json.loads(result.stdout)["review"]["lane"], 2)
+
     def test_files_imported_by_claude_guidance_take_lane_3(self):
         self.git("update-index", "--add", "--cacheinfo", f"160000,{self.base},vendor")
         self.write({"CLAUDE.md": "Use @vendor. Read (**@docs/rules.md**), then act.", "docs/rules.md": "See @more.md#a.",

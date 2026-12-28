@@ -35,14 +35,14 @@ evidence_only_new_files:
   - tests/unit/**
 ```
 
-- `governance` adds locks to a [built-in list](../scripts/review_lanes.py) covering agent instructions and settings, CI workflows, code owners, Git attributes, `charter.md`, holdout folders and this file. These also lock what they lead to: everything beside a `SKILL.md` or in a tracked plugin, scripts named in agent settings, files that CLAUDE.md imports with `@path`, and files behind a governed symlink. Any file carrying the charter's `clny_guidance:` marker is locked wherever it lives. No policy can unlock these.
-- The built-in list cannot be complete. It names the clients we know. It does not follow a hook script into the files that script loads, absolute links or links that leave the repository. List those yourself, along with anything else that instructs agents or judges their work, such as documents AGENTS.md merely links to, prompt directories and differently named holdout answers.
+- `governance` adds locks to a [built-in list](../scripts/review_lanes.py) covering agent instructions and settings, CI workflows, code owners, Git attributes, `charter.md`, holdout folders and this file. These also lock what they lead to: everything beside a `SKILL.md` or in a tracked plugin, scripts named in agent settings files, files that CLAUDE.md imports with `@path`, and files behind a governed symlink. Any file carrying the charter's `clny_guidance:` marker is locked wherever it lives. No policy can unlock these.
+- The built-in list cannot be complete. It names the clients we know. It does not follow Git hooks, CI workflows or agent definitions into the scripts they call, a hook script into the files it loads, a script path containing spaces, imports outside CLAUDE.md, absolute links or links that leave the repository. List those yourself, along with anything else that instructs agents or judges their work, such as documents AGENTS.md merely links to, prompt directories and differently named holdout answers.
 - `line_by_line` lists sensitive paths. `line_by_line_effects` lists Python regular expressions searched in added and removed text anywhere. An effect finds a role check being removed. It cannot find one that was never written, so list the directories where routes and permissions live.
 - `evidence_only` covers additions and edits. `evidence_only_new_files` covers additions alone, because editing an existing test can weaken it. Keep executable helpers such as `conftest.py` out by listing narrower paths. The script cannot tell whether a feature flag really isolates a change. List a flagged directory only when the owner has checked that.
 
 Write paths from the root. `**` crosses directories, `*` and `?` stay within one, so `*.sql` matches only at the root and `**/*.sql` matches anywhere. The file accepts only the YAML shown here, with single quotes around any item containing other characters or starting with `*`. Start with a short Lane 1 list and widen it when audits come back clean.
 
-Adoption is itself a Lane 3 change. Check the result against a few recent merged changes before relying on it.
+A repository whose root is itself a plugin or skill puts every change in Lane 3, so lanes offer it nothing. Adoption is itself a Lane 3 change. Check the result against a few recent merged changes before relying on it.
 
 ## Find the lane
 
@@ -70,4 +70,4 @@ Have an agent review and the author repair known defects before asking for a per
 
 ## What this cannot establish
 
-The routing is repeatable. In a small agent pilot lanes moved reading from docs and tests to sensitive changes and did not reduce the total, so do not adopt them expecting less review time. The record says a person attested to reading every line and cannot prove who they were or that they did. Branch protection and required reviewers on the host remain the real barrier to a direct push. The [release evidence](https://github.com/jeffdeville/clny-skills/blob/main/evals/review-lanes/README.md) says what has been tested and what remains open.
+The routing is repeatable. In a small agent pilot lanes moved reading from docs and tests to sensitive changes and did not reduce the lines requested of a person, so do not adopt them expecting less review time. The record says a person attested to reading every line and cannot prove who they were or that they did. Branch protection and required reviewers on the host remain the real barrier to a direct push. The [release evidence](https://github.com/jeffdeville/clny-skills/blob/main/evals/review-lanes/README.md) says what has been tested and what remains open.
