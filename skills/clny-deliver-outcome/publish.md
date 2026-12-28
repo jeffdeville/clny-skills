@@ -14,8 +14,9 @@ Any storage that accepts the S3 protocol works. Give each agent's environment th
 | `CLNY_PUBLISH_ID`, `CLNY_PUBLISH_SECRET` | A key that can write to this bucket and cannot read it |
 | `CLNY_PUBLISH_REGION` | The storage region. Defaults to `us-east-1` |
 | `CLNY_PUBLISH_PROXY` | Optional HTTP proxy that reaches the storage, such as `http://127.0.0.1:1055` |
+| `CLNY_PUBLISH_ADDRESS` | Optional IP address to connect to when the name cannot be used. The certificate must still match the name in the URL |
 
-Claude Code reads variables from `env` in its user settings. Codex takes them from `shell_environment_policy.set` in its configuration and blocks network access in its default workspace sandbox, so allow it there first. A cloud session needs its own route to private storage. For Tailscale without a network device, run `tailscaled` with `--tun=userspace-networking --outbound-http-proxy-listen=127.0.0.1:1055` and use that proxy.
+Claude Code reads variables from `env` in its user settings. Codex takes them from `shell_environment_policy.set` in its configuration and blocks network access in its default workspace sandbox. Turn on `sandbox_workspace_write.network_access` together with `features.network_proxy`, and allow only the storage in its `domains`. For storage on a private network Codex refuses the name, so allow the exact IP address and set `CLNY_PUBLISH_ADDRESS` to it. Leave `allow_local_binding` off. It would also open every service on that computer. A cloud session needs its own route to private storage. For Tailscale without a network device, run `tailscaled` with `--tun=userspace-networking --outbound-http-proxy-listen=127.0.0.1:1055` and use that proxy.
 
 ## Read the status
 

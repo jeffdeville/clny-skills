@@ -5,6 +5,7 @@ import gzip
 from hashlib import sha256
 import hmac
 from html import unescape
+from http.client import HTTPConnection
 import json
 import os
 from pathlib import Path
@@ -15,9 +16,9 @@ import subprocess
 import sys
 import tempfile
 from threading import Thread
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
-from urllib.request import ProxyHandler, Request, build_opener
+from urllib.request import ProxyHandler, Request, build_opener, getproxies
 
 STATE = ".published.json"
 # A stalled network can delay a checkpoint by this much, never stop it.
@@ -37,9 +38,11 @@ def explain(error):
     """Library messages can quote the address, the key or the path. Logs may be public."""
     if isinstance(error, HTTPError):
         return f"storage answered {error.code}"
-    reason = getattr(error, "reason", error)
+    reason = error.reason if isinstance(error, URLError) else error
     if isinstance(reason, Problem):
         return str(reason)
+    if str(reason).startswith("Tunnel connection failed"):
+        return "the proxy refused the storage address"
     for kind, words in ((socket.gaierror, "storage address not found"), (TimeoutError, "storage did not answer"),
                         (ConnectionRefusedError, "connection refused"), (ssl.SSLError, "secure connection failed")):
         if isinstance(reason, kind):
@@ -51,7 +54,25 @@ def mac(key, message):
     return hmac.new(key, message.encode(), sha256).digest()
 
 
-def put(url, content, *, key_id, secret, region="us-east-1", headers=None, proxy=None):
+def send_to(address, parts, content, headers, proxy):
+    """Connect to a fixed address and still check the certificate against the storage's name."""
+    port = parts.port or 443
+    route = urlsplit(proxy or getproxies().get("https") or "")
+    connection = HTTPConnection(route.hostname or address, route.port or port, timeout=10)
+    try:
+        if route.hostname:
+            connection.set_tunnel(address, port)
+        connection.connect()
+        connection.sock = ssl.create_default_context().wrap_socket(connection.sock, server_hostname=parts.hostname)
+        connection.request("PUT", parts.path, content, headers)
+        response = connection.getresponse()
+        if response.status >= 300:
+            raise HTTPError(parts.geturl(), response.status, response.reason, response.headers, None)
+    finally:
+        connection.close()
+
+
+def put(url, content, *, key_id, secret, region="us-east-1", headers=None, proxy=None, address=None):
     """Upload one object with AWS Signature Version 4, which S3 compatible stores accept."""
     parts = urlsplit(url)
     if parts.scheme != "https" and parts.hostname not in ("127.0.0.1", "localhost"):
@@ -71,6 +92,8 @@ def put(url, content, *, key_id, secret, region="us-east-1", headers=None, proxy
     sent["authorization"] = (
         f"AWS4-HMAC-SHA256 Credential={key_id}/{scope}, SignedHeaders={names}, Signature={signature}"
     )
+    if address:
+        return send_to(address, parts, content, sent, proxy)
     upload = Request(url, data=content, headers=sent, method="PUT")
     if proxy:
         # The storage's own route wins over the machine's proxy and its exceptions.
@@ -85,7 +108,7 @@ def settings():
         return os.environ.get(name, "").strip()
 
     found = dict(url=read("CLNY_PUBLISH_URL").rstrip("/"), region=read("CLNY_PUBLISH_REGION") or "us-east-1",
-                 proxy=read("CLNY_PUBLISH_PROXY"))
+                 proxy=read("CLNY_PUBLISH_PROXY"), address=read("CLNY_PUBLISH_ADDRESS"))
     for field, name in (("key_id", "CLNY_PUBLISH_ID"), ("secret", "CLNY_PUBLISH_SECRET")):
         found[field] = read(name)
         if not found[field]:
@@ -223,6 +246,7 @@ def send(config, root, page, title, now):
         try:
             put(f"{config['url']}/{state['folder']}/{key}.html", gzip.compress(content, mtime=0),
                 key_id=config["key_id"], secret=config["secret"], region=config["region"], proxy=config["proxy"],
+                address=config["address"],
                 headers={"content-type": "text/html; charset=utf-8", "content-encoding": "gzip",
                          "x-amz-meta-title": header_text(label)})
         except HTTPError as error:

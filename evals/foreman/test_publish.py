@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -156,6 +157,24 @@ class Publishing(unittest.TestCase):
                         no_proxy="*"):
             self.assertEqual(self.send(), "1 sent")
         self.assertTrue(self.paths[0].startswith("http://localhost:9/pages/"))
+
+    def test_fixed_address_still_checks_the_storage_name(self):
+        pair = self.home / "pair.pem"
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=books",
+                        "-addext", "subjectAltName=DNS:storage.example", "-keyout", str(pair), "-out",
+                        str(self.home / "books.pem")], check=True, capture_output=True)
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(self.home / "books.pem", pair)
+        self.server.socket = context.wrap_socket(self.server.socket, server_side=True)
+        port = self.server.server_port
+        with patch.dict(os.environ, SSL_CERT_FILE=str(self.home / "books.pem"), CLNY_PUBLISH_ADDRESS="127.0.0.1",
+                        CLNY_PUBLISH_URL=f"https://storage.example:{port}/pages"):
+            self.assertEqual(self.send(), "1 sent")
+            self.assertEqual(self.server.objects[0][1]["host"], f"storage.example:{port}")
+            self.server.refuse = {"/maps/": 403}
+            self.assertEqual(self.send(b"new"), "failed: work-map.html: storage answered 403")
+            with patch.dict(os.environ, CLNY_PUBLISH_URL=f"https://other.example:{port}/pages"):
+                self.assertEqual(self.send(), "failed: secure connection failed")
 
     def test_setup_problems(self):
         with patch.dict(os.environ, CLNY_PUBLISH_SECRET=""):
