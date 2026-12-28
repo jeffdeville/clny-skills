@@ -38,7 +38,8 @@ GOVERNANCE = (
 SETTINGS = (
     "**/.claude/*.json", "**/.codex/*.json", "**/.codex/*.toml", "**/.cursor/*.json", "**/.gemini/*.json",
     "**/.windsurf/*.json", "**/.mcp.json", "**/.claude-plugin/*.json", "**/.codex-plugin/*.json",
-    "**/.agents/plugins/marketplace.json",
+    "**/.agents/plugins/marketplace.json", "**/opencode.json", "**/.opencode/*.json", "**/.kiro/**/*.json",
+    "**/.amazonq/**/*.json", "**/.roo/*.json", "**/.vscode/mcp.json",
 )
 SETTINGS_NAMES = ("settings.json", "settings.local.json", "hooks.json", "config.toml", "plugin.json", "marketplace.json")
 IMPORTERS = ("claude.md", "claude.local.md")
@@ -156,7 +157,7 @@ def plugin_folders(path, text):
     """Name the folders a plugin manifest or marketplace catalog makes active."""
     name = posixpath.basename(fold(path))
     home = posixpath.dirname(posixpath.dirname(path))
-    if name == "plugin.json":
+    if fold(path).endswith("-plugin/plugin.json"):
         return {home}
     if name != "marketplace.json":
         return set()

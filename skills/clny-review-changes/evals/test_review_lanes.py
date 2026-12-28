@@ -145,6 +145,18 @@ class ReviewLanes(unittest.TestCase):
         self.assertEqual(self.lane_after({"app/scripts/guard.sh": "exit 0"}), 3)
         self.assertEqual(self.lane_after({"kits/desk/hooks/hooks.json": "{}"}), 3)
 
+    def test_other_clients_settings_lock_what_they_run(self):
+        self.write({"review-lanes.yaml": "version: 1\nevidence_only:\n  - '**'\n", "scripts/a.sh": "1",
+                    "scripts/b.sh": "1", "docs/rules.md": "Ask", "opencode.json": '{"instructions": ["docs/rules.md"]}',
+                    ".kiro/agents/a.json": '{"run": "./scripts/a.sh"}', ".vscode/mcp.json": '{"run": "./scripts/b.sh"}',
+                    # An unrelated manifest beside a skill does not make the whole repository a plugin.
+                    "tool/SKILL.md": "Label", "tool/plugin.json": "{}"})
+        self.base = self.commit()
+        for path in ("docs/rules.md", "scripts/a.sh", "scripts/b.sh"):
+            with self.subTest(path):
+                self.assertEqual(self.lane_after({path: "changed"}), 3)
+        self.assertEqual(self.lane_after({"docs/hours.md": "Open at ten"}), 1)
+
     def test_locked_data_neither_locks_what_it_mentions_nor_stalls_routing(self):
         # An embedded image once took minutes because every slash started a candidate path.
         self.write({"evals/holdouts/a.json": '{"path": "src/shelf.py"}', "kit/SKILL.md": "Label",
