@@ -510,6 +510,26 @@ function executiveBrief(data, filter, onUpdate) {
   view.append(section);
 }
 
+function reportPage(data, query, filter) {
+  const back = link("‹ Work map", route({run: run.value, filter}));
+  const report = data.reports?.find(item => item.id === query.get("report"));
+  const bar = element("div", "", "report-bar");
+  bar.append(back);
+  view.append(bar);
+  if (data.restricted || !report) {
+    view.append(element("h1", "Report unavailable"),
+      element("p", "Check the current work map for approved reports.", "warn"));
+    return;
+  }
+  bar.append(element("h1", report.title), element("span", data.head.slice(0, 8), "meta"));
+  const frame = element("iframe");
+  frame.title = report.title;
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.referrerPolicy = "no-referrer";
+  frame.src = "/reports/" + encodeURIComponent(run.value) + "/" + report.id;
+  view.append(frame);
+}
+
 function renderTimelineList(list, note, data, entries, filter) {
   list.replaceChildren();
   const gated = Boolean(data.brief && !data.restricted && !data.brief_pending && !verdictVisible(data.brief));
@@ -542,7 +562,22 @@ function timeline(data, entries, filter) {
   const list = element("ol");
   list.id = "timeline";
   const note = element("p", "Step results stay hidden until judgment forks are weighed or revealed.", "meta");
-  const refreshList = () => renderTimelineList(list, note, data, entries, filter);
+  const reports = element("section", "", "reports");
+  // A report can give away the result, so it waits for the judgment forks like the step results.
+  const refreshList = () => {
+    renderTimelineList(list, note, data, entries, filter);
+    reports.hidden = !note.hidden;
+  };
+  if (data.reports?.length && !data.restricted) {
+    reports.append(element("h2", "Reports"));
+    for (const {id, title} of data.reports) {
+      const card = link("", route({run: run.value, report: id, filter}), "card");
+      card.append(element("strong", title));
+      reports.append(card);
+    }
+    reports.append(element("p", "File links are available on the host only.", "meta"));
+    view.append(reports);
+  }
   if (data.brief_pending) view.append(element("p", "Brief pending review for this checkpoint.", "warn"));
   else if (data.brief && !data.restricted) executiveBrief(data, filter, refreshList);
   else if (data.summary) view.append(element("p", data.summary));
@@ -567,6 +602,7 @@ function render(data, query) {
   if (data.restricted || data.brief_pending) resetForkState();
   else if (forkState.key !== stateKey) forkState = {key: stateKey, picks: new Map(), revealSummary: false};
   const filter = ["latest", "open"].includes(query.get("filter")) ? query.get("filter") : "all";
+  if (query.has("report")) return reportPage(data, query, filter);
   const entries = entriesFor(data);
   if (data.restricted) view.append(element("p", "Some work is withheld.", "warn"));
   if (query.has("block") || query.has("assignment")) {
@@ -701,11 +737,21 @@ function switcher(groups, id) {
 
 let request;
 let snapshot;
+let recheck;
+let focusNext = false;
+// Labels this page has already shown, for a large run whose next checkpoint is being verified.
+let known = new Map();
+
+// A large run is still being verified. Collect its result before the next regular refresh.
+function checkSoon() {
+  recheck = setTimeout(() => { if (!document.hidden) load(); }, 5000);
+}
 
 function clearDisclosure() {
   request?.abort();
   request = null;
   snapshot = null;
+  known = new Map();
   view.replaceChildren();
   run.replaceChildren();
   delete run.dataset.options;
@@ -720,6 +766,7 @@ window.addEventListener("pagehide", () => {
 window.addEventListener("pageshow", event => { if (event.persisted) load(); });
 
 function focusHeading() {
+  focusNext = false;
   const heading = view.querySelector("h1");
   heading.tabIndex = -1;
   heading.focus({preventScroll: true});
@@ -727,21 +774,25 @@ function focusHeading() {
 }
 
 async function load(navigate = false) {
+  clearTimeout(recheck);
   request?.abort();
   const controller = new AbortController();
   request = controller;
-  const timeout = setTimeout(() => controller.abort(), 12000);
+  let timeout;
   const query = new URLSearchParams(location.hash.slice(1));
   async function read(path) {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => controller.abort(), 12000);
     const response = await fetch(path, {signal: controller.signal, cache: "no-store", redirect: "error"});
     if (request === controller && [401, 403, 404].includes(response.status)) {
       draft = null;
       resetForkState();
     }
-    if (!response.ok) throw new Error();
+    if (!response.ok) throw Object.assign(new Error(), {status: response.status});
     return response.json();
   }
   if (navigate) {
+    focusNext = true;
     draft = null;
     view.replaceChildren();
     snapshot = null;
@@ -750,6 +801,11 @@ async function load(navigate = false) {
   try {
     const {runs} = await read("/api/runs");
     if (request !== controller) return;
+    const checking = runs.some(item => item.state === "Checking");
+    for (const item of runs) {
+      if (item.state === "Checking") Object.assign(item, known.get(item.id));
+    }
+    known = new Map(runs.filter(item => item.at).map(({id, label, at}) => [id, {label, at}]));
     const groups = projects(runs);
     const id = query.get("run");
     const selected = runs.find(item => item.id === id);
@@ -762,36 +818,46 @@ async function load(navigate = false) {
         home(groups);
         if (id) view.prepend(element("p", "Run unavailable. Choose another run.", "warn"));
         snapshot = next;
-        if (navigate) focusHeading();
+        if (focusNext) focusHeading();
       }
       statusLine.textContent = groups.length + (groups.length === 1 ? " project" : " projects") +
         " · " + runs.length + (runs.length === 1 ? " run" : " runs");
+      if (checking) checkSoon();
       return;
     }
     const data = await read("/api/runs/" + encodeURIComponent(id));
     if (request !== controller) return;
+    if (data.checking) {
+      statusLine.textContent = snapshot
+        ? "Checking for a newer checkpoint. Showing the last one verified."
+        : "Checking a large run. This can take a minute.";
+      checkSoon();
+      return;
+    }
     // Keep focus, open reports and edits only while the complete disclosure is unchanged.
     const next = JSON.stringify([id, data]);
     if (snapshot !== next) {
       const editing = document.activeElement?.id === "question" ? document.activeElement : null;
       render(data, query);
-      if (data.awaiting_input) view.prepend(element("p", "Awaiting input", "warn"));
+      if (data.awaiting_input && !query.has("report")) view.prepend(element("p", "Awaiting input", "warn"));
       const replacement = document.querySelector("#question");
       if (editing && replacement && draft) {
         replacement.focus({preventScroll: true});
         replacement.setSelectionRange(editing.selectionStart, editing.selectionEnd);
       }
       snapshot = next;
-      if (navigate) focusHeading();
+      if (focusNext) focusHeading();
     }
     statusLine.textContent = when(data.at) + " · " + data.head.slice(0, 8);
-  } catch {
+  } catch (error) {
     if (request !== controller) return;
     clearDisclosure();
     const retry = element("button", "Try again");
     retry.onclick = () => load();
     view.append(retry);
-    statusLine.textContent = "Map unavailable. Check your connection and access.";
+    statusLine.textContent = error.status === 503
+      ? "The viewer is running but could not verify this work. Try again after its next checkpoint."
+      : "Map unavailable. Check your connection and access.";
   } finally {
     clearTimeout(timeout);
   }

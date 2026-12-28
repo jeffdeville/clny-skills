@@ -204,9 +204,17 @@ def control(root, inputs):
     return doc
 
 
-def verified(root, sources):
+def verified(root, sources, seen=None):
+    """Check evidence digests. A caller can share seen within one pass to hash each file only once."""
+    seen = {} if seen is None else seen
+
+    def current(name):
+        if name not in seen:
+            seen[name] = fingerprint(root, name)
+        return seen[name]
+
     try:
-        return all(fingerprint(root, name) == value for name, value in sources.items())
+        return all(current(name) == value for name, value in sources.items())
     except (OSError, ValueError, RuntimeError):
         return False
 
@@ -216,7 +224,8 @@ def classify(root, snapshot, policy, effects, blocked):
     tasks = policy["operations"]
     holds = set(policy["holds"])
     balance = policy["remaining_cents"]
-    busy = {e["assignment"] for e in effects.values() if "return" not in e or not verified(root, e["return"])}
+    seen = {}
+    busy = {e["assignment"] for e in effects.values() if "return" not in e or not verified(root, e["return"], seen)}
 
     def status(key, visiting):
         if key in holds:
@@ -240,11 +249,11 @@ def classify(root, snapshot, policy, effects, blocked):
             return blocked[key]
         if any(status(dep, visiting | {key}) != "returned" for dep in task["depends_on"]):
             return "dependency"
-        if not verified(root, task["sources"]):
+        if not verified(root, task["sources"], seen):
             return "evidence"
         if key in effects:
             proof = effects[key].get("return")
-            return "returned" if proof and verified(root, proof) else "reconcile"
+            return "returned" if proof and verified(root, proof, seen) else "reconcile"
         if assignment in busy:
             return "reconcile"
         if policy["state"] != "active":

@@ -3,7 +3,7 @@ name: clny-deliver-outcome
 description: >-
   Coordinate a delegated business outcome across multiple investigations or changes. Use when the owner delegates choosing and pursuing the work needed for an outcome, or explicitly requests nested delivery loops. Experimental outcome workflow. Route a bounded change, review or ordinary question directly to its existing workflow.
 metadata:
-  version: "0.21.0"
+  version: "0.21.1"
   status: draft
 ---
 
@@ -47,7 +47,7 @@ For a material gap in standing policy, invoke [Configure](../clny-configure/SKIL
 
 ## Follow a report or review a block
 
-For a request to check or upgrade an existing viewer use [clny-update-viewer](../clny-update-viewer/SKILL.md). Keep run registration separate from host maintenance.
+For a request to check or upgrade an existing viewer use [clny-update-viewer](../clny-update-viewer/SKILL.md). For interactive HTML, [review each report](mobile.md#read-an-interactive-report) before separate owner-authorized approval. Keep run registration separate from host maintenance.
 
 For authorized phone access, use the [private viewer](mobile.md) for projects enabled by Configure. Mark a run [awaiting input](work-map.md#follow-an-update) only for a real pending decision. Verify the audience, records, HTTPS route and stop procedure. Only [install the macOS login service](mobile.md#run-at-login-on-a-mac) with explicit authorization for that machine. Never start or install a viewer as a routine side effect of delivery. Keep the normal local map and journal.
 
