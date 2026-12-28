@@ -111,6 +111,7 @@ fi
         journal = self.registry / "journal"
         journal.write_text("unchanged")
         (self.agent.folder / "mobile.js").write_text("older")
+        (self.agent.folder / "mobile_reports.py").unlink()
         # A viewer from before pointer registration lacks this module.
         (self.agent.folder / "mobile_registration.py").unlink()
         with patch.dict(os.environ, CLNY_MOBILE_HOME=str(self.home / "wrong")):

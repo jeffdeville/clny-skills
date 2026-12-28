@@ -91,15 +91,111 @@ class Phone(unittest.TestCase):
             response = client.getresponse()
             self.assertEqual(response.status, status)
             self.assertIn("no-store", response.headers["Cache-Control"])
-            self.assertIn(
-                "frame-ancestors 'none'", response.headers["Content-Security-Policy"]
-            )
+            report = status == 200 and path.startswith("/reports/")
+            policy = response.headers["Content-Security-Policy"]
+            if report:
+                self.assertIn("frame-ancestors 'self'", policy)
+                self.assertIn("sandbox allow-scripts;", policy)
+                self.assertIn("connect-src 'none'", policy)
+            else:
+                self.assertIn("frame-ancestors 'none'", policy)
             if status == 200:
                 self.assertIn(
-                    "text/html" if path == "/" else "application/json",
+                    "text/html" if path == "/" or report else "application/json",
                     response.headers["Content-Type"],
                 )
             return response.read()
+
+    def report_fixture(self):
+        page = self.root / "catalog.html"
+        page.write_text(
+            "<!doctype html><title>Title counts</title><details>Results</details>"
+        )
+        self.spec["sources"] = {page.name: maps.recovery.sha(page)}
+        self.spec["steps"][0]["changes"][0]["source"] = page.name
+        self.record()
+        run = self.server.visible()["library"][0]
+        return page, [
+            sys.executable,
+            "-B",
+            str(maps.recovery.SKILL / "mobile_reports.py"),
+            "approve",
+            "--run",
+            run.id,
+            "--title",
+            "Counts",
+            "--head",
+            self.head,
+            "--source",
+            page.name,
+            "--sha256",
+            maps.recovery.sha(page),
+        ]
+
+    frame = (("Sec-Fetch-Dest", "iframe"), ("Sec-Fetch-Site", "same-origin"))
+
+    def test_only_explicit_approval_opens_a_report_and_removal_revokes_it(self):
+        page, command = self.report_fixture()
+        self.assertEqual(json.loads(self.request())["reports"], [])
+        for field, value in (
+            ("--source", "other.html"),
+            ("--sha256", "a" * 64),
+            ("--head", "b" * 64),
+        ):
+            bad = command.copy()
+            bad[bad.index(field) + 1] = value
+            self.assertEqual(subprocess.run(bad, capture_output=True).returncode, 2)
+        link = subprocess.check_output(command, text=True)
+        self.assertEqual(subprocess.check_output(command, text=True), link)
+        data = self.request()
+        self.assertNotIn(page.name.encode(), data)
+        (report,) = json.loads(data)["reports"]
+        self.assertEqual(report["title"], "Counts")
+        self.assertTrue(link.strip().endswith("&report=" + report["id"]))
+        path = "/reports/library/" + report["id"]
+        self.request(path, status=404)
+        self.request(path, extra=self.frame, login=None, status=403)
+        self.request(path.replace("library", "other"), extra=self.frame, status=404)
+        self.assertIn(b"Title counts", self.request(path, extra=self.frame))
+        subprocess.check_call(command[:3] + ["remove", report["id"]])
+        self.request(path, extra=self.frame, status=404)
+        self.assertEqual(json.loads(self.request())["reports"], [])
+
+    def test_source_drift_and_later_checkpoints_retire_approved_reports(self):
+        page, command = self.report_fixture()
+        subprocess.check_output(command)
+        path = "/reports/library/" + json.loads(self.request())["reports"][0]["id"]
+        original = page.read_bytes()
+        page.write_text("Changed")
+        self.assertEqual(json.loads(self.request())["reports"], [])
+        self.request(path, extra=self.frame, status=404)
+        page.write_bytes(original)
+        self.spec["steps"][0]["what"] = "New count"
+        self.record()
+        self.assertEqual(json.loads(self.request())["reports"], [])
+        self.request(path, extra=self.frame, status=404)
+        self.spec["withheld"] = ["audit-1"]
+        self.record()
+        command[command.index("--head") + 1] = self.head
+        self.assertEqual(subprocess.run(command, capture_output=True).returncode, 2)
+
+    def test_hide_during_report_read_withdraws_the_response(self):
+        _, command = self.report_fixture()
+        subprocess.check_output(command)
+        path = "/reports/library/" + json.loads(self.request())["reports"][0]["id"]
+        load = mobile.mobile_reports.load
+
+        def withdraw(*args):
+            content = load(*args)
+            self.configure("disable")
+            return content
+
+        with patch.object(mobile.mobile_reports, "load", side_effect=withdraw):
+            self.request(path, extra=self.frame, status=404)
+        with mobile.registry.database() as db:
+            self.assertEqual(
+                db.execute("SELECT count(*) FROM reports").fetchone()[0], 0
+            )
 
     def test_required_owner_and_known_routes_only(self):
         self.assertEqual(self.server.server_address[0], "127.0.0.1")
@@ -265,7 +361,7 @@ class Phone(unittest.TestCase):
         """Hold verification until released, with waits short enough to treat it as a large run."""
         release = Event()
         self.addCleanup(release.set)
-        read = mobile.read_map
+        read = mobile.verified_map
         calls = []
 
         def verify(run):
@@ -277,7 +373,7 @@ class Phone(unittest.TestCase):
             change = patch.object(mobile, name, value)
             change.start()
             self.addCleanup(change.stop)
-        change = patch.object(mobile, "read_map", side_effect=verify)
+        change = patch.object(mobile, "verified_map", side_effect=verify)
         change.start()
         self.addCleanup(change.stop)
         return release, calls
@@ -291,6 +387,23 @@ class Phone(unittest.TestCase):
         release.set()
         self.assertTrue(read.done.wait(4))
         return read
+
+    def test_kept_result_serves_reports_without_verifying_again(self):
+        page, command = self.report_fixture()
+        subprocess.check_output(command)
+        release, calls = self.slow_reader()
+        self.assertEqual(json.loads(self.request()), {"checking": True})
+        self.finish(release)
+        for _ in range(2):
+            (report,) = json.loads(self.request())["reports"]
+        path = "/reports/library/" + report["id"]
+        self.assertIn(b"Title counts", self.request(path, extra=self.frame))
+        self.assertEqual(len(calls), 1)
+        page.write_text("Changed")
+        self.request(path, extra=self.frame, status=503)
+        subprocess.check_call(command[:3] + ["remove", report["id"]])
+        self.assertEqual(json.loads(self.request())["reports"], [])
+        self.request(path, extra=self.frame, status=404)
 
     def test_large_run_does_not_hold_up_the_list_and_is_collected_later(self):
         release, calls = self.slow_reader()
@@ -372,7 +485,7 @@ class Phone(unittest.TestCase):
         release, _ = self.slow_reader()
         with (
             patch.object(mobile, "KEEP_FAILURE", 0.1),
-            patch.object(mobile, "read_map", side_effect=ValueError("changed")),
+            patch.object(mobile, "verified_map", side_effect=ValueError("changed")),
             patch.object(mobile, "LIST_WAIT", 0),
         ):
             (run,) = mobile.registry.catalog().values()
@@ -777,14 +890,14 @@ class Phone(unittest.TestCase):
             self.assertFalse(mobile.registry.catalog())
 
     def test_inflight_hide_drops_metadata_and_rejects_detail(self):
-        read = mobile.read_map
+        read = mobile.verified_map
 
         def withdraw(*args):
             data = read(*args)
             self.configure("disable")
             return data
 
-        with patch.object(mobile, "read_map", side_effect=withdraw):
+        with patch.object(mobile, "verified_map", side_effect=withdraw):
             self.assertEqual(json.loads(self.request("/api/runs")), {"runs": []})
         self.request(PATH, status=404)
 

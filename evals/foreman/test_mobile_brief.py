@@ -28,7 +28,7 @@ class PhoneBrief(unittest.TestCase):
     def listed_state(self, data):
         run = SimpleNamespace(project="catalog", name="Library")
         read = mobile.Read(run, None)
-        read.data = data
+        read.data = data, set()
         read.done.set()
         return mobile.summary("demo", run, None, read)["state"]
 

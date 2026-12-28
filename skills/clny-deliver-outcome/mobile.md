@@ -122,11 +122,31 @@ The per-user LaunchAgent `~/Library/LaunchAgents/dev.clny.work-maps.plist` super
 
 After an interruption, check status and Serve before retrying. A saved plist can start on the next login. A failed bootstrap can leave a loaded job or an incomplete copy. Run uninstall to reconcile the managed files, then verify shutdown. If the paths, receipt or loaded origin disagree, inspect that specific job with the machine administrator. Preserve unrelated jobs, routes and records.
 
+## Read an interactive report
+
+Choose a run, then tap a title under **Reports**. Filters, expandable sections and in-page links work inside the report. File links stay on the computer. Tap **Work map** to return. Bookmark the page with the run and report in its fragment. A modern browser must send same-origin iframe fetch metadata. If the frame reads **Unavailable**, check browser support, return to the map and verify the checkpoint and approval.
+
+### Approve one report on the host
+
+Register the journal first. A journal registration alone never publishes a report. Get permission for the specific contents, scripts and title. Review the complete file including embedded data against the intended private audience and all holds. Only approve trusted self-contained UTF-8 HTML5 with local display logic. Reject active navigation, refresh directives, remote assets, forms, external requests, untrusted scripts and dependencies on withheld work. Check the reviewed bytes against the SHA-256 binding in the recorded work map and the checkpoint against the independent receipt.
+
+From the matching Deliver Outcome directory, use the registered run ID (the registration field in the run response), a plain filename in records and the verified values. The file must be a visible change source up to 8 MiB. The helper prints a bookmark fragment for the login viewer. For a foreground session use its configured run alias in the fragment.
+
+```sh
+uv run --offline --no-project python -B mobile_reports.py approve \
+  --run "$REGISTRATION" --source counts.html --title "Donation counts" \
+  --head "$HEAD" --sha256 "$REVIEWED_DIGEST"
+```
+
+To withdraw a report, pass the report ID from the bookmark to `uv run --offline --no-project python -B mobile_reports.py remove "$REPORT_ID"`. Disabling a project removes its approvals. A changed checkpoint requires fresh review. Restricted maps and maps with a pending brief omit reports. While judgment forks are open, the report list stays hidden until you weigh in or reveal the recommendation. An unrelated hold does not authorize disclosing anything it covers.
+
+The host checks the registration, journal and approval at request time. It adds a small adapter to disable file links in the served copy. A sandboxed frame allows inline display scripts without same-origin access. The content policy blocks external resources and connections. These precautions do not make arbitrary HTML trustworthy. The journal and original file stay unchanged.
+
 ## What the phone can see
 
 [Serve](https://tailscale.com/docs/features/tailscale-serve) terminates HTTPS and supplies the caller identity. The viewer listens only on a temporary loopback port and requires the expected host and the Tailscale login of the machine owner. Other processes on the same computer can forge local headers. Use a trusted host. Do not expose the backend through a second proxy. HTTPS names can appear in certificate transparency logs. Use a device name suitable for that exposure.
 
-The viewer reads the [work map projection](work-map.md#what-status-only-protects) for each requested checkpoint. It drops hidden assignments and local report paths. It serves a fixed interface and JSON, never a journal directory or arbitrary saved HTML. This costs a running process and repeated verification. Static hosting alone cannot check the current journal, suppress newly restricted entries or check the viewer's identity.
+The viewer reads the [work map projection](work-map.md#what-status-only-protects) for each requested checkpoint. It drops hidden assignments and local report paths. It serves a fixed interface, JSON and individually approved reports. Directory browsing is unavailable. This costs a running process and repeated verification. Static hosting alone cannot check the current journal, suppress newly restricted entries or check the viewer's identity.
 
 The page rechecks every 30 seconds while visible and when you return. While a large run is being verified, an open page keeps the last verified checkpoint and says so. A slow result is kept in memory for up to ten minutes. Each request first checks project access, the registered checkpoint, the run directory and its control, index and review files, and any change starts a new verification. For a large run, a changed evidence report alone can take those ten minutes to take effect, so an account it should suppress can stay visible until then. A large run that records checkpoints faster than they can be verified keeps showing **Checking** until it slows down. It keeps a draft question in memory through a temporary disconnect for the same work. If the receipt changes while you edit an ordinary block question, check the new evidence and tap **Use question with this checkpoint** to enable copying again. Changing blocks, losing access or closing the page clears it. Use **Refresh** to check sooner. The snapshot records the last checkpoint. It cannot confirm live worker activity or the latest state on the tracker. Follow [project reconciliation](tracking.md) before acting. Already seen or copied text cannot be retracted.
 

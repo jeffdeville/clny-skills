@@ -510,6 +510,26 @@ function executiveBrief(data, filter, onUpdate) {
   view.append(section);
 }
 
+function reportPage(data, query, filter) {
+  const back = link("‹ Work map", route({run: run.value, filter}));
+  const report = data.reports?.find(item => item.id === query.get("report"));
+  const bar = element("div", "", "report-bar");
+  bar.append(back);
+  view.append(bar);
+  if (data.restricted || !report) {
+    view.append(element("h1", "Report unavailable"),
+      element("p", "Check the current work map for approved reports.", "warn"));
+    return;
+  }
+  bar.append(element("h1", report.title), element("span", data.head.slice(0, 8), "meta"));
+  const frame = element("iframe");
+  frame.title = report.title;
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.referrerPolicy = "no-referrer";
+  frame.src = "/reports/" + encodeURIComponent(run.value) + "/" + report.id;
+  view.append(frame);
+}
+
 function renderTimelineList(list, note, data, entries, filter) {
   list.replaceChildren();
   const gated = Boolean(data.brief && !data.restricted && !data.brief_pending && !verdictVisible(data.brief));
@@ -542,7 +562,22 @@ function timeline(data, entries, filter) {
   const list = element("ol");
   list.id = "timeline";
   const note = element("p", "Step results stay hidden until judgment forks are weighed or revealed.", "meta");
-  const refreshList = () => renderTimelineList(list, note, data, entries, filter);
+  const reports = element("section", "", "reports");
+  // A report can give away the result, so it waits for the judgment forks like the step results.
+  const refreshList = () => {
+    renderTimelineList(list, note, data, entries, filter);
+    reports.hidden = !note.hidden;
+  };
+  if (data.reports?.length && !data.restricted) {
+    reports.append(element("h2", "Reports"));
+    for (const {id, title} of data.reports) {
+      const card = link("", route({run: run.value, report: id, filter}), "card");
+      card.append(element("strong", title));
+      reports.append(card);
+    }
+    reports.append(element("p", "File links are available on the host only.", "meta"));
+    view.append(reports);
+  }
   if (data.brief_pending) view.append(element("p", "Brief pending review for this checkpoint.", "warn"));
   else if (data.brief && !data.restricted) executiveBrief(data, filter, refreshList);
   else if (data.summary) view.append(element("p", data.summary));
@@ -567,6 +602,7 @@ function render(data, query) {
   if (data.restricted || data.brief_pending) resetForkState();
   else if (forkState.key !== stateKey) forkState = {key: stateKey, picks: new Map(), revealSummary: false};
   const filter = ["latest", "open"].includes(query.get("filter")) ? query.get("filter") : "all";
+  if (query.has("report")) return reportPage(data, query, filter);
   const entries = entriesFor(data);
   if (data.restricted) view.append(element("p", "Some work is withheld.", "warn"));
   if (query.has("block") || query.has("assignment")) {
@@ -803,7 +839,7 @@ async function load(navigate = false) {
     if (snapshot !== next) {
       const editing = document.activeElement?.id === "question" ? document.activeElement : null;
       render(data, query);
-      if (data.awaiting_input) view.prepend(element("p", "Awaiting input", "warn"));
+      if (data.awaiting_input && !query.has("report")) view.prepend(element("p", "Awaiting input", "warn"));
       const replacement = document.querySelector("#question");
       if (editing && replacement && draft) {
         replacement.focus({preventScroll: true});

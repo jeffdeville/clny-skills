@@ -23,11 +23,11 @@ For a viewer change, include a separate line beginning ``Viewer update: Run `cln
 
 ## 0.21.1 — 2026-12-28
 
-Blocking: no. The private viewer keeps showing projects after a Mac restarts with a different disk number. A large run no longer holds up the run list. It shows **Checking** while the viewer verifies it in the background. Checking operation status reads each evidence file once instead of once for every path through its dependencies. The page now separates a run it could not verify from a lost connection.
+Blocking: no. The private viewer keeps showing projects after a Mac restarts with a different disk number. A large run no longer holds up the run list. It shows **Checking** while the viewer verifies it in the background. Checking operation status reads each evidence file once instead of once for every path through its dependencies. The page now separates a run it could not verify from a lost connection. The viewer can also display individually approved interactive HTML reports from a registered work map. A new checkpoint requires a new report approval.
 
-Viewer update: Run `clny-update-viewer` on each Mac hosting work maps after updating the skills. Projects hidden since a restart return without being enabled again. A run that recorded checkpoints while hidden can show Unavailable until its next checkpoint, because its registration was not updated. Check that the project list matches your Configure settings and that a large run opens. If the installed viewer came from an unreleased branch, compare its files first because the update replaces them.
+Viewer update: Run `clny-update-viewer` on each Mac hosting work maps after updating the skills. Projects hidden since a restart return without being enabled again. A run that recorded checkpoints while hidden can show Unavailable until its next checkpoint, because its registration was not updated. Check that the project list matches your Configure settings, that a large run opens and that a reviewed [interactive report](../../clny-deliver-outcome/mobile.md#read-an-interactive-report) displays. If the installed viewer came from an unreleased branch, compare its files first because the update replaces them.
 
-Acceptance: No project action. Existing permissions, registrations, bookmarks and journals keep working without changes. Continue adopted runs with their pinned writer.
+Acceptance: No project action. Existing permissions, registrations, bookmarks and journals keep working without changes. Approve each report separately on the host. Continue adopted runs with their pinned writer.
 
 ## 0.21.0 — 2026-12-27
 

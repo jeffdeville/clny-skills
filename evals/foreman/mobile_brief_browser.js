@@ -136,12 +136,16 @@ window.eval(read("mobile.js"));
   assert(!copied.includes("Check the count"));
 
   // Return to brief: toggle verdict gate and confirm focus is preserved and timeline unlocks/re-hides.
+  data.reports = [{id: "abc", title: "Donation counts"}];
   await navigate("#run=demo");
+  assert(find(".reports").hidden);
   find("#brief .verdict-gate button").click();
   assert.equal(window.document.activeElement?.dataset.focusKey, "verdict-toggle");
   assert(find("#brief").textContent.includes("Keep both copies?"));
   assert(find("#timeline").textContent.includes("Six books"));
+  assert(!find(".reports").hidden);
   find("#brief .verdict-toggle").click();
+  assert(find(".reports").hidden);
   assert.equal(window.document.activeElement?.dataset.focusKey, "verdict-toggle");
   assert(!find("#brief").textContent.includes("Keep both copies?"));
   assert(!find("#timeline").textContent.includes("Six books"));
