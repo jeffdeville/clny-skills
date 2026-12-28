@@ -32,4 +32,4 @@ The [Configure expectations walkthrough](configure-expectations.md) follows full
 
 For Configure and delegated work, run the [manual release checks](foreman/README.md#release-checks-for-delegated-work) for ordinary configuration, explicit rehearsals and interrupted writes. For delegated outcomes, use the [Foreman comparisons](foreman/README.md) to exercise recovery, independent challenge, integration failure and repair.
 
-The [Evaluate Guardrails comparison](evaluate-guardrails/README.md) rejected a proposed audit skill because a one-sentence request caught as many hidden defects. Include a plain-request arm when testing a new skill.
+The [Evaluate Guardrails comparison](evaluate-guardrails/README.md) rejected a proposed audit skill that missed two frozen thresholds against Configure. A plain request did as well as either. Include one when testing a new skill, and check that the thresholds can be reached before running.

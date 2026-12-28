@@ -1,6 +1,6 @@
 # Does Evaluate Guardrails improve on Configure alone?
 
-**No. The skill was rejected and is not in the package.** Configure caught 19 of 36 hidden defects, Configure with the skill caught 20 and a one-sentence request with no skill also caught 20. Blind graders scored the skill and Configure identically.
+**No improvement was shown, so the skill was rejected and is not in the package.** Configure caught 19 of 36 hidden defects, Configure with the skill caught 20 and a plain request with no skill also caught 20. Blind graders gave the skill and Configure the same average. The planned autonomous-agent tasks were not run. The setup also made a win very hard to show, so this is weak evidence that the idea itself is wrong.
 
 For example, all three audits of the browser app chose keyboard use, readability and safe saving. All three then missed a change that sent borrowers’ names to an outside statistics service, because privacy was not among the three checks anyone built.
 
@@ -11,7 +11,7 @@ For example, all three audits of the browser app chose keyboard use, readability
 | Clean changes blocked | 0 of 30 | 0 of 30 | 0 of 30 | At most 20% |
 | Audit tokens | 462,000 | 396,000 | 361,000 | Not set |
 
-[What this does and does not show](#results) · The question and thresholds come from [Experiment 3: clny-evaluate-guardrails skill for layered guardrail audits and creative verification oracles](https://github.com/jeffdeville/clny-skills/issues/52).
+[What this does and does not show](#results), including [flaws in the setup](#flaws-in-the-setup) · The question and thresholds come from [Experiment 3: clny-evaluate-guardrails skill for layered guardrail audits and creative verification oracles](https://github.com/jeffdeville/clny-skills/issues/52).
 
 ## Frozen protocol
 
@@ -52,8 +52,16 @@ Run on December 28, 2026 in Claude Code, with every audit, grader and the exam d
 
 - **Every arm chose the same three promises in every repository.** Each arm caught all 16 defects aimed at those promises. The skill did not change what was guarded.
 - **All 15 defects that no arm caught broke a promise nobody built a check for.** The remaining differences are one simulation defect only the skill's check caught and one API defect only the plain request's check caught. Single defects from single runs are noise.
-- **Specificity was near its ceiling.** All 18 grades fell between 4.0 and 5.0, so a gain of 1.0 was almost unreachable with these charters.
+- **Specificity was near its ceiling.** All 18 grades fell between 4.0 and 5.0, and Configure averaged 4.58, so a gain of 1.0 was impossible. The equal averages hide half a point in the skill’s favor on the browser app and half a point against it on the simulation.
 - **No clean change was blocked and no replay was flaky.** Precision was already good without the skill's advice about it.
+
+### Flaws in the setup
+
+An independent reviewer reproduced the counts, matched six sampled replays and found these problems.
+
+- **The shared instructions gave every arm part of the skill.** All three were asked for the bad change each check stops, the good change it allows and its false-positive risk. That is much of the skill’s third phase. The plain request was one sentence on top of those instructions, not a bare prompt.
+- **The detection threshold was close to unreachable.** With three checks of one promise each, the best possible choices target 20 of 36 defects. Reaching 24 needs at least four lucky extra catches. The arms got three or four.
+- **Some evidence was not archived.** Token totals, grader explanations and the scratch-directory account come from the session and cannot be checked here.
 
 ### What this does not show
 
@@ -67,6 +75,6 @@ Audits in the same arm shared a scratch directory. Some overwrote or deleted eac
 
 ### If this is tried again
 
-Compare against the plain request, use repositories with vague or absent promises, let the audit use a fresh context, and score which consequential promises it finds as well as what its checks catch. Use new repositories. These answers are now public.
+Keep the shared instructions free of the skill’s own questions, set thresholds the control leaves room to reach, compare against the plain request, use repositories with vague or absent promises, let the audit use a fresh context, and score which consequential promises it finds as well as what its checks catch. Use new repositories. These answers are now public.
 
-[candidate.patch](candidate.patch) restores the skill and its Configure link on top of `efea96b` with `git apply`. [evidence.tar.gz](evidence.tar.gz) holds the repositories, hidden changes, guarded copies, proposals, grades and replay results. After extracting it, `python3 score.py` prints the counts for each arm and defect.
+[candidate.patch](candidate.patch) restores the skill and its Configure link on top of `efea96b` with `git apply`. [evidence.tar.gz](evidence.tar.gz) holds the prompts, repositories, hidden changes, guarded copies, proposals, grades and replay results. After extracting it, `python3 score.py` prints the counts for each arm and defect.
