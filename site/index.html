@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Pages open in a frame that inherits this policy: they can run their own code and contact nothing else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; frame-src blob:; connect-src __ORIGIN__; base-uri 'none'; form-action 'none'">
+<title>CLNY runs</title>
+<style>
+:root { color-scheme: light dark; --line: #8884; --bar: 48px }
+* { box-sizing: border-box }
+body { font: 16px/1.45 system-ui, sans-serif; margin: 0 auto; padding: 16px; max-width: 860px }
+body.open { overflow: hidden }
+h1 { font-size: 1.4rem; margin: 0; overflow-wrap: anywhere }
+h2 { font-size: .85rem; margin: 24px 0 0; opacity: .7 }
+small, #note { opacity: .7; font-size: .85rem }
+#note { margin: 4px 0 12px }
+a { color: inherit }
+.row { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line) }
+.row > a:first-child { flex: 1; min-width: 0; padding: 12px 0; text-decoration: none; overflow-wrap: anywhere }
+.row > a:first-child:hover strong { text-decoration: underline }
+.row small { display: block }
+.more { white-space: nowrap; padding: 12px 0; font-size: .85rem }
+button { font: inherit; min-height: 44px; padding: 0 16px; margin-top: 16px }
+nav { display: flex; gap: 20px; align-items: center; min-height: var(--bar) }
+.open nav { position: fixed; inset: 0 0 auto; height: var(--bar); padding: 0 16px; background: Canvas; border-bottom: 1px solid var(--line); z-index: 1 }
+iframe { position: fixed; inset: var(--bar) 0 0; width: 100%; height: calc(100% - var(--bar)); border: 0; background: Canvas }
+[hidden] { display: none !important }
+</style>
+</head>
+<body>
+<nav id="bar" hidden><a href="#">All runs</a><a id="history" hidden>Maps and reports</a></nav>
+<header id="head"><h1 id="title">CLNY runs</h1><p id="note" role="status">Loading…</p></header>
+<main id="list"></main>
+<button id="older" hidden>Show older maps</button>
+<script>
+"use strict";
+const C = __CONFIG__;
+const BUCKET = new URL(C.pages);
+const PAGE = 50;
+const $ = id => document.getElementById(id);
+const utf8 = new TextEncoder();
+const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
+const sha = async text => hex(await crypto.subtle.digest("SHA-256", utf8.encode(text)));
+const encode = text => encodeURIComponent(text).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+
+async function mac(key, text) {
+  const imported = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return crypto.subtle.sign("HMAC", imported, utf8.encode(text));
+}
+
+// Read-only requests, signed with AWS Signature Version 4.
+async function storage(key, query = {}, method = "GET") {
+  const when = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
+  const path = BUCKET.pathname + (key ? "/" + key.split("/").map(encode).join("/") : "");
+  const search = Object.keys(query).sort().map(k => encode(k) + "=" + encode(query[k])).join("&");
+  const empty = await sha("");
+  const names = "host;x-amz-content-sha256;x-amz-date";
+  const request = [method, path, search, `host:${BUCKET.host}\nx-amz-content-sha256:${empty}\nx-amz-date:${when}\n`, names, empty].join("\n");
+  const scope = `${when.slice(0, 8)}/${C.region}/s3/aws4_request`;
+  let secret = utf8.encode("AWS4" + C.secret);
+  for (const part of scope.split("/")) secret = await mac(secret, part);
+  const signature = hex(await mac(secret, ["AWS4-HMAC-SHA256", when, scope, await sha(request)].join("\n")));
+  const response = await fetch(BUCKET.origin + path + (search ? "?" + search : ""), { method, headers: {
+    "x-amz-date": when, "x-amz-content-sha256": empty,
+    authorization: `AWS4-HMAC-SHA256 Credential=${C.id}/${scope}, SignedHeaders=${names}, Signature=${signature}` } });
+  if (response.status === 404) throw Error("This page has expired.");
+  if (!response.ok) throw Error(`Storage answered ${response.status}.`);
+  return response;
+}
+
+async function list(prefix, options = {}) {
+  const text = await (await storage("", { "list-type": "2", prefix, ...options })).text();
+  const xml = new DOMParser().parseFromString(text, "text/xml");
+  const all = path => [...xml.querySelectorAll(path)].map(e => e.textContent);
+  return { folders: all("CommonPrefixes > Prefix"), keys: all("Contents > Key"), next: all("NextContinuationToken")[0] };
+}
+
+async function every(prefix, options) {
+  const found = { folders: [], keys: [] };
+  for (let next; ;) {
+    const part = await list(prefix, { ...options, ...(next && { "continuation-token": next }) });
+    found.folders.push(...part.folders);
+    found.keys.push(...part.keys);
+    if (!(next = part.next)) return found;
+  }
+}
+
+// repo/run/maps/countdown-20261228T150405Z.html, or repo/run/reports/countdown-20261228T150405Z-name.html
+function parse(key) {
+  const [repo, run, kind, file] = key.split("/");
+  const [, t, name] = file.match(/^\d+-(\d{8}T\d{6}Z)-?(.*)\.html$/) || [];
+  const at = t ? new Date(t.replace(/(....)(..)(..T..)(..)(..Z)/, "$1-$2-$3:$4:$5")) : new Date(0);
+  return { key, repo, folder: `${repo}/${run}/`, report: kind === "reports", at, name };
+}
+const order = (a, b) => b.at - a.at;
+
+async function title(page) {
+  try { return decodeURIComponent((await storage(page.key, {}, "HEAD")).headers.get("x-amz-meta-title") || ""); }
+  catch { return ""; }
+}
+
+async function newest(folder) {
+  const one = { "max-keys": "1" };
+  const key = (await list(folder + "maps/", one)).keys[0] || (await list(folder + "reports/", one)).keys[0];
+  if (!key) return null;
+  const page = parse(key);
+  return { ...page, title: await title(page) || folder };
+}
+
+function link(text, hash) {
+  const a = document.createElement("a");
+  a.href = "#" + hash;
+  a.textContent = text;
+  return a;
+}
+function row(text, detail, hash, extra) {
+  const div = document.createElement("div"), a = link("", hash), strong = document.createElement("strong"), small = document.createElement("small");
+  div.className = "row";
+  strong.textContent = text;
+  small.textContent = detail;
+  a.append(strong, small);
+  div.append(a);
+  if (extra) { extra.className = "more"; div.append(extra); }
+  return div;
+}
+const clock = at => at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const day = at => at.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+
+let turn = 0, blob, frame;
+
+async function showRuns(current) {
+  const repos = (await every("", { delimiter: "/" })).folders;
+  const folders = (await Promise.all(repos.map(r => every(r, { delimiter: "/" })))).flatMap(x => x.folders);
+  const runs = (await Promise.all(folders.map(newest))).filter(Boolean).sort(order);
+  if (!current()) return;
+  $("note").textContent = runs.length ? `${runs.length} ${runs.length === 1 ? "run" : "runs"}, latest update first` : "No runs yet";
+  $("list").replaceChildren(...runs.map(r => row(r.title, `${r.repo} · ${day(r.at)}, ${clock(r.at)}`, "page=" + encode(r.key),
+    link("Maps and reports", "run=" + encode(r.folder)))));
+}
+
+async function showHistory(folder, current) {
+  const [first, reports, latest] = await Promise.all([
+    list(folder + "maps/", { "max-keys": PAGE }), every(folder + "reports/"), newest(folder)]);
+  const others = await Promise.all(reports.keys.map(parse).map(async r => ({ ...r, title: await title(r) || r.name })));
+  let maps = first.keys.map(parse), next = first.next;
+  const draw = () => {
+    const until = next ? maps[maps.length - 1].at : new Date(0);
+    const pages = [...maps, ...others.filter(r => r.at >= until)].sort(order);
+    const rows = [];
+    let last;
+    for (const p of pages) {
+      if (day(p.at) !== last) { const h = document.createElement("h2"); h.textContent = last = day(p.at); rows.push(h); }
+      rows.push(row(p.report ? p.title : "Work map", `${p.report ? "Report · " : ""}${clock(p.at)}`, "page=" + encode(p.key)));
+    }
+    $("list").replaceChildren(...rows);
+    $("older").hidden = !next;
+    $("note").textContent = `${folder.split("/")[0]} · ${others.length} ${others.length === 1 ? "report" : "reports"}, newest first`;
+  };
+  if (!current()) return;
+  if (!latest) throw Error("This run has expired.");
+  $("title").textContent = latest.title;
+  draw();
+  $("older").onclick = async () => {
+    $("older").disabled = true;
+    try {
+      const part = await list(folder + "maps/", { "max-keys": PAGE, "continuation-token": next });
+      if (!current()) return;
+      maps = maps.concat(part.keys.map(parse));
+      next = part.next;
+      draw();
+    } catch (error) { if (current()) $("note").textContent = error.message; }
+    finally { $("older").disabled = false; }
+  };
+}
+
+async function showPage(key, current) {
+  const html = await (await storage(key)).text();
+  if (!current()) return;
+  blob = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+  // A new frame each time keeps its first load out of the Back button's history.
+  frame = document.createElement("iframe");
+  frame.title = "Page from this run";
+  frame.sandbox = "allow-scripts";
+  frame.src = blob;
+  document.body.append(frame);
+  $("head").hidden = true;
+  document.body.classList.add("open");
+}
+
+async function show() {
+  const mine = ++turn, current = () => mine === turn;
+  const [kind, value = ""] = location.hash.slice(1).split("=").map(decodeURIComponent);
+  if (blob) URL.revokeObjectURL(blob);
+  frame?.remove();
+  blob = frame = null;
+  document.body.classList.remove("open");
+  $("older").hidden = true;
+  $("head").hidden = false;
+  $("bar").hidden = !value;
+  $("history").hidden = kind !== "page";
+  if (kind === "page") $("history").href = "#run=" + encode(parse(value).folder);
+  $("title").textContent = "CLNY runs";
+  $("note").textContent = "Loading…";
+  $("list").replaceChildren();
+  try {
+    if (kind === "page") await showPage(value, current);
+    else if (kind === "run") await showHistory(value, current);
+    else await showRuns(current);
+  } catch (error) {
+    if (current()) $("note").textContent = error instanceof TypeError ? "Could not reach the storage. Check that Tailscale is connected." : error.message;
+  }
+}
+addEventListener("hashchange", show);
+show();
+</script>
+</body>
+</html>

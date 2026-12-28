@@ -8,6 +8,8 @@ Start with the [executive brief](brief.md) to weigh unanchored judgment forks, i
 
 For the hosted phone view, [update the viewer](../clny-update-viewer/README.md) on each serving Mac when the release notes call for it. Existing bookmarks stay the same. To add a trusted HTML explorer, [approve the report](mobile.md#read-an-interactive-report) separately for its exact checkpoint.
 
+To read every run in one place, from any computer or phone, [publish the pages to your own storage](publish.md). Each checkpoint uploads the complete map and any new report.
+
 **If work stops**, resume with the pinned workflow. If the research rules change, [keep the old run intact](recovery.md#when-the-workflow-changes). An authorized successor can carry the evidence into a fresh investigation. The prior team's recommended next step remains open to challenge.
 
 Try this with a disposable project and synthetic records.
@@ -86,7 +88,18 @@ Use **Activity log** to find the latest visible report or an open assignment. Op
 
 Expand **Review scope** on a block. Ask for a **Git preview** to see what else would land and which branches conflict. A result decision can accept a discovery without approving code. A code approval applies to an exact proposal. [Integration](integration.md) requires separate delegation, current checks and a destination that can enforce the decision. The map only prepares requests.
 
-[Status-only assignments](work-map.md#what-status-only-protects) keep their repair details out of the map, including when another card links to them. The full replay retains its original evidence. Check the intended audience before recording or sharing either view.
+[Status-only assignments](work-map.md#what-status-only-protects) keep their repair details out of the local map, including when another card links to them. The full replay retains its original evidence. Check the intended audience before recording or sharing either view.
+
+```mermaid
+flowchart LR
+    C[Checkpoint] --> L[Local map]
+    L --> Q{Storage address set?}
+    Q -->|No| X[Done]
+    Q -->|Yes| U[Upload the complete map and new reports]
+    U -->|Sent| F[Front page lists the run]
+    U -->|Failed| K[Report it and keep working]
+    K -->|Next checkpoint| U
+```
 
 ## See what happened
 

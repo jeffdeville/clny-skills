@@ -444,10 +444,12 @@ def visible_finding(finding, hidden):
     }
 
 
-def project(snapshot, *, head, root, policy, stale, at=None, updates=()):
+def project(snapshot, *, head, root, policy, stale, at=None, updates=(), full=False):
+    """With full, include withheld and held work. Stale explanations still need review."""
     spec = snapshot.get("work_map", {})
     rows = snapshot["iterations"]
-    declared = set(spec.get("withheld", []))
+    declared = set() if full else set(spec.get("withheld", []))
+    policy = {} if full else policy
     steps = deepcopy(spec.get("steps", []))
     branches = deepcopy(spec.get("branches", []))
     assigned = {key for step in steps for key in step["members"]}
@@ -669,8 +671,16 @@ def refresh(
             except Exception:
                 # Registration cannot roll back a receipt or invalidate an offline map.
                 mobile["mobile"] = "unavailable"
+        published = None
+        if not inspect:
+            from publish import publish
+
+            published = publish(root, lambda: render(project(
+                snapshot, head=head, root=root, policy={}, stale=stale, at=at, updates=updates, full=True,
+            )).encode(), snapshot["title"])
         return dict(
             **mobile,
+            **({"published": published} if published else {}),
             status="stale" if inspect and not same else "current",
             warnings=len(data["warnings"]),
             head=head,
