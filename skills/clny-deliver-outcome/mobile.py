@@ -39,6 +39,7 @@ CONTROLS = (
     "checkpoint.md",
     "recovery.head",
     "costs.md",
+    ".recovery-writer",
     "../SHA256SUMS",
 )
 INVALID = (
@@ -72,7 +73,7 @@ class Reads:
 
     def __init__(self):
         self.lock = Lock()
-        self.large = Lock()  # Large journals take turns. Small ones never wait for them.
+        self.large = Lock()  # Journals that were slow last time take turns.
         self.slow = set()
         self.current = {}
 
@@ -99,14 +100,18 @@ class Reads:
         try:
             with self.large if key in self.slow else nullcontext():
                 started = time.monotonic()
-                if self.current.get(key) is read:
+                read.skipped = self.current.get(key) is not read
+                if not read.skipped:
                     read.data = read_map(read.run)
         except Exception:
             # Keep no traceback. It would hold the whole decoded journal in memory.
             pass
         slow = time.monotonic() - started >= LIST_WAIT
         with self.lock:
-            (self.slow.add if slow else self.slow.discard)(key)
+            if slow:
+                self.slow.add(key)
+            elif read.data:
+                self.slow.discard(key)
             # A quick read is dropped at once, so every request verifies again.
             if not slow:
                 self.drop(read)
@@ -129,6 +134,7 @@ class Read:
     def __init__(self, run, state, previous=None):
         self.run, self.state, self.previous = run, state, previous
         self.data = None
+        self.skipped = False
         self.done = Event()
 
     def result(self):
@@ -264,7 +270,7 @@ def read_map(run):
 
 def summary(key, run, label, read):
     item = dict(id=key, project=run.project, projectName=run.name)
-    if not read.done.is_set():
+    if read.skipped or not read.done.is_set():
         return dict(item, label="Large run", state="Checking")
     try:
         data = read.result()
@@ -365,7 +371,7 @@ class Viewer(BaseHTTPRequestHandler):
                 ready = read.done.wait(DETAIL_WAIT)
                 data = (
                     dict(read.result(), registration=run.id)
-                    if ready
+                    if ready and not read.skipped
                     else dict(checking=True)
                 )
                 if self.server.visible().get(key) != runs[key]:
@@ -460,7 +466,11 @@ def serve(cli, port, runs, *, expected_identity=None):
         raise ValueError(
             "Service account or address changed. Check authorization before reinstalling."
         )
-    registry.renumber()
+    try:
+        registry.renumber()
+    except registry.sqlite3.Error:
+        # Only older writers need the new numbers. Try again at the next start.
+        print("Could not record this restart's disk numbers.", file=sys.stderr)
     with LocalServer(runs, host, login) as server, mobile_registration.listener():
         backend = f"http://127.0.0.1:{server.server_port}"
         # The proxy owns a foreground Serve session. Stop it before releasing

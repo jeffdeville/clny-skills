@@ -350,6 +350,24 @@ class Phone(unittest.TestCase):
         self.assertEqual(json.loads(self.request())["head"], self.head)
         self.assertEqual(set(calls[1:]), {self.head})
 
+    def test_superseded_read_still_checks_and_keeps_its_large_mark(self):
+        (run,) = mobile.registry.catalog().values()
+        reads = self.server.reads
+        reads.slow.add(run.id)
+        read = mobile.Read(run, None)
+        reads.verify(read)
+        self.assertTrue(read.skipped)
+        self.assertIn(run.id, reads.slow)
+        self.assertEqual(mobile.summary("a", run, None, read)["state"], "Checking")
+        with patch.object(reads, "get", return_value=read):
+            self.assertEqual(json.loads(self.request()), {"checking": True})
+
+    def test_pending_writer_stops_a_kept_result(self):
+        (run,) = mobile.registry.catalog().values()
+        before = mobile.controls(run)
+        (self.root / ".recovery-writer").mkdir()
+        self.assertNotEqual(mobile.controls(run), before)
+
     def test_failed_or_expired_reads_release_the_journal(self):
         release, _ = self.slow_reader()
         with (
