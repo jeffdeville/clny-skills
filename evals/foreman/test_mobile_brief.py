@@ -56,3 +56,43 @@ class PhoneBrief(unittest.TestCase):
             data = mobile.phone_view(dict(self.view, brief=self.brief, brief_pending=pending), "r1")
             self.assertNotIn("brief", json.dumps(data))
             self.assertEqual(self.listed_state(data), "Restricted")
+
+    def test_catchup_brief_allowlists_fields_without_pinning_completed_runs(self):
+        fork = dict(
+            id="dup-policy", block="books", question="Keep both donated copies?",
+            context="Two copies share an identical catalog entry.",
+            option_a="Keep both copies with distinct barcodes.",
+            option_b="Archive the second copy in overflow storage.",
+            flip_condition="Shelf space drops below ten percent.",
+            rework_cost="5 minutes to relabel.",
+            agent_choice="A", agent_rationale="Distinct barcodes preserve donation counts.",
+        )
+        spot = dict(
+            block="books", kind="unverified", blast_radius="medium",
+            gap="Overflow storage inventory was not checked.",
+            cheapest_check="Inspect the overflow shelf list.",
+        )
+        raw_brief = dict(
+            self.brief,
+            mandate="Catalog all six donations cleanly.",
+            reversibility=dict(status="revertible", note="Metadata only.", internal="drop"),
+            forks=[dict(fork, internal="drop")],
+            blind_spots=[dict(spot, internal="drop")],
+            folded_count=4,
+        )
+        data = mobile.phone_view(dict(self.view, brief=raw_brief), "r1")
+        self.assertEqual(data["brief"]["mandate"], raw_brief["mandate"])
+        self.assertEqual(data["brief"]["reversibility"], dict(status="revertible", note="Metadata only."))
+        self.assertEqual(data["brief"]["forks"], [fork])
+        self.assertEqual(data["brief"]["blind_spots"], [spot])
+        self.assertEqual(data["brief"]["folded_count"], 4)
+        self.assertNotIn("internal", json.dumps(data))
+        self.assertEqual(self.listed_state(data), "Completed")
+        waiting = mobile.phone_view(dict(self.view, brief=raw_brief, awaiting_input=True), "r1")
+        self.assertEqual(self.listed_state(waiting), "Awaiting input")
+
+        self.view["rows"].append(dict(id="other", hidden=True))
+        held = mobile.phone_view(dict(self.view, brief=raw_brief), "r1")
+        self.assertNotIn("dup-policy", json.dumps(held))
+        self.assertNotIn("Overflow storage", json.dumps(held))
+
