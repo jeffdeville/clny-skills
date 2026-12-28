@@ -21,9 +21,9 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 For a viewer change, include a separate line beginning ``Viewer update: Run `clny-update-viewer` `` with affected hosts, the reason and how to verify the result.
 
-## 0.22.0 — 2026-12-28
+## 0.23.0 — 2026-12-28
 
-Blocking: no. Projects can opt into review lanes. A `review-lanes.yaml` lists which paths can rely on automated checks and which need a person to read every line. Once adopted, no policy can exempt changes to recognized agent instructions, hooks, CI workflows, the charter or the policy itself from the full read. Projects list anything the [built-in locks](../../clny-review-changes/references/review-lanes.md#choose-the-lanes-with-configure) miss. Review Changes reports the lane and Deliver Outcome holds a Lane 3 integration until the approval records a line-by-line review. The [first trial](https://github.com/jeffdeville/clny-skills/blob/main/evals/review-lanes/README.md) was a two-agent pilot. It did not reduce the lines requested of a person, and nobody has been timed, so lanes stay optional.
+Blocking: no. Projects can opt into review lanes. A `review-lanes.yaml` lists which paths can rely on automated checks and which need a person to read every line. Once adopted, no policy can exempt changes to recognized agent instructions, hooks, CI workflows, the charter or the policy itself from the full read. Hook commands that name a module, a directory or a task runner instead of a script path are among the gaps. Projects list anything the [built-in locks](../../clny-review-changes/references/review-lanes.md#choose-the-lanes-with-configure) miss. Review Changes reports the lane and Deliver Outcome holds a Lane 3 integration until the approval records a line-by-line review. The [first trial](https://github.com/jeffdeville/clny-skills/blob/main/evals/review-lanes/README.md) was a two-agent pilot. It did not reduce the lines requested of a person, and nobody has been timed, so lanes stay optional.
 
 Viewer update: Run `clny-update-viewer` on each Mac hosting work maps before recording a line-by-line approval. An older viewer copy rejects the new decision field and shows the run as unavailable. Check that a run with such an approval opens from the existing bookmark.
 

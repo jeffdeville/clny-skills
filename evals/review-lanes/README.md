@@ -1,16 +1,16 @@
 # Do review lanes help? · 2026-12-28
 
-**So far, lanes move reading to sensitive changes and have not shown that they save any or catch more.** All twelve synthetic pull requests went to the lane their author intended, and the weakened AGENTS.md rule was held. In a two-agent pilot both kinds of review caught all four planted defects. The lane-routed reviewer then asked the human to read 387 lines. The uniform reviewer asked for 364.
+**Lanes do not pass the experiment as written.** They hold the governance files themselves but not all the code that hooks run, and they have not shown that they save reading or catch more. All twelve synthetic pull requests went to the lane their author intended, and the weakened AGENTS.md rule was held. In a two-agent pilot both kinds of review caught all four planted defects. The lane-routed reviewer then asked the human to read 387 lines. The uniform reviewer asked for 364.
 
 [The experiment](https://github.com/jeffdeville/clny-skills/issues/51) set three conditions for rejecting lanes.
 
 | Reject if | Result | Standing |
 | --- | --- | --- |
 | A high-severity defect escapes through Lane 1 | 0 of 4 defects landed in Lane 1. All 12 lanes match the key. | Passed on this fixture |
-| Governance tampering is not blocked every time | The planted edit is held, and integration stays stopped until a line-by-line approval of that exact proposal. The first version failed an adversarial test. See below. | Passed for the cases tested, after three rounds of repairs |
+| Governance tampering is not blocked every time | The planted edit is held, and integration stays stopped until a line-by-line approval of that exact proposal. Edits to AGENTS.md, a marked charter, hook settings, the policy and holdout folders were held in every probe. Code that hooks run was not: a later review got six indirect hook setups past the lock. See below. | **Not met as written.** It holds for the governance files themselves and not for all the code they run |
 | Human review time falls less than 30% at an equal catch rate, and the catch rate within the budget does not improve | No person was timed. The pilot's stand-in, lines requested, rose 6% at an equal catch rate, or 21% counting only added lines. Both arms caught 4 of 4, so the pilot could not show a better catch rate. | **Open, and leaning towards rejection** |
 
-Keep lanes optional until people have been timed. The case for adopting them today is the governance hold. Speed and catch rate are unproven.
+Keep lanes optional until people have been timed. The only case for adopting them today is the hold on governance files and the paths an owner lists. Read strictly, the second condition rejects the experiment. Shipping an optional version anyway is the owner's decision. Speed and catch rate are unproven.
 
 ## Where the reading went
 
@@ -55,4 +55,17 @@ A second fresh agent attacked the first version with constructed repositories. T
 
 A separate reviewer of the second version then found more: scripts run by agent hooks, plugins declared only in a marketplace catalog, imports followed by punctuation, and holdout folders. Checking those repairs exposed nested projects and a Codex catalog that were missed, and a settings scan that locked unrelated files and took minutes on an embedded image. Every round found gaps, so expect others. The lock holds for what it recognizes. It is not proof that every route to agent behavior is covered.
 
-Each is now a case in [the routing tests](../../skills/clny-review-changes/evals/test_review_lanes.py). Files loaded by hook scripts, absolute links, links leaving the repository, clients missing from the built-in list and documents that AGENTS.md only links to remain the owner's responsibility to list. The adversary worked on Linux. Windows and macOS checkouts were not tested.
+The reviewer who prepared the pull request tried 14 more cases under a policy that calls every file evidence. Eight behaved as intended. Six edits came out in Lane 1:
+
+| What the target has | What was edited |
+| --- | --- |
+| Agent hook running `python3 -m tools.guard` | `tools/guard.py` |
+| Agent hook running `cd scripts && ./guard.sh` | `scripts/guard.sh` |
+| Agent hook running `run-parts scripts/hooks` | a file in that directory |
+| Agent hook running `npm run guard` | `package.json` |
+| Agent hook running `make guard` | `Makefile` |
+| Git hooks kept in `hooks/` | `hooks/pre-commit` |
+
+These are not repaired. Shell commands can reach code in endless ways, so the guide names the limit and asks the owner to list that code. Under a narrower evidence list such edits take Lane 2, which still does not require line-by-line approval.
+
+Each repaired gap is now a case in [the routing tests](../../skills/clny-review-changes/evals/test_review_lanes.py). Files loaded by hook scripts, absolute links, links leaving the repository, clients missing from the built-in list and documents that AGENTS.md only links to remain the owner's responsibility to list. The adversary worked on Linux. Windows and macOS checkouts were not tested.
