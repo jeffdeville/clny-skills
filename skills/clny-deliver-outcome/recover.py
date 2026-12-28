@@ -465,6 +465,7 @@ def recover(args, *, for_review=False, locked=False):
     if not entries and for_review:
         return projected({}, {})
     if not entries and not args.write:
+        args.protected = snapshot.get("work_map", {}).get("sources", {})
         require(not args.refresh_map, "use replay.py for an original journal")
         require(args.brief is None, "no verified operations in legacy history")
         return dict(
@@ -577,6 +578,8 @@ def recover(args, *, for_review=False, locked=False):
             protected.update(p for op in effects.values() for p in op.get("return", {}))
             if args.finish:
                 protected.update(event["proof"])
+            protected.update(snapshot.get("work_map", {}).get("sources", {}))
+            args.protected = protected
             if not inspect and hasattr(args, "uploads"):
                 from publish import begin
 
@@ -718,7 +721,7 @@ def main():
             if not args.html and report.get("mode") in ("inspect-only", "review"):
                 from publish import inspect_publication
 
-                status = inspect_publication(args.records, report["head"])
+                status = inspect_publication(args.records.resolve(), report["head"], args.protected)
                 if status:
                     report["publication"] = status
         print(report if args.html else json.dumps(report, indent=2, ensure_ascii=False), flush=True)

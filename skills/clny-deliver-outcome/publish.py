@@ -1,5 +1,6 @@
 """Guard checkpoint publishing and track delivery of maps and reports to the configured storage."""
 
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import gzip
 from hashlib import sha256
@@ -15,6 +16,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+from time import monotonic, sleep
 from uuid import uuid4
 from threading import Thread
 from urllib.error import HTTPError, URLError
@@ -215,14 +217,50 @@ def write_state(path, state):
             staged.write_text(json.dumps(state, sort_keys=True))
             staged.replace(path)
     except OSError:
-        pass
+        if guarded():
+            raise Problem("cannot update the publication cache") from None
 
 
-def send(config, root, page, title, now):
+@contextmanager
+def upload_turn(root, progress, deadline):
+    """Serialize the storage cache and network only. Local checkpoints can still advance."""
+    if not guarded():
+        yield
+        return
+    if progress is None:
+        raise Problem("publication tracking unavailable")
+    try:
+        import fcntl
+    except ImportError:
+        raise Problem("guard requires directory locking") from None
+    descriptor = os.open(root, os.O_RDONLY)
+    try:
+        while monotonic() < deadline:
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                sleep(.05)
+        else:
+            raise Problem("previous upload still running")
+        if not os.path.samestat(os.fstat(progress[0].fileno()), (root / PROGRESS).stat()):
+            raise Problem("superseded by a newer upload attempt")
+        yield
+    finally:
+        os.close(descriptor)
+
+
+def send(config, root, page, title, now, deadline):
     """Every version gets a new name. Names count down so that a listing starts with the newest."""
     path = root / STATE
     destination = sha256(config["url"].encode()).hexdigest()[:16]
-    state = read_state(path) or dict(folder=run_folder(root, title), pages={})
+    if guarded() and (path.is_symlink() or (path.exists() and not path.is_file())):
+        raise Problem("reserved publication cache in use")
+    state = read_state(path)
+    if guarded() and state is None and path.exists():
+        raise Problem("unrecognized publication cache")
+    if state is None:
+        state = dict(folder=run_folder(root, title), pages={})
     if state.get("destination") != destination:
         state.update(destination=destination, pages={})
     pages = [("work-map.html", page)] + [
@@ -244,6 +282,13 @@ def send(config, root, page, title, now):
             continue
         key = f"reports/{stamp}-{slug(name.removesuffix('.html'))}" if report else f"maps/{stamp}"
         label = report_title(content, name) if report else chat_title() or title
+        if guarded() and name in state["pages"]:
+            # A lost reply may mean storage accepted the new version. Never let
+            # the old digest suppress a later restoration of the old content.
+            del state["pages"][name]
+            write_state(path, state)
+        if guarded() and monotonic() >= deadline:
+            raise Problem("upload time limit reached")
         try:
             put(f"{config['url']}/{state['folder']}/{key}.html", gzip.compress(content, mtime=0),
                 key_id=config["key_id"], secret=config["secret"], region=config["region"], proxy=config["proxy"],
@@ -274,14 +319,16 @@ def prepare(root, render, title):
         config, page = settings(), render()
     except Exception as error:
         status = f"failed: {explain(error)}"
-        return lambda: status
+        return lambda progress=None: status
 
-    def upload():
+    def upload(progress=None):
         result = []
+        deadline = monotonic() + LIMIT
 
         def work():
             try:
-                result.append(send(config, root, page, title, now))
+                with upload_turn(root, progress, deadline):
+                    result.append(send(config, root, page, title, now, deadline))
             except Exception as error:
                 result.append(f"failed: {explain(error)}")
 
@@ -322,12 +369,24 @@ def read_progress(path):
         return start, stream.readline(1024)
 
 
-def inspect_publication(root, head):
+def check_paths(root, protected):
+    reserved = {STATE, PROGRESS}
+    manifest = root.parent / "SHA256SUMS"
+    paths = {root.name + "/" + name for name in reserved}
+    if reserved.intersection(protected) or (manifest.exists() and any(
+        line.split(maxsplit=1)[-1] in paths
+        for line in manifest.read_text().splitlines() if line.strip()
+    )):
+        raise ValueError("reserved publication files in use")
+
+
+def inspect_publication(root, head, protected=()):
     """Report only known outcomes for this destination and verified receipt."""
     if not guarded():
         return None
     status = "missing"
     try:
+        check_paths(root, protected)
         start, result = read_progress(root / PROGRESS)
         if start.get("head") == head and start.get("destination") == destination():
             status = "pending"
@@ -351,11 +410,8 @@ def start_progress(root, head, protected):
     to this open file cannot complete the replacement installed by that checkpoint.
     """
     path = root / PROGRESS
-    manifest = root.parent / "SHA256SUMS"
-    if PROGRESS in protected or path.is_symlink() or (manifest.exists() and any(
-        line.split(maxsplit=1)[-1] == root.name + "/" + PROGRESS
-        for line in manifest.read_text().splitlines() if line.strip()
-    )):
+    check_paths(root, protected)
+    if path.is_symlink():
         raise ValueError("reserved publication record in use")
     if path.exists():
         read_progress(path)
@@ -387,8 +443,10 @@ def finish(uploads, progress=None):
     """Keep standard output for the receipt. A parser reads it."""
     if not uploads and not guarded():
         return
-    if uploads:
-        result = uploads[0]()
+    if guarded() and not progress:
+        result = "failed: publication tracking unavailable"
+    elif uploads:
+        result = uploads[0](progress)
     elif not destination():
         result = "failed: set CLNY_PUBLISH_URL"
     else:

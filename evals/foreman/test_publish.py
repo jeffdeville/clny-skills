@@ -1,5 +1,6 @@
 """Publish pages to a local stand-in for storage, including failures and a missing setup."""
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import gzip
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -11,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 from threading import Event, Thread
+import time
 import unittest
 from unittest.mock import patch
 from urllib.parse import unquote
@@ -29,10 +31,13 @@ class Storage(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         body = self.rfile.read(int(self.headers["Content-Length"]))
+        self.server.received.set()
         self.server.hold.wait()
         code = next((c for part, c in self.server.refuse.items() if part in self.path), 200)
         if code == 200:
             self.server.objects.append((self.path, self.headers, body))
+        if self.server.drop:
+            return
         self.send_response(code)
         self.send_header("Content-Length", "0")
         self.end_headers()
@@ -59,6 +64,7 @@ class Publishing(unittest.TestCase):
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Storage)
         self.server.objects, self.server.refuse, self.server.hold = [], {}, Event()
         self.server.hold.set()
+        self.server.received, self.server.drop = Event(), False
         Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
@@ -149,8 +155,8 @@ class Publishing(unittest.TestCase):
         os.environ["CLNY_PUBLISH_GUARD"] = "1"
         older = publish.begin(self.root, self.head)
         latest = publish.begin(self.root, self.head)
-        publish.finish([lambda: "failed: connection refused"], latest)
-        publish.finish([lambda: "1 sent"], older)
+        publish.finish([lambda progress: "failed: connection refused"], latest)
+        publish.finish([lambda progress: "1 sent"], older)
         self.assertEqual(self.inspect()["publication"], "failed")
 
     def test_missing_configuration_or_map_is_visible_on_recovery(self):
@@ -167,13 +173,97 @@ class Publishing(unittest.TestCase):
         self.assertEqual(self.paths, [])
         self.assertEqual(self.page.read_text(), "Keep the owner's page")
 
-    def test_progress_conflict_does_not_overwrite_evidence_or_cancel_upload(self):
+    def test_reverting_an_inflight_report_restores_the_original_in_storage(self):
+        os.environ["CLNY_PUBLISH_GUARD"] = "1"
+        report = self.root / "book.html"
+        report.write_text("A")
+        self.assertIn("2 sent", self.original("--refresh-map").stderr)
+        self.server.hold.clear()
+        self.addCleanup(self.server.hold.set)
+        report.write_text("B")
+        self.server.received.clear()
+        with ThreadPoolExecutor(2) as pool:
+            try:
+                first = pool.submit(self.original, "--refresh-map")
+                self.assertTrue(self.server.received.wait(5))
+                previous = (self.root / publish.PROGRESS).read_bytes()
+                report.write_text("A")
+                second = pool.submit(self.original, "--refresh-map")
+                deadline = time.monotonic() + 5
+                while (self.root / publish.PROGRESS).read_bytes() == previous and time.monotonic() < deadline:
+                    time.sleep(.01)
+                self.assertNotEqual((self.root / publish.PROGRESS).read_bytes(), previous)
+            finally:
+                self.server.hold.set()
+        self.assertIn("1 sent", first.result().stderr)
+        self.assertIn("1 sent", second.result().stderr)
+        self.assertEqual([self.html(i) for i, p in enumerate(self.paths) if "/reports/" in p], ["A", "B", "A"])
+        self.assertEqual(self.inspect()["publication"], "sent")
+
+    def test_superseded_or_timed_out_waiter_cannot_publish_later(self):
+        import fcntl
+
+        os.environ["CLNY_PUBLISH_GUARD"] = "1"
+        older = publish.begin(self.root, self.head)
+        newer = publish.begin(self.root, self.head)
+        self.addCleanup(older[0].close)
+        self.addCleanup(newer[0].close)
+        upload = publish.prepare(self.root, lambda: b"sample", "Books")
+        self.assertIn("superseded", upload(older))
+        lock = os.open(self.root, os.O_RDONLY)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            with patch.object(publish, "LIMIT", .1):
+                self.assertIn("failed:", upload(newer))
+        finally:
+            os.close(lock)
+        self.assertFalse(self.server.received.wait(.2))
+        self.assertEqual(upload(newer), "1 sent")
+
+    def test_failed_cache_invalidation_prevents_sending_a_changed_page(self):
+        os.environ["CLNY_PUBLISH_GUARD"] = "1"
+        progress = publish.begin(self.root, self.head)
+        self.addCleanup(progress[0].close)
+        self.assertEqual(publish.prepare(self.root, lambda: b"before", "Books")(progress), "1 sent")
+        with patch.object(Path, "replace", side_effect=OSError):
+            result = publish.prepare(self.root, lambda: b"after", "Books")(progress)
+        self.assertIn("failed: cannot update", result)
+        self.assertEqual(len(self.paths), 1)
+        self.assertEqual(self.html(), "before")
+
+    def test_lost_reply_does_not_suppress_reverting_the_report(self):
+        os.environ["CLNY_PUBLISH_GUARD"] = "1"
+        report = self.root / "book.html"
+        report.write_text("A")
+        self.original("--refresh-map")
+        report.write_text("B")
+        self.server.drop = True
+        self.assertIn("failed", self.original("--refresh-map").stderr)
+        self.assertEqual(self.html(), "B")
+        report.write_text("A")
+        self.server.drop = False
+        self.assertIn("1 sent", self.original("--refresh-map").stderr)
+        self.assertEqual(self.html(), "A")
+
+    def test_pinned_tracking_file_cannot_claim_a_new_refresh_succeeded(self):
+        os.environ["CLNY_PUBLISH_GUARD"] = "1"
+        self.original("--refresh-map")
+        path = self.root / publish.PROGRESS
+        digest = maps.recovery.sha(path)
+        self.pin.write_text(f"{digest}  records/{path.name}\n")
+        with patch.dict(os.environ, CLNY_PUBLISH_SECRET=""):
+            self.assertIn("failed", self.original("--refresh-map").stderr)
+        self.assertEqual(self.inspect()["publication"], "missing")
+        self.assertEqual(digest, maps.recovery.sha(path))
+
+    def test_progress_conflict_preserves_evidence_and_marks_upload_unconfirmed(self):
         os.environ["CLNY_PUBLISH_GUARD"] = "1"
         path = self.root / publish.PROGRESS
         path.symlink_to(self.outcome)
         result = self.original("--refresh-map")
         self.assertIn("tracking unavailable", result.stderr)
-        self.assertIn("Published pages: 1 sent", result.stderr)
+        self.assertIn("Published pages: failed", result.stderr)
+        self.assertEqual(self.paths, [])
         self.assertTrue(path.is_symlink())
         self.assertEqual(self.outcome.read_text(), "Independent result")
         self.assertEqual(self.inspect()["publication"], "missing")

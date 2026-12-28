@@ -270,10 +270,11 @@ def main():
             if reason or args.refresh_map:
                 check_permission()
             data = checkpoint(args.history, nonempty(args.head), reason, at, data)
+            protected = data.get("work_map", {}).get("sources", {})
             if reason or args.refresh_map:
-                progress = begin(root, data["head"])
+                progress = begin(root, data["head"], protected)
             else:
-                inspect_publication(root, data["head"])
+                inspect_publication(root, data["head"], protected)
             print("History head", data["head"], flush=True)
             if reason or args.refresh_map:
                 result = work_map.refresh(data, at=data["history"][-1]["at"],
