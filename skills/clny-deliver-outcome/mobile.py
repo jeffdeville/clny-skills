@@ -9,7 +9,8 @@ import re
 import signal
 import subprocess
 import sys
-from threading import Thread
+from threading import Event, Lock, Thread
+import time
 from urllib.parse import urlsplit
 
 import mobile_registry as registry
@@ -22,6 +23,60 @@ ASSETS = {
     "/mobile.css": ("mobile.css", "text/css"),
     "/mobile.js": ("mobile.js", "text/javascript"),
 }
+
+
+# Leave the page time to answer within its own 12 second limit.
+LIST_WAIT = 3
+DETAIL_WAIT = 8
+# A slow result stays long enough for the page to collect it on a later poll.
+KEEP_RESULT = 60
+KEEP_FAILURE = 15
+INVALID = (
+    OSError,
+    ValueError,
+    TypeError,
+    KeyError,
+    RuntimeError,
+    AttributeError,
+    IndexError,
+    OverflowError,
+)
+
+
+class Read:
+    """Verify one run away from the request, so a large journal cannot hold up the others."""
+
+    def __init__(self, run):
+        self.run = run
+        self.data = self.error = None
+        self.finished = None
+        self.done = Event()
+        self.started = time.monotonic()
+        Thread(target=self.verify, daemon=True).start()
+
+    def verify(self):
+        try:
+            self.data = read_map(self.run)
+        except Exception as error:
+            self.error = error
+        self.finished = time.monotonic()
+        self.done.set()
+
+    def reusable(self, run):
+        if self.run != run:
+            return False
+        if not self.done.is_set():
+            return True
+        # Quick reads always start again. Only a result nobody could wait for is kept.
+        if self.finished - self.started < LIST_WAIT:
+            return False
+        keep = KEEP_FAILURE if self.error else KEEP_RESULT
+        return time.monotonic() - self.finished < keep
+
+    def result(self):
+        if self.error:
+            raise self.error
+        return self.data
 
 
 def select(record, names):
@@ -130,11 +185,11 @@ def read_map(run):
     root, expected = run.root, run.expected
     # Re-read with the first receipt pinned. Refuse mixed generations, including
     # a changed control file or local report with an unchanged history head.
-    if registry.identity(root) != expected:
+    if not registry.matches(root, expected):
         raise ValueError("run replaced")
     first = recover.review_view(root, run.receipt)
     second = recover.review_view(root, run.receipt)
-    if first != second or registry.identity(root) != expected:
+    if first != second or not registry.matches(root, expected):
         raise ValueError("work changed during read")
     view, revision, policy, effects = second
     data = phone_view(view, revision)
@@ -149,20 +204,13 @@ def read_map(run):
     return data
 
 
-def summary(key, run, label):
+def summary(key, run, label, read):
     item = dict(id=key, project=run.project, projectName=run.name)
+    if not read.done.is_set():
+        return dict(item, label="Large run", state="Checking")
     try:
-        data = read_map(run)
-    except (
-        OSError,
-        ValueError,
-        TypeError,
-        KeyError,
-        RuntimeError,
-        AttributeError,
-        IndexError,
-        OverflowError,
-    ):
+        data = read.result()
+    except INVALID:
         return dict(item, label="Unavailable run", state="Unavailable")
     if data["restricted"]:
         return dict(item, label="Work map", state="Restricted", at=data["at"])
@@ -236,7 +284,12 @@ class Viewer(BaseHTTPRequestHandler):
         try:
             runs = self.server.visible()
             if self.path == "/api/runs":
-                items = [summary(key, *pair) for key, pair in runs.items()]
+                self.server.forget_hidden(runs)
+                reads = {key: self.server.read(run) for key, (run, _) in runs.items()}
+                deadline = time.monotonic() + LIST_WAIT
+                for read in reads.values():
+                    read.done.wait(max(0, deadline - time.monotonic()))
+                items = [summary(key, *pair, reads[key]) for key, pair in runs.items()]
                 current = self.server.visible()
                 data = dict(
                     runs=[
@@ -250,22 +303,18 @@ class Viewer(BaseHTTPRequestHandler):
                 and (key := self.path.removeprefix("/api/runs/")) in runs
             ):
                 run, _ = runs[key]
-                data = dict(read_map(run), registration=run.id)
+                read = self.server.read(run)
+                ready = read.done.wait(DETAIL_WAIT)
+                data = (
+                    dict(read.result(), registration=run.id)
+                    if ready
+                    else dict(checking=True)
+                )
                 if self.server.visible().get(key) != runs[key]:
                     return self.send_error(404)
             else:
                 return self.send_error(404)
-        except (
-            OSError,
-            ValueError,
-            TypeError,
-            KeyError,
-            RuntimeError,
-            AttributeError,
-            IndexError,
-            OverflowError,
-            registry.sqlite3.Error,
-        ):
+        except (*INVALID, registry.sqlite3.Error):
             return self.send_error(503)
         self.reply(200, "application/json", json.dumps(data, allow_nan=False).encode())
 
@@ -275,6 +324,7 @@ class Viewer(BaseHTTPRequestHandler):
 class LocalServer(ThreadingHTTPServer):
     def __init__(self, runs, host, login):
         self.aliases = {}
+        self.reads, self.reading = {}, Lock()
         if runs:
             allowed = {r.root: r for r in registry.catalog().values()}
             for alias, (label, root) in runs.items():
@@ -282,7 +332,7 @@ class LocalServer(ThreadingHTTPServer):
                 if (
                     not run
                     or run.id in self.aliases
-                    or registry.identity(run.root) != run.expected
+                    or not registry.matches(run.root, run.expected)
                 ):
                     raise ValueError(
                         "Expected a distinct registered run for each alias"
@@ -290,6 +340,19 @@ class LocalServer(ThreadingHTTPServer):
                 self.aliases[run.id] = (alias, label)
         self.host, self.login = host, login
         super().__init__(("127.0.0.1", 0), Viewer)
+
+    def read(self, run):
+        """Join a verification of this same checkpoint, or start one."""
+        with self.reading:
+            read = self.reads.get(run.id)
+            if not read or not read.reusable(run):
+                read = self.reads[run.id] = Read(run)
+            return read
+
+    def forget_hidden(self, runs):
+        shown = {run.id for run, _ in runs.values()}
+        with self.reading:
+            self.reads = {key: read for key, read in self.reads.items() if key in shown}
 
     def visible(self):
         result = {}

@@ -29,7 +29,9 @@ class PhoneBrief(unittest.TestCase):
     def listed_state(self, data):
         run = SimpleNamespace(project="catalog", name="Library")
         with patch.object(mobile, "read_map", return_value=data):
-            return mobile.summary("demo", run, None)["state"]
+            read = mobile.Read(run)
+            self.assertTrue(read.done.wait(4))
+            return mobile.summary("demo", run, None, read)["state"]
 
     def test_reviewed_brief_excludes_local_bindings_at_every_level(self):
         brief = dict(self.brief, digest="private", review=dict(self.brief["review"], digest="private"),

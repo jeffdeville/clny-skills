@@ -25,6 +25,23 @@ def directory(path):
     return f"{info.st_dev}:{info.st_ino}"
 
 
+def same_place(recorded, observed):
+    """Compare inodes only. macOS can renumber a disk at restart, so its device number is not an identity."""
+    return recorded.rpartition(":")[2] == observed.rpartition(":")[2]
+
+
+def refuse_second_path(recorded, path):
+    """An inode seen under another recorded path is a move or alias, unless both paths exist separately."""
+    other = Path(recorded)
+    if other != path and (not other.exists() or other.samefile(path)):
+        raise ValueError("Use the original configured path: " + recorded)
+
+
+def matches(root, expected):
+    location, first = identity(root)
+    return same_place(expected[0], location) and first == expected[1]
+
+
 def identity(root):
     first = root / "decisions" / "00000001.json"
     if first.resolve(strict=True) != first or not first.is_file():
@@ -74,8 +91,8 @@ def output(key):
 def current(row):
     try:
         return (
-            directory(Path(row["project"])) == row["location"]
-            and directory(output(row["id"])) == row["output"]
+            same_place(row["location"], directory(Path(row["project"])))
+            and same_place(row["output"], directory(output(row["id"])))
         )
     except (ValueError, OSError, RuntimeError):
         return False
@@ -100,14 +117,10 @@ def configure(action, project, name=None):
             if project.resolve() != project:
                 raise ValueError("Use the original canonical project path")
             if project.exists():
-                other = db.execute(
-                    "SELECT project FROM projects WHERE location=?",
-                    (directory(project),),
-                ).fetchone()
-                if other:
-                    raise ValueError(
-                        "Use the original configured path: " + other["project"]
-                    )
+                location = directory(project)
+                for other in db.execute("SELECT project, location FROM projects"):
+                    if same_place(other["location"], location):
+                        refuse_second_path(other["project"], project)
         if action == "disable":
             db.execute("DELETE FROM projects WHERE project=?", (str(project),))
             return dict(visible=False)
@@ -169,19 +182,21 @@ def register_managed(root, head):
             return "private"
         location, first = identity(root)
         check_tip(root, head)
-        db.execute(
-            """INSERT INTO runs VALUES (?,?,?,?,?,?)
-               ON CONFLICT(project_id,session) DO UPDATE SET receipt=excluded.receipt
-               WHERE location=excluded.location AND first=excluded.first""",
-            (uuid4().hex, row["id"], root.parent.name, location, first, head),
-        )
         run = db.execute(
             "SELECT * FROM runs WHERE project_id=? AND session=?",
             (row["id"], root.parent.name),
         ).fetchone()
-        if (run["location"], run["first"]) != (location, first):
-            raise ValueError("Run directory replaced")
-        return run["id"]
+        if run:
+            if not matches(root, (run["location"], run["first"])):
+                raise ValueError("Run directory replaced")
+            db.execute("UPDATE runs SET receipt=? WHERE id=?", (head, run["id"]))
+            return run["id"]
+        key = uuid4().hex
+        db.execute(
+            "INSERT INTO runs VALUES (?,?,?,?,?,?)",
+            (key, row["id"], root.parent.name, location, first, head),
+        )
+        return key
 
 
 @dataclass(frozen=True)
@@ -229,22 +244,27 @@ def bind_pointer(*, project, grant, records, head, location, first):
         db.execute("""CREATE TABLE IF NOT EXISTS pointers(
             id TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,
             records TEXT UNIQUE, location TEXT UNIQUE, first TEXT, receipt TEXT)""")
-        db.execute(
-            """INSERT INTO pointers VALUES (?,?,?,?,?,?)
-               ON CONFLICT(records) DO UPDATE SET receipt=excluded.receipt
-               WHERE project_id=excluded.project_id AND location=excluded.location AND first=excluded.first""",
-            (uuid4().hex, grant, str(root), location, first, head),
-        )
         run = db.execute(
             "SELECT * FROM pointers WHERE records=?", (str(root),)
         ).fetchone()
-        if (run["project_id"], run["location"], run["first"]) != (
-            grant,
-            location,
-            first,
-        ):
-            raise ValueError("Journal already bound to a different project or identity")
-        return run["id"]
+        if run:
+            if run["project_id"] != grant or not matches(
+                root, (run["location"], run["first"])
+            ):
+                raise ValueError(
+                    "Journal already bound to a different project or identity"
+                )
+            db.execute("UPDATE pointers SET receipt=? WHERE id=?", (head, run["id"]))
+            return run["id"]
+        for other in db.execute("SELECT records, location FROM pointers"):
+            if same_place(other["location"], location):
+                refuse_second_path(other["records"], root)
+        key = uuid4().hex
+        db.execute(
+            "INSERT INTO pointers VALUES (?,?,?,?,?,?)",
+            (key, grant, str(root), location, first, head),
+        )
+        return key
 
 
 def existing_grant(root, project):

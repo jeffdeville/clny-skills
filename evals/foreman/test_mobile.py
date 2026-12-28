@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import sys
-from threading import Thread
+from threading import Event, Thread
 import unittest
 from unittest.mock import patch
 
@@ -217,6 +217,131 @@ class Phone(unittest.TestCase):
         original = self.root.rename(self.root.with_name("old"))
         shutil.copytree(original, self.root)
         self.assertEqual(self.request(status=503), b"Unavailable")
+
+    def renumber_disk(self):
+        """Record the device numbers of an earlier boot. The directories and their inodes are unchanged."""
+        with closing(mobile.registry.sqlite3.connect(mobile.registry.home() / "projects.sqlite3")) as db:
+            tables = {"projects": ("location", "output"), "runs": ("location",)}
+            if mobile.registry.has_pointers(db):
+                tables["pointers"] = ("location",)
+            for table, columns in tables.items():
+                for column in columns:
+                    db.execute(
+                        f"UPDATE {table} SET {column}='999' || substr({column}, instr({column}, ':'))"
+                    )
+            db.commit()
+
+    def test_restart_with_a_new_disk_number_keeps_projects_and_registrations(self):
+        (before,) = mobile.registry.catalog()
+        self.renumber_disk()
+        self.assertEqual(self.configure("status")["runs"], str(self.runs))
+        self.assertEqual(json.loads(self.request())["head"], self.head)
+        self.adopt()
+        self.change("--record", "Continue after the restart")
+        self.assertEqual(list(mobile.registry.catalog()), [before])
+        self.assertEqual(json.loads(self.request())["head"], self.head)
+
+    def test_restart_keeps_an_external_pointer_and_still_rejects_a_moved_journal(self):
+        base = self.project / "research"
+        base.mkdir()
+        with (
+            patch.object(tempfile, "tempdir", str(base)),
+            patch.dict(os.environ, CLNY_MOBILE_GRANT=self.runs.name),
+        ):
+            maps.WorkMap.setUp(self)
+            before = set(mobile.registry.catalog())
+            self.assertEqual(len(before), 2)
+            self.renumber_disk()
+            self.adopt()
+            self.assertEqual(set(mobile.registry.catalog()), before)
+            moved = self.root.rename(self.root.with_name("moved"))
+            with self.assertRaises(ValueError):
+                mobile.registry.publish_pointer(
+                    moved, self.project, self.runs.name, self.head
+                )
+
+    def slow_reader(self):
+        release = Event()
+        self.addCleanup(release.set)
+        read = mobile.read_map
+        calls = []
+
+        def verify(run):
+            calls.append(run.id)
+            release.wait(10)
+            return read(run)
+
+        return release, calls, patch.object(mobile, "read_map", side_effect=verify)
+
+    def test_large_run_does_not_hold_up_the_list_and_is_collected_later(self):
+        release, calls, reader = self.slow_reader()
+        with (
+            reader,
+            patch.object(mobile, "LIST_WAIT", 0.05),
+            patch.object(mobile, "DETAIL_WAIT", 0.05),
+        ):
+            (item,) = json.loads(self.request("/api/runs"))["runs"]
+            self.assertEqual(item["state"], "Checking")
+            self.assertEqual(json.loads(self.request()), {"checking": True})
+            (read,) = self.server.reads.values()
+            release.set()
+            self.assertTrue(read.done.wait(4))
+            self.assertEqual(json.loads(self.request())["head"], self.head)
+            (item,) = json.loads(self.request("/api/runs"))["runs"]
+            self.assertEqual(item["state"], "Open")
+        self.assertEqual(len(calls), 1)
+
+    def test_kept_result_never_outlives_access_or_its_checkpoint(self):
+        release, calls, reader = self.slow_reader()
+        with (
+            reader,
+            patch.object(mobile, "LIST_WAIT", 0.05),
+            patch.object(mobile, "DETAIL_WAIT", 0.05),
+        ):
+            self.request()
+            (read,) = self.server.reads.values()
+            release.set()
+            self.assertTrue(read.done.wait(4))
+            self.journal["summary"] = "A newer checkpoint"
+            self.record()
+            (run,) = mobile.registry.catalog().values()
+            self.assertFalse(read.reusable(run))
+            self.configure("disable")
+            self.request(status=404)
+            self.assertEqual(json.loads(self.request("/api/runs")), {"runs": []})
+            self.assertFalse(self.server.reads)
+
+    def test_shared_evidence_is_hashed_once_per_verification(self):
+        report = self.root / "shared.md"
+        report.write_text("Approved evidence")
+        sources = {"shared.md": mobile.recover.fingerprint(self.root, "shared.md")}
+        operation = dict(sources=sources, state="ready", cost_cents=0)
+        tasks = {
+            f"op-{n}": dict(
+                operation,
+                assignment=f"index-{n}",
+                depends_on=[f"op-{k}" for k in range(n)],
+            )
+            for n in range(6)
+        }
+        rows = [dict(id=f"index-{n}", parent=None, end=None) for n in range(6)]
+        effects = {
+            key: dict(task, **{"return": sources}) for key, task in tasks.items()
+        }
+        policy = dict(operations=tasks, holds=[], remaining_cents=0, state="active")
+        with patch.object(
+            mobile.recover, "fingerprint", wraps=mobile.recover.fingerprint
+        ) as hashed:
+            statuses = mobile.recover.classify(
+                self.root, {"iterations": rows}, policy, effects, {}
+            )
+            self.assertEqual(set(statuses.values()), {"returned"})
+            self.assertEqual(hashed.call_count, 1)
+        report.write_text("Changed evidence")
+        statuses = mobile.recover.classify(
+            self.root, {"iterations": rows}, policy, effects, {}
+        )
+        self.assertNotIn("returned", statuses.values())
 
     def test_visibility_change_expires_alias_and_preserves_local_journal(self):
         self.assertEqual(self.configure("enable")["runs"], str(self.runs))

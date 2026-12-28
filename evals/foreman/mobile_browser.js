@@ -17,12 +17,16 @@ const data = {
   steps: [{id: "books", title: "Books", members: ["one"]}],
 };
 const find = selector => window.document.querySelector(selector);
+let checking = false;
+let soon;
+const later = window.setTimeout.bind(window);
+window.setTimeout = (task, delay) => delay === 5000 ? (soon = task, 0) : later(task, delay);
 let status = 200;
 const catalog = {id:"demo", label:"Catalog", project:"library", projectName:"Library", state:"Open"};
 let runs = [catalog];
 window.fetch = async path => ({
   ok: status === 200, status,
-  json: async () => path === "/api/runs" ? {runs} : data,
+  json: async () => path === "/api/runs" ? {runs} : checking ? {checking} : data,
 });
 window.scrollTo = () => {};
 window.eval(read("mobile.js"));
@@ -47,7 +51,18 @@ const refresh = async code => {
   assert(find("#prompt").value.includes("include returns?"));
   assert(find("#prompt").value.includes(data.head));
   assert(!find("#prompt").value.includes("Old result"));
+  // A large run stays readable while its next checkpoint is verified.
+  checking = true;
+  await refresh(200);
+  assert(find("#prompt").value.includes(data.head));
+  assert(find("#status").textContent.includes("last one verified"));
+  checking = false;
+  Object.defineProperty(window.document, "hidden", {configurable: true, value: false});
+  soon();
+  await done();
+  assert(!find("#status").textContent.includes("Checking"));
   await refresh(503);
+  assert(find("#status").textContent.includes("viewer is running"));
   assert(!find("#prompt"));
   assert(!find("#run").options.length);
   await refresh(200);

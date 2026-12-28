@@ -701,6 +701,12 @@ function switcher(groups, id) {
 
 let request;
 let snapshot;
+let recheck;
+
+// A large run is still being verified. Collect its result before the next regular refresh.
+function checkSoon() {
+  recheck = setTimeout(() => { if (!document.hidden) load(); }, 5000);
+}
 
 function clearDisclosure() {
   request?.abort();
@@ -727,6 +733,7 @@ function focusHeading() {
 }
 
 async function load(navigate = false) {
+  clearTimeout(recheck);
   request?.abort();
   const controller = new AbortController();
   request = controller;
@@ -738,7 +745,7 @@ async function load(navigate = false) {
       draft = null;
       resetForkState();
     }
-    if (!response.ok) throw new Error();
+    if (!response.ok) throw Object.assign(new Error(), {status: response.status});
     return response.json();
   }
   if (navigate) {
@@ -766,10 +773,18 @@ async function load(navigate = false) {
       }
       statusLine.textContent = groups.length + (groups.length === 1 ? " project" : " projects") +
         " · " + runs.length + (runs.length === 1 ? " run" : " runs");
+      if (runs.some(item => item.state === "Checking")) checkSoon();
       return;
     }
     const data = await read("/api/runs/" + encodeURIComponent(id));
     if (request !== controller) return;
+    if (data.checking) {
+      statusLine.textContent = snapshot
+        ? "Checking for a newer checkpoint. Showing the last one verified."
+        : "Checking a large run. This can take a minute.";
+      checkSoon();
+      return;
+    }
     // Keep focus, open reports and edits only while the complete disclosure is unchanged.
     const next = JSON.stringify([id, data]);
     if (snapshot !== next) {
@@ -785,13 +800,15 @@ async function load(navigate = false) {
       if (navigate) focusHeading();
     }
     statusLine.textContent = when(data.at) + " · " + data.head.slice(0, 8);
-  } catch {
+  } catch (error) {
     if (request !== controller) return;
     clearDisclosure();
     const retry = element("button", "Try again");
     retry.onclick = () => load();
     view.append(retry);
-    statusLine.textContent = "Map unavailable. Check your connection and access.";
+    statusLine.textContent = error.status === 503
+      ? "The viewer is running but could not verify this work. Try again after its next checkpoint."
+      : "Map unavailable. Check your connection and access.";
   } finally {
     clearTimeout(timeout);
   }
