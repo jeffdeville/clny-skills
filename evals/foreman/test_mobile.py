@@ -97,6 +97,7 @@ class Phone(unittest.TestCase):
                 self.assertIn("frame-ancestors 'self'", policy)
                 self.assertIn("sandbox allow-scripts;", policy)
                 self.assertIn("connect-src 'none'", policy)
+                self.assertIn("img-src data:", policy)
             else:
                 self.assertIn("frame-ancestors 'none'", policy)
             if status == 200:

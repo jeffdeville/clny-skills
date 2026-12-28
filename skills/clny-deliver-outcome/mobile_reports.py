@@ -11,7 +11,7 @@ import mobile_registry as registry
 
 POLICY = (
     "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; "
-    "style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; "
+    "style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; "
     "frame-ancestors 'self'; connect-src 'none'; worker-src 'none'"
 )
 # Only trusted, reviewed scripts. Make desktop file references inert, including

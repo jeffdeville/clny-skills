@@ -128,7 +128,7 @@ Choose a run, then tap a title under **Reports**. Filters, expandable sections a
 
 ### Approve one report on the host
 
-Register the journal first. A journal registration alone never publishes a report. Get permission for the specific contents, scripts and title. Review the complete file including embedded data against the intended private audience and all holds. Only approve trusted self-contained UTF-8 HTML5 with local display logic. Reject active navigation, refresh directives, remote assets, forms, external requests, untrusted scripts and dependencies on withheld work. Check the reviewed bytes against the SHA-256 binding in the recorded work map and the checkpoint against the independent receipt.
+Register the journal first. A journal registration alone never publishes a report. Get permission for the specific contents, scripts and title. Review the complete file including embedded data against the intended private audience and all holds. Only approve trusted self-contained UTF-8 HTML5 with local display logic. Reject active navigation, refresh directives, remote assets, forms, external requests, WebRTC, untrusted scripts and dependencies on withheld work. Check the reviewed bytes against the SHA-256 binding in the recorded work map and the checkpoint against the independent receipt.
 
 From the matching Deliver Outcome directory, use the registered run ID (the registration field in the run response), a plain filename in records and the verified values. The file must be a visible change source up to 8 MiB. The helper prints a bookmark fragment for the login viewer. For a foreground session use its configured run alias in the fragment.
 
@@ -138,9 +138,9 @@ uv run --offline --no-project python -B mobile_reports.py approve \
   --head "$HEAD" --sha256 "$REVIEWED_DIGEST"
 ```
 
-To withdraw a report, pass the report ID from the bookmark to `uv run --offline --no-project python -B mobile_reports.py remove "$REPORT_ID"`. Disabling a project removes its approvals. A changed checkpoint requires fresh review. Restricted maps and maps with a pending brief omit reports. While judgment forks are open, the report list stays hidden until you weigh in or reveal the recommendation. An unrelated hold does not authorize disclosing anything it covers.
+To withdraw a report, pass the report ID from the bookmark to `uv run --offline --no-project python -B mobile_reports.py remove "$REPORT_ID"`. Disabling a project removes its approvals. A changed checkpoint requires fresh review. Restricted maps and maps with a pending brief omit reports. While judgment forks are open, the report list stays hidden until you weigh in or reveal the recommendation. A direct bookmark still opens its report. An unrelated hold does not authorize disclosing anything it covers.
 
-The host checks the registration, journal and approval at request time. It adds a small adapter to disable file links in the served copy. A sandboxed frame allows inline display scripts without same-origin access. The content policy blocks external resources and connections. These precautions do not make arbitrary HTML trustworthy. The journal and original file stay unchanged.
+The host checks the registration, checkpoint, approval and the report's own digest on every request. A large run can reuse its [last verified journal](#what-the-phone-can-see) for up to ten minutes. It adds a small adapter to disable file links in the served copy. A sandboxed frame allows inline display scripts without same-origin access. The content policy blocks external resources and ordinary connections. Embedded data images and fonts work. Browsers do not apply it to WebRTC, so a script could still contact another server that way. These precautions do not make arbitrary HTML trustworthy. The journal and original file stay unchanged.
 
 ## What the phone can see
 
