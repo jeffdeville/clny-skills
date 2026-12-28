@@ -38,6 +38,8 @@ class ReleaseTests(unittest.TestCase):
             skills.append("evaluate-strategies")
         if tuple(map(int, version.split("."))) >= (0, 20, 1):
             skills.extend(["discuss-work", "update-viewer"])
+        if tuple(map(int, version.split("."))) >= (0, 22, 0):
+            skills.append("evaluate-guardrails")
         for skill in skills:
             path = Path(f"skills/clny-{skill}/SKILL.md")
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -67,6 +69,7 @@ class ReleaseTests(unittest.TestCase):
         writing.unlink()
         Path("skills/clny-discuss-work/SKILL.md").unlink()
         Path("skills/clny-update-viewer/SKILL.md").unlink()
+        Path("skills/clny-evaluate-guardrails/SKILL.md").unlink()
         self.write_suite("0.10.9")
         previous = self.commit()
         self.write_suite("0.11.0")
@@ -91,6 +94,7 @@ class ReleaseTests(unittest.TestCase):
         entry.unlink()
         Path("skills/clny-discuss-work/SKILL.md").unlink()
         Path("skills/clny-update-viewer/SKILL.md").unlink()
+        Path("skills/clny-evaluate-guardrails/SKILL.md").unlink()
         self.write_suite("0.18.0")
         old = self.commit()
         self.write_suite("0.19.0")
@@ -105,6 +109,7 @@ class ReleaseTests(unittest.TestCase):
         entry = Path("skills/clny-discuss-work/SKILL.md")
         entry.unlink()
         Path("skills/clny-update-viewer/SKILL.md").unlink()
+        Path("skills/clny-evaluate-guardrails/SKILL.md").unlink()
         self.write_suite("0.20.0")
         old = self.commit()
         self.write_suite("0.20.1")
@@ -114,11 +119,24 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "discuss-work"):
             suite.candidate(old, self.commit())
 
+    def test_guardrails_skill_required_only_from_022(self):
+        entry = Path("skills/clny-evaluate-guardrails/SKILL.md")
+        entry.unlink()
+        self.write_suite("0.21.0")
+        old = self.commit()
+        self.write_suite("0.22.0")
+        head = self.commit()
+        self.assertEqual(suite.candidate(old, head).version, "0.22.0")
+        entry.unlink()
+        with self.assertRaisesRegex(SystemExit, "evaluate-guardrails"):
+            suite.candidate(old, self.commit())
+
     def test_viewer_changes_require_update_instruction_in_published_entry(self):
         delivery = Path("skills/clny-deliver-outcome")
         (delivery / "mobile.js").write_text("old")
         self.write_suite("0.20.0")
         Path("skills/clny-update-viewer/SKILL.md").unlink()
+        Path("skills/clny-evaluate-guardrails/SKILL.md").unlink()
         Path("skills/clny-discuss-work/SKILL.md").unlink()
         old = self.commit()
         note = "Viewer update: Run `clny-update-viewer` on each host to see briefs."
