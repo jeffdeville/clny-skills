@@ -21,6 +21,14 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 For a viewer change, include a separate line beginning ``Viewer update: Run `clny-update-viewer` `` with affected hosts, the reason and how to verify the result.
 
+## 0.21.0 — 2026-12-27
+
+Blocking: no. Deliver Outcome extends the executive brief with optional owner mandate, reversibility status, unanchored judgment forks, blast-radius ranked blind spots and folded routine step counts on desktop and phone. While any judgment fork is unresolved, viewers withhold the agent's choice, rationale and top-level recommendation until the reader weighs in or explicitly reveals them. Discuss Work resolves claims, judgment forks and blind spots.
+
+Viewer update: Run `clny-update-viewer` on each Mac hosting work maps after updating the skills. The login viewer keeps a separate copy. Refresh it to render judgment forks, blind-spot ledgers and their Discuss this links. Check your existing private bookmark against a reviewed run. Foreground viewers need a restart with their original settings.
+
+Acceptance: No project action. Existing adopted runs, executive briefs and mobile bookmarks keep working without changes. Use the new brief fields only with compatible readers and writers. Keep existing configuration and mobile access choices.
+
 ## 0.20.1 — 2026-12-23
 
 Blocking: no. Deliver Outcome adds a reviewed executive brief, local measurement receipts and claim links on desktop and phone. Discuss Work traces a claim to the recorded assignments. A correction can require a fresh account at each affected level.
