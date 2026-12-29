@@ -1,0 +1,41 @@
+# Check what happened to a supervised assignment
+
+Use this local report to find work that never started, a reply that still needs a decision, or a decision that failed verification. One maintainer records the events in a private file outside the repository. The command reads that file without changing it.
+
+```sh
+uv run --no-project python scripts/colony_evidence.py /path/to/private/events.jsonl
+```
+
+## Try one example
+
+Put these two lines in a temporary file. The first records why a review should happen. The second records why it could not start.
+
+```jsonl
+{"v":1,"project":"demo","run":"day1","seq":1,"event":"e1","assignment":"r1","kind":"opportunity","issue_path":[65,68,83],"feature":"review","rule":"review-v1","reason":"new change","context":"supervised","eligible":true}
+{"v":1,"project":"demo","run":"day1","seq":2,"event":"e2","assignment":"r1","kind":"skip","disposition":"blocked","reason":"reviewer unavailable"}
+```
+
+With only the first line, expect `pending` and zero attempts. Add the second and expect `blocked`. An eligible opportunity that stays pending after its deadline warrants investigation. Check the original issue and independent runner receipts. This file cannot tell you about an omitted first entry, a missing final entry or a deadline on its own.
+
+## Record one line per event
+
+Use newline-terminated UTF-8 JSON. Keep the private file and the output under the project's access and retention rules. Use opaque IDs and short reasons. Keep prompts, secrets, transcripts and personal data out. The report uses a stable hash of project, run and assignment as a lookup aid. Someone who knows those values can reproduce it. Keep the report private.
+
+Each line needs the seven common fields shown above through `kind`. Start `seq` at 1 for each project and run and advance by one. Runs may interleave. Give each new event its own ID within the run. Use nonblank strings for text and identifiers. Use exactly the additional fields below.
+
+| Event | Fields and meaning |
+| --- | --- |
+| opportunity | Record before dispatch. Give the root-to-leaf `issue_path` as distinct positive issue numbers, `feature`, versioned `rule`, `reason`, `context` and `eligible` (true, false or null for unknown). |
+| skip | Before any start, record `disposition` (blocked, bypassed or disabled) and `reason`. A skip ends this assignment. |
+| start | For eligible work give a run-wide unique `attempt`, the `role` and `intended` provider, client and model as one string. |
+| return | Give the same `attempt`, `observed` provider, client and model or null, `status` (completed, failed, interrupted or stale), and `manual` (true if a person relayed the result). Include `input` for uncached tokens, `cached`, `output`, `duration_ms` and `charge_micros` in millionths of a US dollar. Each measurement is a nonnegative integer or null when unavailable. |
+| decision | Link to the returned `attempt`. Give the parent's `choice` (accept, redirect, defer, stop or continue), `reason` and `revision` of the work it considered. Only a completed attempt can be accepted. |
+| verify | Give the `decision` event ID, the same `revision` and a `result` (confirmed, refuted or inconclusive). |
+
+After a return, use a new attempt ID for a retry. Repeat delivery of an identical event or the same return facts counts once. A conflicting replay, gap in the sequence or malformed record stops the report with exit code 2 and no partial output. Reconcile the records with the original evidence before trusting totals.
+
+## Read the result
+
+Assignments appear in order of their first opportunity. The latest attempt determines the displayed status, choice and result. A verified assignment can have a **refuted** result. Read both fields. Earlier attempts still contribute to counts and usage. For each measurement, `known` sums recorded values and `missing` counts attempts without that value, including unanswered starts. Zero known charges with missing measurements leaves total cost unknown.
+
+This command does not start workers, authenticate providers, grant merge permission or estimate the benefit of a feature. Keep the receipts for those decisions separately.
