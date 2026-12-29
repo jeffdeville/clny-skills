@@ -37,7 +37,7 @@
         "role": "Orchestration lead",
         "stage": "Reported",
         "finding": "A fresh Codex worker can handle a bounded synthetic question.",
-        "limit": "The earlier per-PR approval instruction here was superseded by the root amendment. This report predates later setup merges.",
+        "limit": "This setup report records an earlier approval requirement. Check the verified root decisions for current authority.",
         "next": "Demonstrate that a lead can delegate, recover and use a failed result."
       }
     },

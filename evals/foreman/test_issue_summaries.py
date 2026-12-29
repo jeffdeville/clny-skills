@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 import json
+from pathlib import Path
 import unittest
 
 from evals.brood.issue_summaries import (
@@ -93,6 +94,28 @@ class ReadingView(unittest.TestCase):
         self.assertEqual(view["decisions"], [])
         self.assertNotIn("review", view["records"][ROOT])
         self.assertEqual(self.read()["records"], view["records"])
+
+    def test_historical_branch_cannot_replace_missing_owner_decision(self):
+        path = Path(__file__).parents[1] / "brood" / "reviewed.json"
+        records = json.loads(path.read_text())
+        setup = next(
+            item
+            for item in records["issues"].values()
+            if item["summary"]["role"] == "Orchestration lead"
+            and item["summary"]["stage"] == "Reported"
+        )
+        self.reviews["issues"]["i66"]["summary"] = setup["summary"]
+        self.root["comments"]["nodes"][-1]["isMinimized"] = True
+        view = self.read()
+        self.assertFalse(view["decisions"])
+        self.assertTrue(view["records"]["i66"]["check_scope"])
+        self.assertNotIn("superseded", json.dumps(view["records"]["i66"]))
+
+    def test_earlier_supporting_reports_remain_linked(self):
+        self.assertEqual(
+            self.read()["records"][ROOT]["sources"],
+            [self.root["url"]] + [n["url"] for n in self.root["comments"]["nodes"]],
+        )
 
     def test_private_or_minimized_source(self):
         self.root["comments"]["nodes"][1]["isMinimized"] = True

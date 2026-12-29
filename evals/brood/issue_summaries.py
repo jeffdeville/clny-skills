@@ -73,6 +73,7 @@ def report(row, review):
         title=row["title"],
         review=review["summary"],
         evidence=notes[count - 1]["url"] if count else row["url"],
+        sources=[row["url"]] + [note["url"] for note in notes[:count]],
         reviewed_at=review["updated"],
     )
     if len(notes) > count or row["updatedAt"] != review["updated"]:
