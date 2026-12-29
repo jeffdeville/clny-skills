@@ -33,3 +33,13 @@ The first terminal operation wins. If its reply is lost, reopen the same store a
 Existing stores keep their reservation indexes. The first rejection adds a table for reasons in the same transaction. Older readers see a terminal response without an effect and cannot distinguish failure from a stale answer. Use the updated reader before interpreting that evidence.
 
 There is no automatic retry, expiry or forced release. If the operator cannot confirm what happened, leave the reservation in place. Direct invocations, another database and writes outside this helper bypass its checks. Live Brood dispatch, containment, manager decisions, shared budgets and external effects still need separate trials.
+
+## Resume a parent with a failed child
+
+Use [parent_packet](parent_packet.py) to prepare the private part of a fresh lead's briefing. Give it the parent ID, an approved list of direct `(issue, Binding)` commissions including superseded ones, the latest `Observation`, the complete result of `inspect()` and the parent's recorded dispositions keyed by launch ID. Use the original question as the mandate scope. Include only questions and decisions still permitted for this reader. An incomplete inventory can hide a commission that never acquired a claim.
+
+Each row keeps the question, issue, assignment and criteria together. The launch ID points to evidence in the private store. An unresolved launch may have started. An unknown attempt has no matching receipt. A rejected answer failed validation. A withheld answer settled without a local effect. A returned answer had a local effect when recorded. None of these states settles the parent's question.
+
+The separate `current` field compares the entire launch path against today's observation. It is null without a launch. A null disposition means no decision was supplied. Recheck permissions before supplying evidence or acting. Never copy the store, raw answers or private fragment to a public map. The helper neither wakes a manager nor authorizes a retry.
+
+Run the [packet tests](../foreman/test_parent_packet.py) with `uv run --no-project python -m unittest discover -s evals/foreman -p test_parent_packet.py`. They reopen a synthetic ledger and check the serialized briefing. Whether a fresh lead uses it correctly requires a separate trial.
