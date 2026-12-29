@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Read private evidence and emit an summary without raw identifiers."""
+"""Validate a private assignment history and summarize its outcomes without raw identifiers."""
 import hashlib
 import json
 import sys
 
 
 class InvalidEvidence(ValueError):
-    pass
+    def __init__(self, line=None):
+        super().__init__()
+        self.line = line
 
 
 METRICS = ('input', 'cached', 'output', 'duration_ms', 'charge_micros')
@@ -19,14 +21,17 @@ FIELDS = {
     'decision': {'attempt', 'reason', 'choice', 'revision'},
     'verify': {'decision', 'revision', 'result'},
 }
+FIELDS['late_return'] = FIELDS['return']
 TEXT = {
     'opportunity': ('feature', 'rule', 'reason', 'context'),
     'skip': ('reason',),
     'start': ('attempt', 'role', 'intended'),
     'return': ('attempt',),
+    'late_return': ('attempt',),
     'decision': ('attempt', 'reason', 'revision'),
     'verify': ('decision', 'revision'),
 }
+ERRORS = (OSError, ValueError, TypeError, RecursionError, OverflowError)
 
 
 def require(condition):
@@ -76,9 +81,11 @@ def validate(row):
         require(row['eligible'] is None or type(row['eligible']) is bool)
     elif kind == 'skip':
         require(row['disposition'] in ('blocked', 'bypassed', 'disabled'))
-    elif kind == 'return':
+    elif kind in ('return', 'late_return'):
         require(row['observed'] is None or nonblank(row['observed']))
         require(row['status'] in ('completed', 'failed', 'interrupted', 'stale'))
+        if kind == 'late_return':
+            require(row['status'] != 'interrupted')
         require(type(row['manual']) is bool)
         for key in METRICS:
             require(row[key] is None or integer(row[key], 0))
@@ -103,6 +110,47 @@ def ingest(row, runs, assignments):
     record_assignment(row, run, assignments)
 
 
+def merge_receipts(original, late):
+    merged = dict(late)
+    for field in ('observed', *METRICS):
+        previous, incoming = original[field], late[field]
+        require(previous is None or incoming is None or previous == incoming)
+        merged[field] = incoming if previous is None else previous
+    merged['manual'] = original['manual'] or late['manual']
+    return merged
+
+
+def record_receipt(row, attempt):
+    kind = row['kind']
+    facts = {field: row[field] for field in FIELDS[kind]}
+    previous = attempt['receipts'].get(kind)
+    if previous is not None:
+        require(canonical(previous) == canonical(facts))
+        return
+    if kind == 'return':
+        require(attempt['return'] is None)
+        merged = dict(facts)
+    else:
+        original = attempt['receipts'].get('return')
+        require(original is not None and original['status'] == 'interrupted')
+        merged = merge_receipts(original, facts)
+    attempt['receipts'][kind] = facts
+    attempt['return'] = merged
+    attempt['statuses'].append(facts['status'])
+    attempt['decision'] = None
+
+
+def record_decision(row, run, attempt):
+    require(attempt['return'] is not None)
+    status = attempt['return']['status']
+    require(row['choice'] != 'accept' or status == 'completed')
+    decision = {'choice': row['choice'], 'revision': row['revision'],
+                'status': status, 'results': []}
+    attempt['decisions'].append(decision)
+    attempt['decision'] = decision
+    run['decisions'][row['event']] = (attempt, decision)
+
+
 def record_assignment(row, run, assignments):
     key = (row['project'], row['run'], row['assignment'])
     kind = row['kind']
@@ -117,34 +165,37 @@ def record_assignment(row, run, assignments):
         require(state['eligible'] is True and not attempts and state['skip'] is None)
         state['skip'] = row['disposition']
     elif kind == 'start':
-        require(state['eligible'] is True and state['skip'] is None)
         require(not attempts or attempts[-1]['return'] is not None)
         require(row['attempt'] not in run['attempts'])
-        attempt = {'owner': key, 'return': None, 'decision': None, 'verify': None}
+        attempt = {'owner': key, 'return': None, 'receipts': {},
+                   'decision': None, 'decisions': [], 'statuses': []}
         run['attempts'][row['attempt']] = attempt
         attempts.append(attempt)
-    elif kind in ('return', 'decision'):
+    elif kind in ('return', 'late_return', 'decision'):
         require(row['attempt'] in run['attempts'])
         attempt = run['attempts'][row['attempt']]
         require(attempt['owner'] == key)
-        if kind == 'return':
-            facts = {field: row[field] for field in FIELDS['return']}
-            if attempt['return'] is not None:
-                require(canonical(attempt['return']) == canonical(facts))
-                return
-            attempt['return'] = facts
+        if kind == 'decision':
+            record_decision(row, run, attempt)
         else:
-            require(attempt['return'] is not None and attempt['decision'] is None)
-            require(row['choice'] != 'accept' or
-                    attempt['return']['status'] == 'completed')
-            attempt['decision'] = {'choice': row['choice'], 'revision': row['revision']}
-            run['decisions'][row['event']] = attempt
+            record_receipt(row, attempt)
     elif kind == 'verify':
         require(row['decision'] in run['decisions'])
-        attempt = run['decisions'][row['decision']]
-        require(attempt['owner'] == key and attempt['verify'] is None)
-        require(row['revision'] == attempt['decision']['revision'])
-        attempt['verify'] = row['result']
+        attempt, decision = run['decisions'][row['decision']]
+        require(attempt['owner'] == key)
+        require(row['revision'] == decision['revision'])
+        decision['results'].append(row['result'])
+
+
+def safe_history(attempts):
+    return [
+        {'statuses': list(attempt['statuses']),
+         'decisions': [
+             {'choice': decision['choice'], 'status': decision['status'],
+              'results': list(decision['results'])}
+             for decision in attempt['decisions']]}
+        for attempt in attempts
+    ]
 
 
 def summarize(key, state):
@@ -158,19 +209,21 @@ def summarize(key, state):
         if latest['return'] is not None:
             disposition = 'returned'
             status = latest['return']['status']
-        if latest['decision'] is not None:
+        decision = latest['decision']
+        if decision is not None:
             disposition = 'decided'
-            choice = latest['decision']['choice']
-        if latest['verify'] is not None:
-            disposition = 'verified'
-            result = latest['verify']
-    if state['skip'] is not None:
+            choice = decision['choice']
+            if decision['results']:
+                disposition = 'verified'
+                result = decision['results'][-1]
+    elif state['skip'] is not None:
         disposition = state['skip']
     return {
         'ref': hashlib.sha256(canonical(list(key)).encode('ascii')).hexdigest()[:16],
         'eligible': eligible, 'disposition': disposition,
         'attempts': len(attempts), **attempt_totals(attempts),
         'last_status': status, 'choice': choice, 'result': result,
+        'prior_skip': state['skip'], 'history': safe_history(attempts),
     }
 
 
@@ -194,12 +247,15 @@ def attempt_totals(attempts):
 def read_evidence(path):
     runs, assignments = {}, {}
     with open(path, 'rb') as stream:
-        for line in stream:
-            require(line.endswith(b'\n'))
-            row = json.loads(line.decode('utf-8'), object_pairs_hook=unique_fields,
-                             parse_constant=reject_constant)
-            validate(row)
-            ingest(row, runs, assignments)
+        for number, line in enumerate(stream, 1):
+            try:
+                require(line.endswith(b'\n'))
+                row = json.loads(line.decode('utf-8'), object_pairs_hook=unique_fields,
+                                 parse_constant=reject_constant)
+                validate(row)
+                ingest(row, runs, assignments)
+            except ERRORS:
+                raise InvalidEvidence(number) from None
     require(bool(assignments))
     return {'assignments': [summarize(key, state) for key, state in assignments.items()]}
 
@@ -208,8 +264,11 @@ def main():
     try:
         require(len(sys.argv) == 2)
         output = canonical(read_evidence(sys.argv[1]))
-    except (OSError, ValueError, TypeError, RecursionError, OverflowError):
-        sys.stderr.write('{"error":"invalid evidence"}\n')
+    except ERRORS as error:
+        safe_error = {'error': 'invalid evidence'}
+        if isinstance(error, InvalidEvidence) and error.line is not None:
+            safe_error['line'] = error.line
+        sys.stderr.write(canonical(safe_error) + '\n')
         return 2
     sys.stdout.write(output + '\n')
     return 0

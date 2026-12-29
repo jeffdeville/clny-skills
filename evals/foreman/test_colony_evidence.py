@@ -48,7 +48,10 @@ class AssignmentReport(unittest.TestCase):
         result = self.invoke(content)
         self.assertEqual(result.returncode, 2)
         self.assertEqual(result.stdout, b"")
-        self.assertEqual(result.stderr, b'{"error":"invalid evidence"}\n')
+        expected = {"error": "invalid evidence"}
+        if content:
+            expected["line"] = len(content.splitlines())
+        self.assertEqual(json.loads(result.stderr), expected)
 
     def test_eligible_but_unstarted_is_distinct_from_unknown_and_disabled(self):
         other = dict(OFFER, run="second", eligible=None)
@@ -88,16 +91,15 @@ class AssignmentReport(unittest.TestCase):
     def test_reject_unrelated_out_of_order_or_conflicting_history(self):
         for rows in [
             [OFFER, RETURN],
+            [OFFER, dict(RETURN, seq=2)],
             [OFFER, dict(START, attempt="b"), RETURN],
             [OFFER, START, dict(RETURN, assignment="other")],
             [OFFER, START, RETURN, dict(RETURN, input=99)],
             [OFFER, START, RETURN, dict(RETURN, event="again", seq=4, input=99)],
             [OFFER, START, dict(RETURN, status="failed"), DECIDE],
             [OFFER, START, RETURN, DECIDE, dict(VERIFY, revision="v3")],
-            [dict(OFFER, eligible=False), START],
             [dict(OFFER, eligible=None), event(2, "skip", disposition="blocked", reason="login")],
             [dict(OFFER, eligible=False), event(2, "skip", disposition="disabled", reason="policy")],
-            [OFFER, event(2, "skip", disposition="blocked", reason="login"), dict(START, event="e3", seq=3)],
         ]:
             with self.subTest(events=[r["kind"] for r in rows]):
                 self.reject(lines(*rows))
@@ -112,3 +114,61 @@ class AssignmentReport(unittest.TestCase):
             lines(OFFER, START, dict(RETURN, input=float("nan"))),
         ]:
             self.reject(content)
+
+    def test_late_charge_is_counted_once_and_does_not_displace_the_retry(self):
+        interrupted = dict(RETURN, status="interrupted", observed=None, output=None)
+        retry = dict(START, attempt="b", seq=4, event="e4")
+        finished = dict(RETURN, attempt="b", seq=5, event="e5", status="failed")
+        late = dict(RETURN, kind="late_return", seq=6, event="e6", manual=False,
+                    input=None, output=8, charge_micros=250)
+        rows = [OFFER, START, interrupted, retry, finished, late]
+        row, = self.report(*rows, dict(interrupted, seq=7, event="copy"),
+                           dict(late, seq=8, event="copy2"))
+        self.assertEqual((row["attempts"], row["returns"], row["manual_returns"]), (2, 2, 2))
+        self.assertEqual(row["last_status"], "failed")
+        self.assertEqual(row["usage"]["charge_micros"], {"known": 250, "missing": 1})
+        self.assertEqual(row["usage"]["input"], {"known": 26, "missing": 0})
+        self.assertEqual(row["usage"]["output"], {"known": 8, "missing": 0})
+        self.assertEqual(row["history"][0]["statuses"], ["interrupted", "completed"])
+        self.reject(lines(*rows, dict(late, seq=7, event="conflict", charge_micros=300)))
+        self.reject(lines(*rows[:-1], dict(late, input=20)))
+        self.reject(lines(OFFER, START, RETURN, dict(late, seq=4)))
+
+    def test_interrupt_decision_does_not_verify_late_work(self):
+        interrupted = dict(RETURN, status="interrupted")
+        deferred = dict(DECIDE, choice="defer")
+        late = dict(RETURN, kind="late_return", seq=6, event="late")
+        rows = [OFFER, START, interrupted, deferred, VERIFY, late]
+        row, = self.report(*rows)
+        self.assertEqual(row["disposition"], "returned")
+        self.assertIsNone(row["choice"])
+        self.assertIsNone(row["result"])
+        row, = self.report(*rows, dict(DECIDE, seq=7, event="accepted"),
+                           dict(late, seq=8, event="copy"))
+        self.assertEqual(row["choice"], "accept")
+        self.assertIsNone(row["result"])
+        self.assertEqual(row["history"][0]["decisions"][0]["status"], "interrupted")
+
+    def test_revised_decisions_and_later_defects_remain_visible_after_a_retry(self):
+        rows = [OFFER, START, RETURN, dict(DECIDE, choice="defer"),
+                dict(DECIDE, seq=5, event="accepted"),
+                dict(VERIFY, seq=6, event="pending", decision="accepted", result="inconclusive"),
+                dict(VERIFY, seq=7, event="ok", decision="accepted", result="confirmed"),
+                dict(VERIFY, seq=8, event="defect", decision="accepted"),
+                dict(VERIFY, seq=9, event="older", result="confirmed")]
+        row, = self.report(*rows)
+        self.assertEqual((row["choice"], row["result"]), ("accept", "refuted"))
+        row, = self.report(*rows, dict(START, seq=10, event="retry", attempt="b"))
+        self.assertEqual(row["disposition"], "started")
+        first, second = row["history"][0]["decisions"]
+        self.assertEqual(first["results"], ["confirmed"])
+        self.assertEqual(second["results"], ["inconclusive", "confirmed", "refuted"])
+
+    def test_actual_work_is_visible_even_if_unexpected_or_previously_blocked(self):
+        for eligible in (False, None):
+            row, = self.report(dict(OFFER, eligible=eligible), START, RETURN)
+            self.assertIs(row["eligible"], eligible)
+            self.assertEqual(row["usage"]["input"]["known"], 13)
+        row, = self.report(OFFER, event(2, "skip", disposition="blocked", reason="login"),
+                           dict(START, seq=3, event="e3"))
+        self.assertEqual((row["prior_skip"], row["disposition"]), ("blocked", "started"))

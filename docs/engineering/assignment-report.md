@@ -26,16 +26,31 @@ Each line needs the seven common fields shown above through `kind`. Start `seq` 
 | Event | Fields and meaning |
 | --- | --- |
 | opportunity | Record before dispatch. Give the root-to-leaf `issue_path` as distinct positive issue numbers, `feature`, versioned `rule`, `reason`, `context` and `eligible` (true, false or null for unknown). |
-| skip | For eligible work only, before any start, record `disposition` (blocked, bypassed or disabled) and `reason`. A skip ends this assignment. |
-| start | For eligible work give a run-wide unique `attempt`, the `role` and `intended` provider, client and model as one string. |
+| skip | For eligible work only, before any start, record `disposition` (blocked, bypassed or disabled) and `reason`. Record at most one skip. |
+| start | Record actual starts even if the opportunity was skipped, ineligible or uncertain. Give a run-wide unique `attempt`, the `role` and `intended` provider, client and model as one string. |
 | return | Give the same `attempt`, `observed` provider, client and model or null, `status` (completed, failed, interrupted or stale), and `manual` (true if a person relayed the result). Include `input` for uncached tokens, `cached`, `output`, `duration_ms` and `charge_micros` in millionths of a US dollar. Each measurement is a nonnegative integer or null when unavailable. |
+| late_return | After an interrupted return, record the final receipt using the same fields as a return. Its status must be completed, failed or stale. |
 | decision | Link to the returned `attempt`. Give the parent's `choice` (accept, redirect, defer, stop or continue), `reason` and `revision` of the work it considered. Only a completed attempt can be accepted. |
 | verify | Give the `decision` event ID, the same `revision` and a `result` (confirmed, refuted or inconclusive). |
 
-After a return, use a new attempt ID for a retry. Repeat delivery of an identical event or the same return facts counts once. A conflicting replay, gap in the sequence or malformed record stops the report with exit code 2 and no partial output. Reconcile the records with the original evidence before trusting totals.
+## When a reply arrives late
+
+Suppose the connection drops during attempt A. Record an interrupted return if you observed that interruption. Leave uncertain measurements null. A missing reply alone cannot tell you whether the worker stopped. Check the runner before authorizing a retry.
+
+1. If you retry after a return, give attempt B a new ID on the same assignment.
+2. If A’s final receipt arrives later, append a `late_return` for A. The report fills gaps in either receipt and counts A once. If either reply needed a manual relay, A counts as manual. Previously recorded measurements and provider identity must agree wherever both are known.
+3. Decide what to do with A’s new result. Decisions about its interruption stay in the history. They cannot settle a later completion. B still determines the assignment’s headline.
+
+Repeat delivery of an identical event or the same receipt facts counts once. A conflicting replay, gap in the sequence or malformed record stops the report with exit code 2 and no partial output. The error identifies the line when known. Reconcile it with the original evidence before trusting totals.
 
 ## Read the result
 
-Assignments appear in order of their first opportunity. The latest attempt determines the displayed status, choice and result. A verified assignment can have a **refuted** result. Read both fields. Earlier attempts still contribute to counts and usage. For each measurement, `known` sums recorded values and `missing` counts attempts without that value, including unanswered starts. Zero known charges with missing measurements leaves total cost unknown.
+Assignments appear in order of their first opportunity. To match a `ref`, take the first 16 lowercase hex digits of the SHA-256 of the ASCII bytes of `json.dumps([project, run, assignment], ensure_ascii=True, separators=(",", ":"))` in Python.
+
+The report keeps the original eligibility and any `prior_skip` alongside actual starts. A blocked review can resume on the same assignment. For work that started despite a restriction, investigate the reason separately. This report records what happened without granting permission.
+
+Read `history` in start order. It keeps each attempt’s statuses and decisions, including the status at each decision and its verification results. Append a new decision when a deferral ends. Append another verification of the same decision and revision if a later defect changes the result. A change of revision needs a new decision. The headline shows the latest start, its latest applicable decision and that decision’s latest result.
+
+A verified assignment can have a **refuted** result. Read both fields. Earlier attempts still contribute to counts and usage. For each measurement, `known` sums recorded values and `missing` counts attempts without that value, including unanswered starts. Zero known charges with missing measurements leaves total cost unknown.
 
 This command does not start workers, authenticate providers, grant merge permission or estimate the benefit of a feature. Keep the receipts for those decisions separately.
