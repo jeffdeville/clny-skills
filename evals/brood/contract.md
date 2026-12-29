@@ -2,7 +2,7 @@
 
 For decisions, contrary evidence and changes since the last review, [read the public issue summaries](summaries.md).
 
-[Contract A](https://github.com/jeffdeville/clny-skills/issues/70) gives [the map](https://github.com/jeffdeville/clny-skills/issues/67) and [the orchestration lead](https://github.com/jeffdeville/clny-skills/issues/66) one way to trace a decision to the root. For example, #70 reports to #66 under #65. If #70 moves, the map needs the new path and a worker holding the old assignment needs to stop for reconciliation.
+[How Colony checks which GitHub issue an agent may work on (#70)](https://github.com/jeffdeville/clny-skills/issues/70#what-the-contract-says) gives [the map](https://github.com/jeffdeville/clny-skills/issues/67) and [the orchestration lead](https://github.com/jeffdeville/clny-skills/issues/66) one way to trace a decision to the root. For example, #70 reports to #66 under #65. If #70 moves, the map needs the new path and a worker holding the old assignment needs to stop for reconciliation.
 
 ## Read the public example
 
@@ -12,7 +12,7 @@ From the repository root with GitHub CLI signed in to GitHub.com, run the [reade
 uv run --no-project python evals/brood/issue_contract.py
 ```
 
-The command makes one read-only GitHub query for the declared inventory of #65 through #86. It starts from the stable ID of #65. Each record has the current URL, issue state, update time and ordered path of issue IDs from the root. The observation time covers this read only. An empty path means the relationship is unresolved. Keep gaps visible even if other branches resolve. A zero exit means the declared hierarchy checked out. **No result grants permission to dispatch.**
+The command makes one read-only GitHub query for the declared inventory of #65 through #86 and #98. It starts from the stable ID of #65. Each record has the current URL, issue state, update time and ordered path of issue IDs from the root. The observation time covers this read only. An empty path means the relationship is unresolved. Keep gaps visible even if other branches resolve. A zero exit means the declared hierarchy checked out. **No result grants permission to dispatch.**
 
 On December 29, 2026 at 17:34 UTC, the query returned 22 issues and 21 reciprocal links with no gaps. The [Goal](https://github.com/jeffdeville/clny-skills/issues/65#issuecomment-8193474041) covers 21 issues. The extra survey #84 remains visible and on hold. Issue state alone cannot tell the reader that. Check current decisions and Project 9 separately.
 

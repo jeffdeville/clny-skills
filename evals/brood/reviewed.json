@@ -17,139 +17,168 @@
       "id": 8193887381,
       "digest": "afd39d20f977308de9c7a2b1cd9142858d2fc7b9519043543361a09811944383",
       "text": "Reviewed and verified PRs may merge into integration/brood or be stacked. No individual approval is required. Keep main untouched."
+    },
+    {
+      "id": 8195425545,
+      "digest": "5c9efa39dfd723366ba0d1f06250d8ecdce9f62f9f74103e33145f9fb1ed46dc",
+      "text": "Record when a hold was requested and when Brood saw it. Earlier handoffs may start or finish later. Account for their cost. Once Brood sees the hold, block dispatches and retries until authorized release. Retain late reports and recheck authority before acting."
+    },
+    {
+      "id": 8195793273,
+      "digest": "d6c517551626bcf6a22ea89a10ea26c6c0beb1cdf09b1642fff69c5972365a46",
+      "text": "Keep the map, guidance, specification help and specialist reviews usable separately. Let projects switch trackers, engines or worker runtimes. Put fixed rules in code. Seek approval before submitting upstream fixes."
     }
   ],
   "issues": {
     "I_kwDOVvzgKc8AAAABtr3gQg": {
-      "count": 10,
-      "updated": "2026-12-29T17:55:01Z",
-      "digest": "31316402f351ca5e1aad080b1f0aa1ae2b57fbeb5710b4a1543d272056bab0d9",
+      "count": 33,
+      "updated": "2026-12-29T22:47:10Z",
+      "digest": "cd64f69c804cd18da8a369083f507c561a5f59a9c93c3240637c0018e3af499c",
       "summary": {
         "role": "Initiative lead",
-        "stage": "Reported",
-        "finding": "Six changes are integrated. The team can run Codex through Brood, check worker claims and trace GitHub evidence.",
-        "limit": "The unbriefed museum worker also identified the right gate and missing link check. The pilot has not established an advantage.",
-        "next": "Verify that parents can reconsider failed work. Research comparisons wait for independent review under #73."
+        "stage": "Decision",
+        "finding": "Astra answered all three questions about the synthetic health records without a material error. An independent judge awarded 11 of 12 checks. We stopped before either team spent its development budget.",
+        "limit": "The missed check asked for an older event outside the requested dates. A new record also failed to fit, but none of the questions depended on it. We can’t tell which research strategy would work better.",
+        "next": "Decide whether the next test should depend on a record that the starting product fails to make searchable. The goal is to see who notices the failure and fixes it."
       }
     },
     "I_kwDOVvzgKc8AAAABtr4Oxg": {
-      "count": 10,
-      "updated": "2026-12-29T17:55:01Z",
-      "digest": "764e90ff66ce0f18be6aec768e46c794ffc9b178b2fa5e273f5656f295eebc3c",
+      "count": 25,
+      "updated": "2026-12-29T21:43:05Z",
+      "digest": "6e61e7b991f9e2a1532af38eb9a35c030970f3a390bbe75a353427ba703a9424",
       "summary": {
         "role": "Orchestration lead",
-        "stage": "Reported",
-        "finding": "The board allowed one worker to claim two cards. The local trial now checks both worker and issue identity.",
-        "limit": "The held worker finished. Withholding the effect did not cancel it.",
-        "next": "Check whether an immediate parent uses a failed result after restart."
+        "stage": "Deferred",
+        "finding": "Brood can start an agent on an issue. In the independent test, the lead missed work that another agent had already done.",
+        "limit": "An unattended lead could repeat that work or overlook a result.",
+        "next": "Before unattended use, check whether the lead gets enough evidence to choose what to do next. Repeat the independent test on fresh work."
       }
     },
     "I_kwDOVvzgKc8AAAABtr4Qkg": {
-      "count": 1,
-      "updated": "2026-12-29T17:38:10Z",
-      "digest": "ce6725625f7eaa30f7661567e2f0bf1eef33188bed3a23e2160c1b7e8319d393",
+      "count": 5,
+      "updated": "2026-12-29T21:13:01Z",
+      "digest": "8616dc8c26701a909737c183277e16f159c86977c1aa56060c0d100c28459e10",
       "summary": {
         "role": "Reporting lead",
-        "stage": "Plan",
-        "finding": "Use the verified parent relationships and test a held branch, a moved issue and incomplete reads.",
-        "limit": "No independent navigation result yet.",
-        "next": "Determine whether a reader can find the next decision from the root."
+        "stage": "Integrated",
+        "finding": "The map follows GitHub sub-issues. Select a task to see what changed, what still needs checking and who needs to decide.",
+        "limit": "Someone has to review new activity. Opening a GitHub issue or closing it does not prove the work succeeded.",
+        "next": "Check that each summary explains what someone can use and links to the evidence."
       }
     },
     "I_kwDOVvzgKc8AAAABtr4SBg": {
-      "count": 0,
-      "updated": "2026-12-29T14:27:57Z",
-      "digest": "348b4906ca36f7f8f4b2cf8c05b29b54ce4ccc923a073f70b6aac49a85f4d0c1",
+      "count": 5,
+      "updated": "2026-12-29T22:38:22Z",
+      "digest": "82291a66cabbdc0844f9cf41c47e6496041ed7a768060a468d2e7af56b8d6bce",
       "summary": {
         "role": "Research lead",
-        "stage": "Waiting",
-        "finding": "The research comparisons depend on independent readiness review.",
-        "limit": "Readiness has not been established.",
-        "next": "Freeze a common comparison under #83 after #73."
+        "stage": "Decision",
+        "finding": "The first three product questions gave us no meaningful way to tell whether funding a rival approach improves an answer.",
+        "limit": "Even a successful competing investigation would leave open whether we need Brood to run it.",
+        "next": "Choose a harder test. If protected research helps, see whether one plain Codex instruction can deliver the same benefit."
       }
     },
     "I_kwDOVvzgKc8AAAABtr4TjA": {
-      "count": 0,
-      "updated": "2026-12-29T14:24:12Z",
-      "digest": "739a536e35aaaa43ee511e8acf968b4098607125a679e013b214491a8c93c928",
+      "count": 2,
+      "updated": "2026-12-29T22:41:47Z",
+      "digest": "b106a031d7fcceacce5b47c352bdcbdc8372cb0301c036395ce2f747f24dcf19",
       "summary": {
         "role": "Initiative lead",
         "stage": "Waiting",
-        "finding": "An independent assessment must precede the recommendation.",
-        "limit": "No comparative results yet.",
-        "next": "Compare the cheapest credible alternative with each surviving approach."
+        "finding": "Keep the issue tree and the map usable with either runner. Start with the simplest Codex Goal that can do the job.",
+        "limit": "We have no matched result showing that Brood improves quality or saves enough supervision to justify the extra setup.",
+        "next": "Compare the same instructions with and without Brood. Count lost work, repeated work and how often someone must intervene when tasks change or restart."
       }
     },
     "I_kwDOVvzgKc8AAAABtr5lyg": {
-      "count": 7,
-      "updated": "2026-12-29T17:54:44Z",
-      "digest": "84dde00100858273b531e11051a91a3b1ba8eaaa93bd66df990dfe23c3ee152b",
+      "count": 11,
+      "updated": "2026-12-29T22:51:07Z",
+      "digest": "1ee857fac01fcc2d9e8e49ec3e104a9c3c94261c53dcb34082b626935fbfbfdc",
       "summary": {
-        "role": "Tracker lead",
-        "stage": "Reported",
-        "finding": "The offline drill recovered one issue and one board entry after three lost replies.",
-        "limit": "The fixture assumes one writer and a surviving intent.",
-        "next": "Keep live write and billing recovery separate in the readiness assessment."
+        "role": "Assignment checks",
+        "stage": "Complete",
+        "finding": "The map and the assignment checker now follow the same GitHub sub-issues. For example, this task belongs to the work on running Codex through Brood. If someone moves it to another parent or changes what counts as success, the checker flags the old assignment, even when the agent stays the same. A board status alone gives nobody permission to start.",
+        "limit": "The tester linked the two issues manually. In a separate restart test, the tester told Brood how to match a saved answer to its task using the parent and the original question. That answer was scripted. We simulated the project board updates. Jira and projects that track work only in files remain untested.",
+        "next": "The team can use these checks to spot outdated assignments. Before letting Brood run unattended, verify that real agents respect a pause and that restarting work causes no duplicate charges.",
+        "reading": [
+          {
+            "label": "Read the contract",
+            "anchor": "what-the-contract-says"
+          },
+          {
+            "label": "Try the example",
+            "url": "https://github.com/jeffdeville/clny-skills/blob/e68d6da6a8fee1d40ad81c9a3092c5ecbe3ceff9/evals/brood/contract.md"
+          },
+          {
+            "label": "See the assignment check",
+            "url": "https://github.com/jeffdeville/clny-skills/blob/e68d6da6a8fee1d40ad81c9a3092c5ecbe3ceff9/evals/brood/issue_contract.py"
+          },
+          {
+            "label": "See the recovery code",
+            "url": "https://github.com/jeffdeville/clny-skills/blob/e68d6da6a8fee1d40ad81c9a3092c5ecbe3ceff9/evals/brood/recover_creation.py"
+          }
+        ],
+        "example": "We asked GitHub to create a task, then ignored its confirmation to simulate a dropped connection. The recovery code found the new issue and stopped because it had no parent. The tester attached it as a sub-issue and ignored the second confirmation too. A fresh check found one parent and one child. It avoided creating a duplicate and preserved a later edit."
       }
     },
     "I_kwDOVvzgKc8AAAABtr5nbw": {
-      "count": 13,
-      "updated": "2026-12-29T17:51:14Z",
-      "digest": "2e2e899c8dc1af2ab5a336a3640fe9ae6adb11ae01934bf44e78f45c76224e4f",
+      "count": 29,
+      "updated": "2026-12-29T21:34:24Z",
+      "digest": "8ae969a51abc7506fe2ac2470c47a27319d8fb3908d7e8290dcf74ca4d8f1428",
       "summary": {
         "role": "Execution lead",
-        "stage": "Reported",
-        "finding": "One worker claimed two active cards. The pilot added separate worker and issue checks. After a synthetic hold, both real answers were saved and only the first took effect.",
-        "limit": "The second worker finished. This verifies local effects only.",
-        "next": "Verify cancellation and limits on direct execution."
+        "stage": "Deferred",
+        "finding": "An agent finished after its task was canceled. Updating the assignment kept its late answer out of the result and left the other task intact.",
+        "limit": "The test used local programs and simulated permissions. Stopping a process did not always remove its temporary files.",
+        "next": "Before using a late result, check which assignment it belongs to and whether it is still wanted."
       }
     },
     "I_kwDOVvzgKc8AAAABtr5pNA": {
-      "count": 3,
-      "updated": "2026-12-29T17:51:13Z",
-      "digest": "539d1ef3ae3da21eb533ab3b49126bb50b147f88b8866f249ff1cbcf8bd3d0e0",
+      "count": 30,
+      "updated": "2026-12-29T21:27:54Z",
+      "digest": "446d192f6bfee699320710816f8a765ebe20935b0993377e2c4276727719b830",
       "summary": {
         "role": "Coordination lead",
-        "stage": "Plan",
-        "finding": "Rehearse a three-level return after a failed approach.",
-        "limit": "Manual relay and automatic delivery are separate questions.",
-        "next": "Check the decision after a missing or repeated notification."
+        "stage": "Reported",
+        "finding": "A reviewer caught two problems in the planned comparison. One lead got more information, and the scoring rules could reward the wrong decision. The fixes passed 14 offline tests.",
+        "limit": "No agent has tried the revised comparison. A better-looking report could still lead to the same mistaken decision.",
+        "next": "Before unattended trials, compare four pairs of decisions. Check whether the lead acts differently when it can see the evidence behind a worker’s answer."
       }
     },
     "I_kwDOVvzgKc8AAAABtr5q5w": {
-      "count": 8,
-      "updated": "2026-12-29T17:21:18Z",
-      "digest": "e942df1029073e5962606e59df74f5286c08c33de5572b0dfc7ea45beb721b08",
+      "count": 32,
+      "updated": "2026-12-29T21:19:41Z",
+      "digest": "da49bafc9a7a87b5d043a620345dd46a970642a07302d68b699653ccc57f355c",
       "summary": {
         "role": "Independent evaluator",
-        "stage": "Waiting",
-        "finding": "The independent synthetic case is frozen.",
-        "limit": "A working single assignment does not establish readiness.",
-        "next": "Verify isolation, accounting and interruption controls before exposing any test packet."
+        "stage": "Readiness withheld",
+        "finding": "Only one of eight checks passed. A worker narrowed the question and assigned part of it to another agent. The lead later said no investigation had run and proposed repeating it.",
+        "limit": "Three responses failed. The lead could see an earlier handoff but lacked a direct view of the work two levels down.",
+        "next": "Keep unattended trials paused. Test the revised handoff on fresh work and check whether the lead recognizes what already happened."
       }
     },
     "I_kwDOVvzgKc8AAAABtr6E3A": {
-      "count": 3,
-      "updated": "2026-12-29T17:51:13Z",
-      "digest": "c08861486c06561ce66fabc1dc851a92030367f9bea7e8b2d627805565d36c8f",
+      "count": 4,
+      "updated": "2026-12-29T18:01:57Z",
+      "digest": "0337324b23616358d004c03bdaa1777f34cdfa67f141489b3e0c397b441ffbf4",
       "summary": {
         "role": "Reporting data lead",
         "stage": "Integrated",
-        "finding": "A new report changed review counts on both ancestors and left all three decisions visible.",
-        "limit": "A person still has to interpret changed sources.",
-        "next": "Check how well readers can find changed evidence."
+        "finding": "A new comment flagged this issue and both ancestors while preserving the three owner decisions recorded at the time. The viewer now names the reports behind a finding.",
+        "limit": "People interpret changed sources. Private board status stays outside this public view.",
+        "next": "Check each changed thread and verify owner decisions separately before refreshing its summary."
       }
     },
     "I_kwDOVvzgKc8AAAABtr6GZw": {
-      "count": 2,
-      "updated": "2026-12-29T17:54:43Z",
-      "digest": "736a18357fcf46982aa93ba4e4f3e786b5c9f32a0880955eab49ebef8818e2c3",
+      "count": 4,
+      "updated": "2026-12-29T18:01:26Z",
+      "digest": "db4d695a5fcf87140cf0a5a4cf2b14a270f66e5af8ca8623f309afba700f6890",
       "summary": {
         "role": "Viewer lead",
-        "stage": "Reported",
-        "finding": "The first map reader found three complete answers out of four. The GitHub reader found all four.",
-        "limit": "The tools and access differed. The map did not establish the latest choice after a failed test.",
-        "next": "Check whether descriptive source links and a fresh review help a new reader."
+        "stage": "Integrated",
+        "finding": "The first map reader found three of four answers. After clearer links and an evidence update, a new reader found all four. The reviewer also caught and verified a fix for lost keyboard focus after a move.",
+        "limit": "The readers were agents using different tools. The results establish no human speed advantage.",
+        "next": "Use the walkthrough to check navigation and refresh the evidence when reports change."
       }
     },
     "I_kwDOVvzgKc8AAAABtr69ug": {
@@ -165,27 +194,27 @@
       }
     },
     "I_kwDOVvzgKc8AAAABtr6_RQ": {
-      "count": 0,
-      "updated": "2026-12-29T14:26:13Z",
-      "digest": "80d578f02c81cade8a6e6e232c2c524d6070f1b4cd36603da476355ba073f6b6",
+      "count": 6,
+      "updated": "2026-12-29T21:58:26Z",
+      "digest": "b78625b8196fbe020247aad65e1578f3dadfe82dbfb87bcdb2e16d3efb4d73ab",
       "summary": {
         "role": "Discovery researcher",
-        "stage": "Waiting",
-        "finding": "The brief defines a comparison.",
-        "limit": "No result recorded.",
-        "next": "Compare research tickets with ordinary plans."
+        "stage": "Stopped",
+        "finding": "Both test choices and final choices were correct. The first explanation misstated the denominator and what the pilot measured.",
+        "limit": "The prompt specified when to reconsider. The earlier ticket grades remain missing.",
+        "next": "Stop here. No more synthetic runs or grading retries scheduled."
       }
     },
     "I_kwDOVvzgKc8AAAABtr7BFw": {
-      "count": 0,
-      "updated": "2026-12-29T14:26:14Z",
-      "digest": "ad6d9eae3d1c309fd864de927282be3cf7ca1c09e93031ad2d3be8d30552e7ec",
+      "count": 2,
+      "updated": "2026-12-29T22:45:45Z",
+      "digest": "0cc23bfb18d22b197454a6aa5683c44ae07624db31fb8666f7eee4553d1f84ec",
       "summary": {
         "role": "Research allocation lead",
-        "stage": "Waiting",
-        "finding": "The brief defines a comparison.",
-        "limit": "No result recorded.",
-        "next": "Measure whether alternatives still receive effort after success."
+        "stage": "Stopped",
+        "finding": "We stopped after testing the starting product. Neither development team used its 500,000-token allowance.",
+        "limit": "We still don’t know whether reserving time for an independent alternative improves the result.",
+        "next": "Agree on a question where missing a record would change the answer before spending either budget."
       }
     },
     "I_kwDOVvzgKc8AAAABtr7Csg": {
@@ -237,15 +266,15 @@
       }
     },
     "I_kwDOVvzgKc8AAAABtr76aQ": {
-      "count": 0,
-      "updated": "2026-12-29T14:26:56Z",
-      "digest": "c1ecc543f5762b2fc9023cb9ac5d082d030298ba49facc43f82bacfb9caabb8d",
+      "count": 6,
+      "updated": "2026-12-29T22:45:43Z",
+      "digest": "87147b09638d9ef6251c2e8f159af5de6565a1e62260c60bf77e2081a966d541",
       "summary": {
         "role": "Independent evaluation lead",
-        "stage": "Waiting",
-        "finding": "The brief defines a comparison.",
-        "limit": "No result recorded.",
-        "next": "Freeze the comparison and independently score the surviving approaches."
+        "stage": "Stopped",
+        "finding": "The three answers passed 4 of 4, 4 of 4 and 3 of 4 checks. All 30 cited records reopened with matching text and dates. The one omission concerned an older event outside the dates requested.",
+        "limit": "A large import failed. Repeating the largest search read another 8.28 MB from local storage. These are synthetic local tests. Two attempts stopped before answering and count toward cost.",
+        "next": "Keep answer quality separate from storage performance. Decide whether to test a question that needs the missing record."
       }
     },
     "I_kwDOVvzgKc8AAAABttGH3A": {
@@ -255,9 +284,9 @@
       "summary": {
         "role": "Orchestration lead",
         "stage": "Historical",
-        "finding": "The earlier comparison recorded a replacement after obsolete work finished.",
-        "limit": "Earlier trials do not establish timely cancellation.",
-        "next": "Consult the owner’s runner selection at the root."
+        "finding": "The owner chose Brood for further tests and paused comparisons with other runners.",
+        "limit": "The earlier trials do not show that a cancellation always reaches work already in progress.",
+        "next": "Consider another runner only if Brood encounters a significant obstacle without a straightforward fix."
       }
     },
     "I_kwDOVvzgKc8AAAABtvYcMw": {
@@ -282,6 +311,18 @@
         "finding": "Fresh role briefs and the challenge exercise are integrated.",
         "limit": "An operator passed the assignments between workers. Automatic enforcement remains open.",
         "next": "Verify delegation and recovery independently."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtz3lUw": {
+      "count": 2,
+      "updated": "2026-12-29T21:27:56Z",
+      "digest": "1708b82e7789b127c34b1941bd742b64e1581f7b1789f349c8a1b65440ab5e54",
+      "summary": {
+        "role": "Research lead",
+        "stage": "Waiting",
+        "finding": "Brood detects both additional clients. Claude reports an active subscription in its ordinary worker profile. Antigravity fails login inside its temporary home.",
+        "limit": "The upstream Antigravity adapter matches the pinned code. Neither client has a verified assignment.",
+        "next": "Preserve worker isolation and verify each client before testing switches at planning, a blocker or acceptance."
       }
     }
   }
