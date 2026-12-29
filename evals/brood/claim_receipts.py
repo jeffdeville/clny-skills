@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from contextlib import closing, contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 import json
 from pathlib import Path
 import sqlite3
@@ -51,6 +51,7 @@ class Receipt:
     response: str | None = None
     effect: bool = False
     rejection: str | None = None
+    prior: dict[str, Binding] | None = field(default=None, repr=False)
 
 
 def read_bindings(snapshot):
@@ -116,7 +117,7 @@ class Receipts:
                 (launch, str(state), slot, issue, version, snapshot),
             )
             state.mkdir(mode=0o700)
-        return Receipt(launch, state, slot, issue, version)
+        return Receipt(launch, state, slot, issue, version, prior=read_bindings(snapshot))
 
     def bind(self, launch, *, observed_state: Path, agent_id: str):
         """Use the operator's observed Brood identity, never the worker's answer."""
@@ -206,6 +207,7 @@ class Receipts:
                     row["response"],
                     effect=bool(row["effect"]),
                     rejection=rejections.get(row["id"]),
+                    prior=read_bindings(row["prior"]),
                 )
                 for row in db.execute("""
                     SELECT claims.*, effects.launch IS NOT NULL AS effect
