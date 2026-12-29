@@ -8,7 +8,18 @@ Start with the [executive brief](brief.md) to weigh unanchored judgment forks, i
 
 For the hosted phone view, [update the viewer](../clny-update-viewer/README.md) on each serving Mac when the release notes call for it. Existing bookmarks stay the same. To add a trusted HTML explorer, [approve the report](mobile.md#read-an-interactive-report) separately for its exact checkpoint.
 
-To read every run in one place, from any computer or phone, [publish the pages to your own storage](publish.md). Each checkpoint uploads the complete map and any new report.
+To read every run in one place, from any computer or phone, [publish the pages to your own storage](publish.md). Each checkpoint uploads the complete map and any new or changed HTML report. The optional [Codex publishing guard](publish.md#guard-checkpoints) catches a missed permission request before saving. A storage outage leaves local work safe.
+
+```mermaid
+flowchart LR
+    Start[Checkpoint or refresh] --> Guard{Guard detects sandbox?}
+    Guard -->|Yes| Ask[Nothing saved. Request escalation]
+    Guard -->|No| Local[Save locally and retain receipt]
+    Local --> Upload{Upload confirmed?}
+    Upload -->|Yes| Done[Pages current]
+    Upload -->|No| Retry[Check status on recovery]
+    Retry -->|Approved refresh or next checkpoint| Start
+```
 
 **If work stops**, resume with the pinned workflow. If the research rules change, [keep the old run intact](recovery.md#when-the-workflow-changes). An authorized successor can carry the evidence into a fresh investigation. The prior team's recommended next step remains open to challenge.
 
