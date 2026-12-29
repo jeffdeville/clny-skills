@@ -74,6 +74,13 @@ def report(row, review):
         review=review["summary"],
         evidence=notes[count - 1]["url"] if count else row["url"],
         sources=[row["url"]] + [note["url"] for note in notes[:count]],
+        source_titles=["Original brief"]
+        + [
+            note["body"].split("\n", 1)[0].lstrip("# ")[:100]
+            if note["body"].startswith(("## ", "### "))
+            else "Report from " + note["updatedAt"][:10]
+            for note in notes[:count]
+        ],
         reviewed_at=review["updated"],
     )
     if len(notes) > count or row["updatedAt"] != review["updated"]:
@@ -103,6 +110,11 @@ def summarize(reply, reviews):
         else []
     )
     gaps = tree["gaps"]
+    if authority:
+        for decision, verified in zip(reviews["decisions"], authority):
+            for held in decision.get("held", []):
+                if held in nodes and nodes[held]["path"]:
+                    nodes[held]["hold"] = verified["source"]
     for key in gaps:
         if key in nodes:
             nodes[key]["attention"] = "Missing child evidence"

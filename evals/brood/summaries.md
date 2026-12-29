@@ -1,5 +1,7 @@
 # Read the evidence behind the GitHub tree
 
+[Open an interactive local map](viewer.md) to inspect the same evidence one branch at a time.
+
 Run `uv run --no-project python -m evals.brood.issue_summaries` from the repository root with GitHub CLI signed in. The [reader](issue_summaries.py) checks the same public issues as the [assignment resolver](contract.md). It prints local JSON. Nothing is published. Project 9 is private and outside this view.
 
 ## Read the result

@@ -2,6 +2,9 @@
   "decisions": [
     {
       "id": 8193474041,
+      "held": [
+        "I_kwDOVvzgKc8AAAABttGH3A"
+      ],
       "digest": "7c608d96123069e5ff13cfbb2f2603d337f9631fb2b3c0cadce707878c0e1d7a",
       "text": "Select Brood and put the survey of other runners on hold. Keep #84 visible outside the 21 Goal issues."
     },
@@ -18,27 +21,27 @@
   ],
   "issues": {
     "I_kwDOVvzgKc8AAAABtr3gQg": {
-      "count": 9,
-      "updated": "2026-12-29T17:38:11Z",
-      "digest": "0544f1a057fe36fb4d9bb392c63110f3fce12fc5cc62d688560bad4b4818fe34",
+      "count": 10,
+      "updated": "2026-12-29T17:55:01Z",
+      "digest": "31316402f351ca5e1aad080b1f0aa1ae2b57fbeb5710b4a1543d272056bab0d9",
       "summary": {
         "role": "Initiative lead",
         "stage": "Reported",
-        "finding": "The Codex setup and role rehearsal are integrated.",
-        "limit": "An unbriefed worker also answered correctly. The lead still needed an operator to pass results between agents.",
-        "next": "Verify assignment controls and recovery before comparing research methods."
+        "finding": "Six changes are integrated. The team can run Codex through Brood, check worker claims and trace GitHub evidence.",
+        "limit": "The unbriefed museum worker also identified the right gate and missing link check. The pilot has not established an advantage.",
+        "next": "Verify that parents can reconsider failed work. Research comparisons wait for independent review under #73."
       }
     },
     "I_kwDOVvzgKc8AAAABtr4Oxg": {
-      "count": 9,
-      "updated": "2026-12-29T17:24:58Z",
-      "digest": "6a6dddaf2b6ceb2a3cff2e255986bbbe230de3ea8cac37b8fc5d89e013b0517a",
+      "count": 10,
+      "updated": "2026-12-29T17:55:01Z",
+      "digest": "764e90ff66ce0f18be6aec768e46c794ffc9b178b2fa5e273f5656f295eebc3c",
       "summary": {
         "role": "Orchestration lead",
         "stage": "Reported",
-        "finding": "A fresh Codex worker can handle a bounded synthetic question.",
-        "limit": "This setup report records an earlier approval requirement. Check the verified root decisions for current authority.",
-        "next": "Demonstrate that a lead can delegate, recover and use a failed result."
+        "finding": "The board allowed one worker to claim two cards. The local trial now checks both worker and issue identity.",
+        "limit": "The held worker finished. Withholding the effect did not cancel it.",
+        "next": "Check whether an immediate parent uses a failed result after restart."
       }
     },
     "I_kwDOVvzgKc8AAAABtr4Qkg": {
@@ -78,39 +81,39 @@
       }
     },
     "I_kwDOVvzgKc8AAAABtr5lyg": {
-      "count": 6,
-      "updated": "2026-12-29T17:39:49Z",
-      "digest": "bbd6ceddcb1d7d18d2755aa53e7b264124b8cf17ec9c98ef4bf82a21b9ca04e3",
+      "count": 7,
+      "updated": "2026-12-29T17:54:44Z",
+      "digest": "84dde00100858273b531e11051a91a3b1ba8eaaa93bd66df990dfe23c3ee152b",
       "summary": {
         "role": "Tracker lead",
         "stage": "Reported",
-        "finding": "The read-only check found 22 records and 21 reciprocal links.",
-        "limit": "A successful read does not prove authority or safe retries.",
-        "next": "Exercise uncertain writes and recovery."
+        "finding": "The offline drill recovered one issue and one board entry after three lost replies.",
+        "limit": "The fixture assumes one writer and a surviving intent.",
+        "next": "Keep live write and billing recovery separate in the readiness assessment."
       }
     },
     "I_kwDOVvzgKc8AAAABtr5nbw": {
-      "count": 11,
-      "updated": "2026-12-29T17:34:32Z",
-      "digest": "853b9a78ab2b4f9518dd7f9d315fcd846ec04743503d43bfc070abf107a94648",
+      "count": 13,
+      "updated": "2026-12-29T17:51:14Z",
+      "digest": "2e2e899c8dc1af2ab5a336a3640fe9ae6adb11ae01934bf44e78f45c76224e4f",
       "summary": {
         "role": "Execution lead",
-        "stage": "Failed check",
-        "finding": "Two contenders produced one winning claimant.",
-        "limit": "The winner also held a second active card after restart.",
-        "next": "Check worker exclusivity separately from issue exclusivity."
+        "stage": "Reported",
+        "finding": "One worker claimed two active cards. The pilot added separate worker and issue checks. After a synthetic hold, both real answers were saved and only the first took effect.",
+        "limit": "The second worker finished. This verifies local effects only.",
+        "next": "Verify cancellation and limits on direct execution."
       }
     },
     "I_kwDOVvzgKc8AAAABtr5pNA": {
-      "count": 2,
-      "updated": "2026-12-29T15:14:42Z",
-      "digest": "686ff75a65eb669caf731cd54dd76634c613802afa2757d54952ab5659b4d1a3",
+      "count": 3,
+      "updated": "2026-12-29T17:51:13Z",
+      "digest": "539d1ef3ae3da21eb533ab3b49126bb50b147f88b8866f249ff1cbcf8bd3d0e0",
       "summary": {
         "role": "Coordination lead",
-        "stage": "Historical",
-        "finding": "Earlier managers rejected closure because the original ticket link still failed.",
-        "limit": "The operator had explicitly asked for follow-up. This was an older runner comparison.",
-        "next": "Demonstrate a durable return and a real parent decision through Brood."
+        "stage": "Plan",
+        "finding": "Rehearse a three-level return after a failed approach.",
+        "limit": "Manual relay and automatic delivery are separate questions.",
+        "next": "Check the decision after a missing or repeated notification."
       }
     },
     "I_kwDOVvzgKc8AAAABtr5q5w": {
@@ -126,27 +129,27 @@
       }
     },
     "I_kwDOVvzgKc8AAAABtr6E3A": {
-      "count": 1,
-      "updated": "2026-12-29T17:38:09Z",
-      "digest": "3e24928c11c5c524ee45cba7c61fda3db857b14621d43b9c381a6ff0cb8d1b43",
+      "count": 3,
+      "updated": "2026-12-29T17:51:13Z",
+      "digest": "c08861486c06561ce66fabc1dc851a92030367f9bea7e8b2d627805565d36c8f",
       "summary": {
         "role": "Reporting data lead",
-        "stage": "Plan",
-        "finding": "Keep owner decisions separate from agent reports.",
-        "limit": "A missing or stale source can invalidate a summary.",
-        "next": "Verify changed decisions and partial reads against the issue tree."
+        "stage": "Integrated",
+        "finding": "A new report changed review counts on both ancestors and left all three decisions visible.",
+        "limit": "A person still has to interpret changed sources.",
+        "next": "Check how well readers can find changed evidence."
       }
     },
     "I_kwDOVvzgKc8AAAABtr6GZw": {
-      "count": 0,
-      "updated": "2026-12-29T14:25:32Z",
-      "digest": "ee1b4ce7132b142c2b3ac19dde11a90c12f3223ef8df73ae4c6138f30b3f32f9",
+      "count": 2,
+      "updated": "2026-12-29T17:54:43Z",
+      "digest": "736a18357fcf46982aa93ba4e4f3e786b5c9f32a0880955eab49ebef8818e2c3",
       "summary": {
         "role": "Viewer lead",
-        "stage": "Waiting",
-        "finding": "The viewer should use the same tree as the issue reader.",
-        "limit": "Usability has not been measured.",
-        "next": "Test navigation and evidence lookup with a new reader."
+        "stage": "Reported",
+        "finding": "The first map reader found three complete answers out of four. The GitHub reader found all four.",
+        "limit": "The tools and access differed. The map did not establish the latest choice after a failed test.",
+        "next": "Check whether descriptive source links and a fresh review help a new reader."
       }
     },
     "I_kwDOVvzgKc8AAAABtr69ug": {
