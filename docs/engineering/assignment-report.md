@@ -35,13 +35,17 @@ Each line needs the seven common fields shown above through `kind`. Start `seq` 
 
 ## When a reply arrives late
 
-Suppose the connection drops during attempt A. Record an interrupted return if you observed that interruption. Leave uncertain measurements null. A missing reply alone cannot tell you whether the worker stopped. Check the runner before authorizing a retry.
+Suppose the connection drops during attempt A. Record an interrupted return if you observed that interruption. Record **final measurements only**, even when you know how much time or money had accrued at disconnection. For example, if the connection dropped after 10 ms but the final duration is unknown, record `duration_ms` as null. Keep partial estimates outside this file. The reader cannot distinguish a partial number from a final one. A missing reply alone cannot tell you whether the worker stopped. Check the runner before authorizing a retry.
 
 1. If you retry after a return, give attempt B a new ID on the same assignment.
 2. If A’s final receipt arrives later, append a `late_return` for A. The report fills gaps in either receipt and counts A once. If either reply needed a manual relay, A counts as manual. Previously recorded measurements and provider identity must agree wherever both are known.
 3. Decide what to do with A’s new result. Decisions about its interruption stay in the history. They cannot settle a later completion. B still determines the assignment’s headline.
 
-Repeat delivery of an identical event or the same receipt facts counts once. A conflicting replay, gap in the sequence or malformed record stops the report with exit code 2 and no partial output. The error identifies the line when known. Reconcile it with the original evidence before trusting totals.
+If billing arrives after a completed reply, append the same receipt kind, attempt and status with a new event ID and sequence number. Fill in the missing charge. Do the same for a manual redelivery, setting `manual` to true. Previously known values cannot change. The report counts one return and preserves any decision. Replaying an event with its original ID requires all fields to match.
+
+This version handles sequential attempts. It cannot describe a second start before the first attempt has a recorded return or a blocked retry after an earlier start. Keep those observations in the independent supervision record and mark the report incomplete for that assignment. Never invent an interruption to make a retry fit.
+
+A conflicting replay, gap in the sequence or malformed record stops the report with exit code 2 and no partial output. The error identifies the line when known. Reconcile it with the original evidence before trusting totals.
 
 ## Read the result
 

@@ -125,7 +125,10 @@ def record_receipt(row, attempt):
     facts = {field: row[field] for field in FIELDS[kind]}
     previous = attempt['receipts'].get(kind)
     if previous is not None:
-        require(canonical(previous) == canonical(facts))
+        require(previous['status'] == facts['status'])
+        attempt['receipts'][kind] = merge_receipts(previous, facts)
+        # An earlier receipt can fill gaps without reverting a later status.
+        attempt['return'] = merge_receipts(facts, attempt['return'])
         return
     if kind == 'return':
         require(attempt['return'] is None)

@@ -172,3 +172,22 @@ class AssignmentReport(unittest.TestCase):
         row, = self.report(OFFER, event(2, "skip", disposition="blocked", reason="login"),
                            dict(START, seq=3, event="e3"))
         self.assertEqual((row["prior_skip"], row["disposition"]), ("blocked", "started"))
+
+    def test_partial_measurements_stay_unknown_until_the_final_receipt(self):
+        interrupted = dict(RETURN, status="interrupted", duration_ms=None, output=None)
+        row, = self.report(OFFER, START, interrupted)
+        self.assertEqual(row["usage"]["duration_ms"], {"known": 0, "missing": 1})
+        final = dict(RETURN, kind="late_return", seq=4, event="final", duration_ms=50)
+        row, = self.report(OFFER, START, interrupted, final)
+        self.assertEqual(row["usage"]["duration_ms"], {"known": 50, "missing": 0})
+        self.reject(lines(OFFER, START, dict(interrupted, duration_ms=10), final))
+
+    def test_billing_and_manual_redelivery_fill_gaps_without_reopening_a_decision(self):
+        automatic = dict(RETURN, manual=False)
+        relayed = dict(RETURN, seq=5, event="relay")
+        bill = dict(automatic, seq=6, event="bill", charge_micros=250)
+        rows = [OFFER, START, automatic, DECIDE, relayed, bill]
+        row, = self.report(*rows, dict(automatic, seq=7, event="copy"))
+        self.assertEqual((row["returns"], row["manual_returns"], row["choice"]), (1, 1, "accept"))
+        self.assertEqual(row["usage"]["charge_micros"], {"known": 250, "missing": 0})
+        self.reject(lines(*rows, dict(bill, seq=7, event="contradiction", charge_micros=251)))
