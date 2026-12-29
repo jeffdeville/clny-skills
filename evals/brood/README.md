@@ -1,5 +1,7 @@
 # Verify Brood can run a Codex assignment
 
+After two successful assignments, [check what a fresh worker does with a specific role](roles.md).
+
 Use this check before preparing roles for [a Brood investigation](https://github.com/jeffdeville/clny-skills/issues/85). A fresh worker must distinguish a correction from a similar notice for another date. Check its answer and the notice it cites, then verify shutdown. Repeat in a new directory.
 
 ## Tested setup
