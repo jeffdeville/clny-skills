@@ -91,13 +91,15 @@ let memory = {};
 try { memory = JSON.parse(sessionStorage.getItem(key)) || {}; } catch {}
 const expanded = new Set(Array.isArray(memory.open) ? memory.open.filter(active) : [root]);
 const picks = new Map();
-let selected = root;
+let selected = root, focused = root;
 function save() {
-  try { sessionStorage.setItem(key,JSON.stringify({open:[...expanded],selected})); } catch {}
+  try { sessionStorage.setItem(key,JSON.stringify({open:[...expanded],selected,focused})); } catch {}
 }
-function choose(id, focus=true) {
+function choose(id, focus=true, restore=null) {
   selected = active(id) ? id : root;
+  focused = active(restore) ? restore : selected;
   for (const parent of rows[selected].path.slice(0,-1)) expanded.add(parent);
+  for (const parent of rows[focused].path.slice(0,-1)) expanded.add(parent);
   try { history.replaceState(null,"","#"+selected); } catch {}
   paint(focus);
 }
@@ -117,6 +119,7 @@ function drawBranch(id) {
     toggleButton.setAttribute("aria-label",(open ? "Collapse " : "Expand ") + number(id));
   }
   const pick = button(null,()=>choose(id),"pick");
+  pick.onfocus = () => { focused=id; save(); };
   if (selected === id) pick.setAttribute("aria-current","true");
   const label = r.attention ? "Review" : (r.hold ? "On hold" : r.review?.stage || "Unverified");
   const style = r.attention || label === "Failed check" ? "warn" : r.state==="CLOSED" ? "done" : "";
@@ -211,8 +214,8 @@ function paint(focus) {
   $("tree").replaceChildren(ul);
   $("all").textContent = ids.every(id=>!active(id)||!rows[id].children.length||expanded.has(id)) ? "Collapse all" : "Expand all";
   detail(selected);
-  if (focus) picks.get(selected)?.focus({preventScroll:true});
-  const pick = picks.get(selected);
+  const pick = picks.get(focused) || picks.get(selected);
+  if (focus) pick.focus({preventScroll:true});
   const nav = document.querySelector("nav");
   const top = pick.getBoundingClientRect().top - nav.getBoundingClientRect().top;
   if (top < 55 || top + pick.offsetHeight > nav.clientHeight) nav.scrollTop += top-65;
@@ -227,7 +230,8 @@ if (active(root)) {
   };
   window.onhashchange = ()=>choose(location.hash.slice(1));
   const target = location.hash.slice(1);
-  choose(target || memory.selected || root,Boolean(target || memory.selected));
+  const restore = target && target !== memory.selected ? null : memory.focused;
+  choose(target || memory.selected || root,Boolean(target || memory.selected),restore);
 } else {
   $("all").hidden = true;
   $("detail").append(element("h1","Root unavailable"),element("p","Check access and refresh the source before drawing conclusions."));

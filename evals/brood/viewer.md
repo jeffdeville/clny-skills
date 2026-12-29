@@ -23,6 +23,8 @@ The reader presents reviewed status alongside observed GitHub state. A waiting o
 
 ## Verify a refresh
 
+Keep the root selected, use Down to focus its first child without selecting it and reload. The first child should retain focus and the root should still supply the detail. A new direct link should take precedence.
+
 Use `uv run --no-project python -m unittest discover -s evals/foreman -p 'test_issue*.py'` for the data, source and rendering checks. For a browser check, open two siblings, collapse one, select a nested issue and reload. Repeat at 360 pixels wide. Replace the snapshot in place with a synthetic move, a reopen and a missing selection. Check the current path, focus, selection count and evidence warning after each reload. Test with storage disabled, an empty root and a missing authority record.
 
 [The first reader check](https://github.com/jeffdeville/clny-skills/issues/75#issuecomment-8194713668) exposed two problems. The earlier view offered numbered sources and could not explain what happened after the native assignment test. This revision uses descriptive headings and updates the reviewed evidence. Later GitHub changes still require a fresh interpretation. The comparison used agents and different interfaces. It does not measure human reading speed.
