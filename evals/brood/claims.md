@@ -55,3 +55,25 @@ The [private return check](return_review.py) is an alternative to asking a worke
 5. Call `decisions` on the same batch and raw response. Record the proposed decisions on the authorized parent under full IDs. Read back the parent, compare the proposed batch with `check_readback` and rebuild from current records. Resolve any new terminal returns and recheck the entire mandate before dependent work. An unrelated sibling can continue. No check writes to a tracker, launches work, settles a silent worker or proves that a changed premise matters.
 
 The [synthetic tests](../foreman/test_return_review.py) reopen the store, keep failures distinct and compare simulated readbacks. Run `uv run --no-project python -m unittest discover -s evals/foreman -p test_return_review.py`. A fresh worker and lead still need to demonstrate the behavior.
+
+## Brief a replacement lead
+
+In a fresh assessment, account for each direct attempt before briefing the lead. Match the tracker assignment, native delivery and inspected receipt. A lead may return a valid intermediate decision before it finishes. Keep those earlier turns in history. Include every delivered terminal attempt in the review batch. Keep missing deliveries and unresolved launches open for reconciliation. Handle a confirmed failure before launch by its commission separately. Never invent a receipt.
+
+Give the lead the result of `lead_brief(rows, verified=facts)` with the unchanged rows from `review_batch`. Keep the original rows private for `decisions`. Check the audience for questions, recorded decisions and supporting evidence. Supply approved evidence separately. Do not send full launch IDs in surrounding history.
+
+For example, a museum lead delegated a count to a clerk. The clerk started, but the lead's later retry decision omitted a required field. The parent still needs to decide what to do with that failed report.
+
+```python
+facts = {
+    lead_report.id: Progress(earlier_turns=1, narrower_launches=1,
+                             diagnosis="missing_retry_change")
+}
+brief = lead_brief(rows, verified=facts)
+```
+
+The operator counts completed earlier turns on that direct assignment and verified starts it commissioned, through the report time. Verify counts against private receipts and execution history. Leave unknowns unset. Zero requires evidence. A start proves neither completion nor usefulness. Only the immediate lead decides its own children's reports.
+
+For an unspecified rejection, use `missing_retry_change`, `wrong_decision_keys` or `invalid_role` only when the operator verified that cause against the original validation. Never forward rejected text. Counts and diagnoses are supplied observations. The helper checks their shape and association, and cannot independently establish their truth.
+
+The lead sees the required keys in `decide_now` with the available actions and fields for each. The current mandate is a snapshot. Recheck it before action. The checks do not repair malformed JSON, assess the value of a proposed change or prove that a fresh lead will use the brief correctly.

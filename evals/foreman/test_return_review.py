@@ -9,7 +9,7 @@ import unittest
 from evals.brood.claim_receipts import Blocked, Receipts
 from evals.brood.parent_packet import parent_packet
 from evals.brood.return_review import (
-    check_readback, decisions, review_batch, settle_return, worker_brief,
+    Progress, check_readback, decisions, lead_brief, review_batch, settle_return, worker_brief,
 )
 from evals.foreman.test_claim_receipts import PRIOR, observe, rejection
 
@@ -150,3 +150,64 @@ class ReturnReview(unittest.TestCase):
         choice = dict(action="accept", reason="Source agrees", remaining="Review")
         with self.assertRaises(Blocked):
             decisions(self.review(), raw=json.dumps({ref: choice}))
+
+    def test_lead_sees_work_separately_from_the_failed_decision(self):
+        failed, ref = self.start("lead")
+        self.store.reject(failed.id, **(rejection(failed) | {"agent_id": "lead",
+                                                           "reason": "private validation details"}))
+        other, second = self.start("sibling")
+        self.settle(other, json.dumps(dict(reference=second, answer={"x": "private draft"})))
+        rows = self.review()
+        facts = {failed.id: Progress(earlier_turns=1, narrower_launches=1,
+                                    diagnosis="missing_retry_change")}
+        brief = lead_brief(rows, verified=facts)
+        for secret in (failed.id, other.id, "private", "Exit 1"):
+            self.assertNotIn(secret, json.dumps(brief))
+        self.assertEqual(set(brief["decide_now"]), {ref, second})
+        first = brief["history"][0]
+        self.assertEqual(first["reference"], ref)
+        self.assertEqual(first["attempt"], "rejected")
+        self.assertEqual((first["earlier_turns"], first["narrower_launches"]), (1, 1))
+        self.assertIn("change", first["failure"])
+        self.assertIsNone(brief["history"][1]["narrower_launches"])
+        self.assertNotIn("accept", brief["decide_now"][ref])
+        self.assertIn("accept", brief["decide_now"][second])
+        self.assertEqual(brief["decide_now"][ref]["retry"],
+                         ["action", "reason", "remaining", "change"])
+
+        retry = dict(action="retry", reason="Recheck inventory", remaining="Count displays")
+        accept = dict(action="accept", reason="List verified", remaining="None")
+        with self.assertRaises(Blocked):
+            decisions(rows, raw=json.dumps({ref: retry, second: accept}))
+        retry["change"] = "The curator supplied a dated count"
+        with self.assertRaises(Blocked):
+            decisions(rows, raw=json.dumps({failed.id: retry, second: accept}))
+        proposed = decisions(rows, raw=json.dumps({ref: retry, second: accept}))
+        self.assertEqual(proposed, {failed.id: retry, other.id: accept})
+        partial = self.review(recorded={other.id: accept})
+        updated = lead_brief(partial, verified=facts)
+        self.assertEqual(set(updated["decide_now"]), {ref})
+        self.assertEqual(updated["history"][1]["disposition"], accept)
+        updated["history"][1]["disposition"]["action"] = "retry"
+        self.assertEqual(partial[1]["disposition"]["action"], "accept")
+        self.assertEqual(len(self.store.inspect()), 2)
+
+    def test_unknown_progress_and_stale_authority_cannot_authorize_work(self):
+        failed, ref = self.start("lead")
+        self.settle(failed, "{}")
+        waiting, _ = self.start("sibling")
+        self.current.mandates["root"] = replace(self.current.mandates["root"], held=True)
+        rows = self.review()
+        brief = lead_brief(rows, verified={failed.id: Progress(narrower_launches=0)})
+        self.assertEqual(brief["history"][0]["narrower_launches"], 0)
+        self.assertIsNone(brief["history"][0]["earlier_turns"])
+        self.assertEqual(brief["history"][1]["attempt"], "unresolved")
+        self.assertEqual(set(brief["decide_now"]), {ref})
+        self.assertEqual(set(brief["decide_now"][ref]), {"stop", "escalate"})
+        for facts in ({"unknown": Progress()}, {waiting.id: Progress()},
+                      {failed.id: Progress(earlier_turns=-1)},
+                      {failed.id: Progress(narrower_launches=True)},
+                      {failed.id: Progress(diagnosis="private cause")},
+                      {failed.id: Progress(diagnosis="wrong_decision_keys")}):
+            with self.subTest(facts=facts), self.assertRaises(Blocked):
+                lead_brief(rows, verified=facts)

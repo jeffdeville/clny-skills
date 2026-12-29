@@ -4,6 +4,7 @@ Only the operator sees full receipts. Neither a worker reference nor a proposed
 decision grants authority. No tracker writes, retries or scheduling happen here.
 """
 
+from dataclasses import dataclass
 import json
 from pathlib import Path
 
@@ -92,21 +93,29 @@ def settle_return(
     store.finish(launch, reply=reply, settled=True)
 
 
+def _actions(row, *, historical=False):
+    actions = ["stop", "escalate"]
+    if historical or row["current"] is True:
+        actions.append("retry")
+        if row["attempt"] == "returned":
+            actions.append("accept")
+    return actions
+
+
+def _fields(action):
+    return ["action", "reason", "remaining"] + (["change"] if action == "retry" else [])
+
+
 def _check_choice(row, choice, *, historical):
     if not isinstance(choice, dict):
         raise Blocked("Expected a structured disposition")
     action = choice.get("action")
-    if action not in ("accept", "escalate", "stop", "retry"):
-        raise Blocked("Unknown action")
-    fields = {"action", "reason", "remaining"}
-    if action == "retry":
-        fields.add("change")
-    if set(choice) != fields or not all(isinstance(v, str) and v.strip() for v in choice.values()):
+    if action not in _actions(row, historical=historical):
+        raise Blocked("Action unavailable for this return or scope")
+    if set(choice) != set(_fields(action)) or not all(
+        isinstance(v, str) and v.strip() for v in choice.values()
+    ):
         raise Blocked("Explain the disposition, remaining work and any retry change")
-    if action == "accept" and row["attempt"] != "returned":
-        raise Blocked("Cannot accept a rejected or withheld return")
-    if not historical and action in ("accept", "retry") and row["current"] is not True:
-        raise Blocked("Scope is no longer verified")
 
 
 def review_batch(packet: dict, *, recorded: dict) -> list[dict]:
@@ -131,16 +140,81 @@ def review_batch(packet: dict, *, recorded: dict) -> list[dict]:
     return rows
 
 
+@dataclass(frozen=True, kw_only=True)
+class Progress:
+    """Operator-verified facts at the cutoff of one delivered direct report."""
+
+    earlier_turns: int | None = None
+    narrower_launches: int | None = None
+    diagnosis: str | None = None
+
+
+_DIAGNOSES = {
+    "missing_retry_change": "Retry omitted the separate change field",
+    "wrong_decision_keys": "Decision keys did not match the pending references",
+    "invalid_role": "Proposed action exceeded the assigned role",
+}
+
+
+def _history(row, facts):
+    if not isinstance(facts, Progress):
+        raise Blocked("Expected verified progress")
+    for count in (facts.earlier_turns, facts.narrower_launches):
+        if count is not None and (type(count) is not int or count < 0):
+            raise Blocked("Expected a nonnegative count or unknown")
+    failure = row["failure"]
+    if facts.diagnosis is not None:
+        if (row["attempt"] != "rejected" or failure != "Unspecified rejection"
+                or not isinstance(facts.diagnosis, str) or facts.diagnosis not in _DIAGNOSES):
+            raise Blocked("Unknown or conflicting diagnosis")
+        failure = _DIAGNOSES[facts.diagnosis]
+    return dict(
+        reference=row["reference"], question=row["question"], attempt=row["attempt"],
+        current=row["current"], failure=failure, earlier_turns=facts.earlier_turns,
+        narrower_launches=facts.narrower_launches,
+        disposition=dict(row["disposition"]) if row["disposition"] else None,
+    )
+
+
+def _pending(rows):
+    return {
+        r["reference"]: r for r in rows
+        if r["attempt"] in ("returned", "rejected", "withheld") and r["disposition"] is None
+    }
+
+
+def lead_brief(rows: list[dict], *, verified: dict[str, Progress]) -> dict:
+    """Present review_batch rows without operator identifiers or rejected content."""
+    unmatched = verified.copy()
+    history = []
+    for row in rows:
+        facts = Progress()
+        if row["launch"] and row["attempt"] in ("returned", "rejected", "withheld"):
+            facts = unmatched.pop(row["launch"], facts)
+        history.append(_history(row, facts))
+    if unmatched:
+        raise Blocked("Progress has no matching terminal report")
+    return dict(
+        history=history,
+        decide_now={
+            ref: {action: _fields(action) for action in _actions(row)}
+            for ref, row in _pending(rows).items()
+        },
+        instructions="Earlier turns and narrower launches count work, not success. "
+                     "Null means unknown. Decide exactly the keys in decide_now. "
+                     "For each, choose one listed action and supply its listed fields as "
+                     "nonempty strings. For retry, put new evidence, capability or premise "
+                     "in change. If nothing changed, escalate.",
+    )
+
+
 def decisions(rows: list[dict], *, raw: str) -> dict:
     """Resolve the lead's batch to full launch IDs for proposed tracker decisions."""
     try:
         proposals = _object(raw)
     except (ValueError, RecursionError) as error:
         raise Blocked("Invalid lead response") from error
-    required = {
-        r["reference"]: r for r in rows
-        if r["attempt"] in ("returned", "rejected", "withheld") and r["disposition"] is None
-    }
+    required = _pending(rows)
     if proposals.keys() != required.keys():
         raise Blocked("Decide every pending terminal return exactly once")
     for reference, row in required.items():
