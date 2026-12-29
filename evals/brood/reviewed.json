@@ -1,0 +1,285 @@
+{
+  "decisions": [
+    {
+      "id": 8193474041,
+      "digest": "7c608d96123069e5ff13cfbb2f2603d337f9631fb2b3c0cadce707878c0e1d7a",
+      "text": "Select Brood and put the survey of other runners on hold. Keep #84 visible outside the 21 Goal issues."
+    },
+    {
+      "id": 8193640512,
+      "digest": "8e0c72bd8d27f349b80d9f218677b0568b589e5ac3567ae3b616acfa693f0c9b",
+      "text": "Launch the approved work on integration/brood. The original merge approval rule has since changed."
+    },
+    {
+      "id": 8193887381,
+      "digest": "afd39d20f977308de9c7a2b1cd9142858d2fc7b9519043543361a09811944383",
+      "text": "Reviewed and verified PRs may merge into integration/brood or be stacked. No individual approval is required. Keep main untouched."
+    }
+  ],
+  "issues": {
+    "I_kwDOVvzgKc8AAAABtr3gQg": {
+      "count": 9,
+      "updated": "2026-12-29T17:38:11Z",
+      "digest": "0544f1a057fe36fb4d9bb392c63110f3fce12fc5cc62d688560bad4b4818fe34",
+      "summary": {
+        "role": "Initiative lead",
+        "stage": "Reported",
+        "finding": "The Codex setup and role rehearsal are integrated.",
+        "limit": "An unbriefed worker also answered correctly. The lead still needed an operator to pass results between agents.",
+        "next": "Verify assignment controls and recovery before comparing research methods."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr4Oxg": {
+      "count": 9,
+      "updated": "2026-12-29T17:24:58Z",
+      "digest": "6a6dddaf2b6ceb2a3cff2e255986bbbe230de3ea8cac37b8fc5d89e013b0517a",
+      "summary": {
+        "role": "Orchestration lead",
+        "stage": "Reported",
+        "finding": "A fresh Codex worker can handle a bounded synthetic question.",
+        "limit": "The earlier per-PR approval instruction here was superseded by the root amendment. This report predates later setup merges.",
+        "next": "Demonstrate that a lead can delegate, recover and use a failed result."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr4Qkg": {
+      "count": 1,
+      "updated": "2026-12-29T17:38:10Z",
+      "digest": "ce6725625f7eaa30f7661567e2f0bf1eef33188bed3a23e2160c1b7e8319d393",
+      "summary": {
+        "role": "Reporting lead",
+        "stage": "Plan",
+        "finding": "Use the verified parent relationships and test a held branch, a moved issue and incomplete reads.",
+        "limit": "No independent navigation result yet.",
+        "next": "Determine whether a reader can find the next decision from the root."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr4SBg": {
+      "count": 0,
+      "updated": "2026-12-29T14:27:57Z",
+      "digest": "348b4906ca36f7f8f4b2cf8c05b29b54ce4ccc923a073f70b6aac49a85f4d0c1",
+      "summary": {
+        "role": "Research lead",
+        "stage": "Waiting",
+        "finding": "The research comparisons depend on independent readiness review.",
+        "limit": "Readiness has not been established.",
+        "next": "Freeze a common comparison under #83 after #73."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr4TjA": {
+      "count": 0,
+      "updated": "2026-12-29T14:24:12Z",
+      "digest": "739a536e35aaaa43ee511e8acf968b4098607125a679e013b214491a8c93c928",
+      "summary": {
+        "role": "Initiative lead",
+        "stage": "Waiting",
+        "finding": "An independent assessment must precede the recommendation.",
+        "limit": "No comparative results yet.",
+        "next": "Compare the cheapest credible alternative with each surviving approach."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr5lyg": {
+      "count": 6,
+      "updated": "2026-12-29T17:39:49Z",
+      "digest": "bbd6ceddcb1d7d18d2755aa53e7b264124b8cf17ec9c98ef4bf82a21b9ca04e3",
+      "summary": {
+        "role": "Tracker lead",
+        "stage": "Reported",
+        "finding": "The read-only check found 22 records and 21 reciprocal links.",
+        "limit": "A successful read does not prove authority or safe retries.",
+        "next": "Exercise uncertain writes and recovery."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr5nbw": {
+      "count": 11,
+      "updated": "2026-12-29T17:34:32Z",
+      "digest": "853b9a78ab2b4f9518dd7f9d315fcd846ec04743503d43bfc070abf107a94648",
+      "summary": {
+        "role": "Execution lead",
+        "stage": "Failed check",
+        "finding": "Two contenders produced one winning claimant.",
+        "limit": "The winner also held a second active card after restart.",
+        "next": "Check worker exclusivity separately from issue exclusivity."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr5pNA": {
+      "count": 2,
+      "updated": "2026-12-29T15:14:42Z",
+      "digest": "686ff75a65eb669caf731cd54dd76634c613802afa2757d54952ab5659b4d1a3",
+      "summary": {
+        "role": "Coordination lead",
+        "stage": "Historical",
+        "finding": "Earlier managers rejected closure because the original ticket link still failed.",
+        "limit": "The operator had explicitly asked for follow-up. This was an older runner comparison.",
+        "next": "Demonstrate a durable return and a real parent decision through Brood."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr5q5w": {
+      "count": 8,
+      "updated": "2026-12-29T17:21:18Z",
+      "digest": "e942df1029073e5962606e59df74f5286c08c33de5572b0dfc7ea45beb721b08",
+      "summary": {
+        "role": "Independent evaluator",
+        "stage": "Waiting",
+        "finding": "The independent synthetic case is frozen.",
+        "limit": "A working single assignment does not establish readiness.",
+        "next": "Verify isolation, accounting and interruption controls before exposing any test packet."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr6E3A": {
+      "count": 1,
+      "updated": "2026-12-29T17:38:09Z",
+      "digest": "3e24928c11c5c524ee45cba7c61fda3db857b14621d43b9c381a6ff0cb8d1b43",
+      "summary": {
+        "role": "Reporting data lead",
+        "stage": "Plan",
+        "finding": "Keep owner decisions separate from agent reports.",
+        "limit": "A missing or stale source can invalidate a summary.",
+        "next": "Verify changed decisions and partial reads against the issue tree."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr6GZw": {
+      "count": 0,
+      "updated": "2026-12-29T14:25:32Z",
+      "digest": "ee1b4ce7132b142c2b3ac19dde11a90c12f3223ef8df73ae4c6138f30b3f32f9",
+      "summary": {
+        "role": "Viewer lead",
+        "stage": "Waiting",
+        "finding": "The viewer should use the same tree as the issue reader.",
+        "limit": "Usability has not been measured.",
+        "next": "Test navigation and evidence lookup with a new reader."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr69ug": {
+      "count": 0,
+      "updated": "2026-12-29T14:26:12Z",
+      "digest": "fc0e69a20f692852d7cd5fac03abddefac234cdc3b0ba453c502906c1c5419bc",
+      "summary": {
+        "role": "Intake researcher",
+        "stage": "Waiting",
+        "finding": "The brief defines a comparison.",
+        "limit": "No result recorded.",
+        "next": "Clarify ambiguous objectives without narrowing a clear request."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr6_RQ": {
+      "count": 0,
+      "updated": "2026-12-29T14:26:13Z",
+      "digest": "80d578f02c81cade8a6e6e232c2c524d6070f1b4cd36603da476355ba073f6b6",
+      "summary": {
+        "role": "Discovery researcher",
+        "stage": "Waiting",
+        "finding": "The brief defines a comparison.",
+        "limit": "No result recorded.",
+        "next": "Compare research tickets with ordinary plans."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr7BFw": {
+      "count": 0,
+      "updated": "2026-12-29T14:26:14Z",
+      "digest": "ad6d9eae3d1c309fd864de927282be3cf7ca1c09e93031ad2d3be8d30552e7ec",
+      "summary": {
+        "role": "Research allocation lead",
+        "stage": "Waiting",
+        "finding": "The brief defines a comparison.",
+        "limit": "No result recorded.",
+        "next": "Measure whether alternatives still receive effort after success."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr7Csg": {
+      "count": 0,
+      "updated": "2026-12-29T14:26:16Z",
+      "digest": "7f4fe41354eb7e37504b474830eff574928755a6c75b5f338cad48559682ebf3",
+      "summary": {
+        "role": "Delegation researcher",
+        "stage": "Waiting",
+        "finding": "The brief defines a comparison.",
+        "limit": "No result recorded.",
+        "next": "Separate concurrency from delegated decision authority."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr719w": {
+      "count": 0,
+      "updated": "2026-12-29T14:26:53Z",
+      "digest": "fe0e4390f1943bcacdf2fd365846eae4592cd3796d845984bd44f9a7b4e55fef",
+      "summary": {
+        "role": "Guidance researcher",
+        "stage": "Waiting",
+        "finding": "The brief defines a comparison.",
+        "limit": "No result recorded.",
+        "next": "Compare a librarian with direct use of layered guidance."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr73ZA": {
+      "count": 0,
+      "updated": "2026-12-29T14:26:54Z",
+      "digest": "dee05edb7a69855d9c3641c43917cbd15cfd742b5e4de06e70178dd8572a3808",
+      "summary": {
+        "role": "Independent review researcher",
+        "stage": "Waiting",
+        "finding": "The brief defines a comparison.",
+        "limit": "No result recorded.",
+        "next": "Compare responsibility specialists with a general reviewer."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr745Q": {
+      "count": 0,
+      "updated": "2026-12-29T14:26:55Z",
+      "digest": "2563a21f362a922c9b889650df392e3235d14d6018312a475bac096163e2b110",
+      "summary": {
+        "role": "Workflow researcher",
+        "stage": "Waiting",
+        "finding": "The brief defines a comparison.",
+        "limit": "No result recorded.",
+        "next": "Measure whether evidence or executable checks change decisions."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtr76aQ": {
+      "count": 0,
+      "updated": "2026-12-29T14:26:56Z",
+      "digest": "c1ecc543f5762b2fc9023cb9ac5d082d030298ba49facc43f82bacfb9caabb8d",
+      "summary": {
+        "role": "Independent evaluation lead",
+        "stage": "Waiting",
+        "finding": "The brief defines a comparison.",
+        "limit": "No result recorded.",
+        "next": "Freeze the comparison and independently score the surviving approaches."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABttGH3A": {
+      "count": 8,
+      "updated": "2026-12-29T16:52:13Z",
+      "digest": "15e601f915952704e7e6d6eb4ed66dcdadb2d5bf6979d8dcd9273454a93d86cb",
+      "summary": {
+        "role": "Orchestration lead",
+        "stage": "Historical",
+        "finding": "The earlier comparison recorded a replacement after obsolete work finished.",
+        "limit": "Earlier trials do not establish timely cancellation.",
+        "next": "Consult the owner’s runner selection at the root."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtvYcMw": {
+      "count": 3,
+      "updated": "2026-12-29T17:27:00Z",
+      "digest": "8d4c8f95ab28443143af2aea99c1bd1cd5e15b13ea3c725583504432adc5eddc",
+      "summary": {
+        "role": "Environment lead",
+        "stage": "Integrated",
+        "finding": "Two clean assignments passed and the integrated walkthrough matched the reviewed tree.",
+        "limit": "Native Codex session storage is shared.",
+        "next": "Use the clean setup for independent readiness checks."
+      }
+    },
+    "I_kwDOVvzgKc8AAAABtvYrWw": {
+      "count": 3,
+      "updated": "2026-12-29T17:37:10Z",
+      "digest": "81101f1ab77a7c6371e0f64ea7fe5112095a8972779d4846a6025cc026038161",
+      "summary": {
+        "role": "Role author",
+        "stage": "Integrated",
+        "finding": "Fresh role briefs and the challenge exercise are integrated.",
+        "limit": "An operator passed the assignments between workers. Automatic enforcement remains open.",
+        "next": "Verify delegation and recovery independently."
+      }
+    }
+  }
+}

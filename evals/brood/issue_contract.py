@@ -8,19 +8,35 @@ import subprocess
 import sys
 
 
-def github_query(numbers):
+NUMBERS = range(65, 87)
+ROOT = "I_kwDOVvzgKc8AAAABtr3gQg"
+INVENTORY = {
+    f"i{n}": f"https://github.com/jeffdeville/clny-skills/issues/{n}" for n in NUMBERS
+}
+
+
+def github_query(numbers, *, details=False):
     """Bound the read to the declared GitHub fixture and detect truncated child lists."""
     fields = " ".join(f"i{int(n)}:issue(number:{int(n)}){{...row}}" for n in numbers)
-    return (
+    extra = (
         """
-    query { repository(owner:"jeffdeville",name:"clny-skills"){ %s } }
+      title body lastEditedAt
+      comments(first:50) {
+        totalCount pageInfo { hasNextPage }
+        nodes { databaseId url body updatedAt isMinimized }
+      }
+    """
+        if details
+        else ""
+    )
+    return """
+    query { repository(owner:"jeffdeville",name:"clny-skills"){ visibility %s } }
     fragment row on Issue {
       id url updatedAt state parent { id url }
       subIssues(first:100){ totalCount pageInfo { hasNextPage } nodes { id url } }
+      %s
     }
-    """
-        % fields
-    )
+    """ % (fields, extra)
 
 
 def read_inventory(reply, inventory):
@@ -184,15 +200,18 @@ def discrepancies(tree, issue, *, prior, current, execution_parents):
     return findings
 
 
-def main():
-    numbers = range(65, 87)
-    inventory = {
-        f"i{n}": f"https://github.com/jeffdeville/clny-skills/issues/{n}"
-        for n in numbers
-    }
+def read_github(*, details=False):
     try:
         response = subprocess.run(
-            ["gh", "api", "graphql", "-f", "query=" + github_query(numbers)],
+            [
+                "gh",
+                "api",
+                "graphql",
+                "--hostname",
+                "github.com",
+                "-f",
+                "query=" + github_query(NUMBERS, details=details),
+            ],
             capture_output=True,
             timeout=45,
         )
@@ -201,7 +220,11 @@ def main():
             raise ValueError()
     except (OSError, subprocess.TimeoutExpired, ValueError):
         sys.exit("GitHub read failed. Check access before retrying.")
-    tree = resolve(reply, inventory=inventory, root="I_kwDOVvzgKc8AAAABtr3gQg")
+    return reply
+
+
+def main():
+    tree = resolve(read_github(), inventory=INVENTORY, root=ROOT)
     print(json.dumps(tree, indent=2))
     return int(
         bool(tree["gaps"]) or any(r["problems"] for r in tree["records"].values())
