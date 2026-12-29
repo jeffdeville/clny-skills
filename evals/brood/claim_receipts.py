@@ -50,6 +50,7 @@ class Receipt:
     agent_id: str | None = None
     response: str | None = None
     effect: bool = False
+    rejection: str | None = None
 
 
 def read_bindings(snapshot):
@@ -161,9 +162,39 @@ class Receipts:
                 db.execute("INSERT INTO effects(launch) VALUES (?)", (launch,))
             db.execute("UPDATE claims SET response=? WHERE id=?", (reply.text, launch))
 
-    def inspect(self):
-        """Read back uncertain launches, terminal responses and committed local effects."""
+    def reject(
+        self, launch, *, observed_state: Path, agent_id: str, evidence: str,
+        reason: str, stopped: bool, reconciled: bool,
+    ):
+        """Record an operator-verified failure without applying a worker result."""
+        if stopped is not True or reconciled is not True:
+            raise Blocked("Shutdown and reconciliation must both be confirmed")
+        if not all(isinstance(s, str) and s.strip() for s in (agent_id, evidence, reason)):
+            raise Blocked("Missing agent identity, failure evidence or reason")
         with self._transaction() as db:
+            failed = db.execute(
+                """UPDATE claims SET response=?
+                   WHERE id=? AND state=? AND agent_id=? AND response IS NULL""",
+                (evidence, launch, str(observed_state), agent_id),
+            )
+            if not failed.rowcount:
+                raise Blocked("No matching active bound launch")
+            # Keep the original reservation indexes and add the reason atomically.
+            db.execute("""CREATE TABLE IF NOT EXISTS rejections (
+                launch TEXT PRIMARY KEY, reason TEXT NOT NULL
+            )""")
+            db.execute(
+                "INSERT INTO rejections(launch, reason) VALUES (?, ?)", (launch, reason)
+            )
+
+    def inspect(self):
+        """Read back uncertain launches, terminal evidence, rejections and local effects."""
+        with self._transaction() as db:
+            rejections = {}
+            if db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='rejections'"
+            ).fetchone():
+                rejections = dict(db.execute("SELECT launch, reason FROM rejections"))
             return [
                 Receipt(
                     row["id"],
@@ -173,7 +204,8 @@ class Receipts:
                     row["version"],
                     row["agent_id"],
                     row["response"],
-                    bool(row["effect"]),
+                    effect=bool(row["effect"]),
+                    rejection=rejections.get(row["id"]),
                 )
                 for row in db.execute("""
                     SELECT claims.*, effects.launch IS NOT NULL AS effect

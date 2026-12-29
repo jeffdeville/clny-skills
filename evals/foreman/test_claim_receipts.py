@@ -1,10 +1,13 @@
 """Exercise one private store with synthetic mandates, Brood identities and replies."""
 
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from dataclasses import replace
 import multiprocessing
 from pathlib import Path
 import sqlite3
 import tempfile
+from threading import Barrier
 import unittest
 
 from evals.brood.claim_receipts import Blocked, Observation, Receipts, Reply
@@ -18,6 +21,13 @@ PRIOR = {
     key: Binding(link(key)["url"], parent, MANDATE) for key, parent in PARENTS.items()
 }
 REPLY = Reply(agent_id="a", issue="leaf", version="1", criteria="draft A", text="Green")
+
+
+def rejection(launch):
+    return dict(
+        observed_state=launch.state, agent_id="a", evidence="Exit 1, no reply",
+        reason="Worker failed", stopped=True, reconciled=True,
+    )
 
 
 def observe():
@@ -106,6 +116,99 @@ class ClaimReceipts(unittest.TestCase):
         self.assertIsNone(receipt.response)
         self.assertFalse(receipt.effect)
 
+    def test_rejection_requires_an_exact_binding_and_both_operator_checks(self):
+        launch = self.store.claim(slot="one", issue="leaf", prior=PRIOR)
+        checks = rejection(launch)
+        with self.assertRaises(Blocked):
+            self.store.reject(launch.id, **checks)
+        self.store.bind(launch.id, observed_state=launch.state, agent_id="a")
+        with self.assertRaises(Blocked):
+            self.store.reject("unknown", **checks)
+        for field, values in {
+            "observed_state": [self.directory],
+            "agent_id": ["b", "", None],
+            "stopped": [False, 1],
+            "reconciled": [False, 1],
+            "evidence": [" ", 1],
+            "reason": [" ", 1],
+        }.items():
+            for value in values:
+                with self.subTest(field=field, value=value), self.assertRaises(Blocked):
+                    self.store.reject(launch.id, **{**checks, field: value})
+        self.assertEqual(self.store.inspect(), [replace(launch, agent_id="a")])
+        with self.assertRaises(Blocked):
+            self.store.claim(slot="one", issue="sibling", prior=PRIOR)
+
+    def test_reject_stale_attempt_in_existing_store_then_require_fresh_version(self):
+        done = self.store.claim(slot="two", issue="sibling", prior=PRIOR)
+        self.store.bind(done.id, observed_state=done.state, agent_id="b")
+        self.store.finish(
+            done.id, reply=replace(REPLY, issue="sibling", agent_id="b"), settled=True
+        )
+        old = self.store.claim(slot="one", issue="leaf", prior=PRIOR)
+        self.store.bind(old.id, observed_state=old.state, agent_id="a")
+        # Exercise the original populated schema before the first rejection.
+        with closing(sqlite3.connect(self.store.database)) as db:
+            self.assertIsNone(db.execute(
+                "SELECT name FROM sqlite_master WHERE name='rejections'"
+            ).fetchone())
+        before = {r.id: r for r in self.store.inspect()}
+        revised = replace(MANDATE, version="2")
+        self.current.mandates["leaf"] = revised
+        prior = dict(PRIOR, leaf=replace(PRIOR["leaf"], mandate=revised))
+        with self.assertRaises(Blocked):
+            self.store.claim(slot="two", issue="leaf", prior=prior)
+        self.store.reject(old.id, **rejection(old))
+
+        recovered = Receipts(self.directory, observe)
+        failed = replace(
+            before[old.id], response="Exit 1, no reply", rejection="Worker failed"
+        )
+        self.assertCountEqual(recovered.inspect(), [before[done.id], failed])
+        with self.assertRaises(Blocked):
+            recovered.claim(slot="one", issue="leaf", prior=PRIOR)
+        new = self.store.claim(slot="one", issue="leaf", prior=prior)
+        with self.assertRaises(Blocked):
+            recovered.reject(old.id, **rejection(old))
+        with self.assertRaises(Blocked):
+            recovered.finish(old.id, reply=REPLY, settled=True)
+        self.assertCountEqual(recovered.inspect(), [before[done.id], failed, new])
+
+    def test_rejection_and_normal_completion_commit_only_one_outcome(self):
+        launch = self.store.claim(slot="one", issue="leaf", prior=PRIOR)
+        self.store.bind(launch.id, observed_state=launch.state, agent_id="a")
+        gate = Barrier(2)
+
+        def settle(method, inputs):
+            gate.wait(timeout=10)
+            try:
+                method(launch.id, **inputs)
+            except Blocked:
+                return False
+            return True
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            rejected = pool.submit(settle, self.store.reject, rejection(launch))
+            finished = pool.submit(settle, self.store.finish, dict(reply=REPLY, settled=True))
+        self.assertNotEqual(rejected.result(), finished.result())
+        (receipt,) = self.store.inspect()
+        self.assertEqual(receipt.effect, finished.result())
+        self.assertEqual(receipt.response, REPLY.text if receipt.effect else "Exit 1, no reply")
+        self.assertEqual(receipt.rejection, None if receipt.effect else "Worker failed")
+
+    def test_unreadable_rejections_fail_inspection_and_roll_back_release(self):
+        launch = self.store.claim(slot="one", issue="leaf", prior=PRIOR)
+        self.store.bind(launch.id, observed_state=launch.state, agent_id="a")
+        # A present but incompatible table must fail after writing the evidence.
+        with closing(sqlite3.connect(self.store.database)) as db:
+            db.execute("CREATE TABLE rejections (launch TEXT PRIMARY KEY)")
+        with self.assertRaises(sqlite3.OperationalError):
+            self.store.reject(launch.id, **rejection(launch))
+        with self.assertRaises(sqlite3.OperationalError):
+            self.store.inspect()
+        with self.assertRaises(Blocked):
+            self.store.claim(slot="one", issue="sibling", prior=PRIOR)
+
     def test_replayed_completion_after_lost_reply_and_reused_agent_are_refused(self):
         launch = self.store.claim(slot="one", issue="leaf", prior=PRIOR)
         self.store.bind(launch.id, observed_state=launch.state, agent_id="a")
@@ -113,6 +216,8 @@ class ClaimReceipts(unittest.TestCase):
         recovered = Receipts(self.directory, observe)
         with self.assertRaises(Blocked):
             recovered.finish(launch.id, reply=REPLY, settled=True)
+        with self.assertRaises(Blocked):
+            recovered.reject(launch.id, **rejection(launch))
         with self.assertRaises(Blocked):
             recovered.claim(slot="two", issue="leaf", prior=PRIOR)
         second = recovered.claim(slot="one", issue="sibling", prior=PRIOR)
