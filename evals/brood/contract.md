@@ -1,5 +1,7 @@
 # Read the issue tree and check a prior assignment
 
+For decisions, contrary evidence and changes since the last review, [read the public issue summaries](summaries.md).
+
 [Contract A](https://github.com/jeffdeville/clny-skills/issues/70) gives [the map](https://github.com/jeffdeville/clny-skills/issues/67) and [the orchestration lead](https://github.com/jeffdeville/clny-skills/issues/66) one way to trace a decision to the root. For example, #70 reports to #66 under #65. If #70 moves, the map needs the new path and a worker holding the old assignment needs to stop for reconciliation.
 
 ## Read the public example
