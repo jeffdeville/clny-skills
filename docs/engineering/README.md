@@ -50,6 +50,25 @@ On November 29, 2026, Jeff confirmed one responsibility at **proportionate** amb
 
 The scope map above adopts the repository's tracked guides at the revision under review, including the naming and behavior-verification guidance revised in 0.8.1. Native profile checks establish delivery in the tested configurations. Each feature still needs its own attributable evidence. A reviewer's own reads cannot establish which guidance the author consulted.
 
+### Keep CLNY capabilities independently usable
+
+**Adopted design rule.** Keep CLNY one product. A project should be able to use any of these capabilities on its own, without committing to a particular tracker, execution engine or agent runtime.
+
+- Apply the project's configured guides.
+- Turn an agreed outcome into a specification with acceptance examples.
+- Prepare a specialist brief on demand from the project documents selected for that assignment.
+- Show the tracker tree and summaries on a read-only map so people can trace decisions to evidence and see what remains unknown.
+
+Keep questions of judgment in plain language. Put deterministic rules such as checking an assignment revision in code.
+
+The owner and project policy determine who may act. The tracker records agreed scope, approved work decisions and evidence references. Prefer a native connection to the executor. If needed, use a narrow adapter that translates assignments and results without maintaining a second queue.
+
+The executor launches workers, handles retries and recovery, accounts for costs and enforces pauses as soon as it observes them. Where supported, it can select a different agent runtime for each assignment. Leave credentials with the configured provider or runtime. Fix reproducible execution gaps upstream where practical.
+
+**Check the boundary.** Exercise each capability without an executor. In separate tests, replace the tracker, replace the executor and change one worker's runtime. Verify that the other workers continue unchanged. Tracker updates and launches can fail independently. Simulate a lost launch reply and verify that the outcome stays unknown and retries stop until the executor confirms what happened.
+
+Full independence remains unimplemented. Today's [work map](../../skills/clny-deliver-outcome/work-map.md) and [recovery procedure](../../skills/clny-deliver-outcome/recovery.md) both rely on the local execution journal.
+
 ## Work carried forward
 
 The [project board](https://github.com/users/jeffdeville/projects/9) tracks owner review of [the merger PR](https://github.com/jeffdeville/clny-skills/pull/7) and the following verification and adoption work. Each issue names the evidence or decision needed to close it.
