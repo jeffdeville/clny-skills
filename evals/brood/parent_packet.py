@@ -38,6 +38,15 @@ def _status(receipt):
     return "returned" if receipt.effect else "withheld"
 
 
+def _failure_summary(receipt):
+    if not receipt or receipt.rejection is None:
+        return None
+    return {
+        "reference_mismatch": "Reference mismatch",
+        "invalid_format": "Invalid response format",
+    }.get(receipt.rejection, "Unspecified rejection")
+
+
 def parent_packet(
     *, parent: str, commissions: list[tuple[str, Binding]], current: Observation,
     receipts: list[Receipt], dispositions: dict[str, str],
@@ -67,7 +76,8 @@ def parent_packet(
         rows.append(dict(
             issue=issue, assignment=mandate.version, criteria=mandate.criteria,
             question=mandate.scope, launch=receipt.id if receipt else None,
-            attempt=_status(receipt), current=verified, disposition=decision,
+            attempt=_status(receipt), failure=_failure_summary(receipt),
+            current=verified, disposition=decision,
         ))
     if attempts or remaining:
         raise Blocked("Missing commission or unmatched terminal disposition")
