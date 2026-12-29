@@ -237,3 +237,54 @@ class Recovery(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             self.resume()
         self.assertEqual(self.tracker.effects, ["create"])
+
+    def test_reference_moved_to_existing_sibling_after_lost_create_cannot_target_it(
+        self,
+    ):
+        self.tracker.interrupt = lose_reply
+        with self.assertRaisesRegex(TimeoutError, "create"):
+            self.resume()
+        self.tracker.interrupt = lambda effect: None
+        self.tracker.rows["new-2"]["reference"] = None
+        self.tracker.rows["other"]["reference"] = WORK.reference
+        with self.assertRaisesRegex(Hold, "issue identity"):
+            self.resume()
+        self.assertEqual(self.tracker.effects, ["create"])
+        self.assertEqual(self.tracker.items, [])
+
+    def test_reference_moved_to_another_new_child_after_lost_create_is_ambiguous(self):
+        self.tracker.interrupt = lose_reply
+        with self.assertRaisesRegex(TimeoutError, "create"):
+            self.resume()
+        self.tracker.interrupt = lambda effect: None
+        self.tracker.rows["new-2"]["reference"] = None
+        self.tracker.insert("later", WORK.reference)
+        with self.assertRaisesRegex(Hold, "issue identity"):
+            self.resume()
+        self.assertEqual(self.tracker.effects, ["create"])
+        self.assertEqual(self.tracker.items, [])
+
+    def test_duplicate_item_id_across_issues_never_updates_another_status(self):
+        self.tracker.insert("existing", WORK.reference)
+        self.tracker.items = [
+            dict(id="entry-1", content="other", status="Done"),
+            dict(id="entry-1", content="existing", status=None),
+        ]
+        before = deepcopy(self.tracker.items)
+        with self.assertRaisesRegex(Hold, "ambiguous membership"):
+            self.resume()
+        self.assertEqual(self.tracker.items, before)
+        self.assertEqual(self.tracker.effects, [])
+
+    def test_reassigned_old_item_cannot_satisfy_a_lost_add(self):
+        self.tracker.insert("existing", WORK.reference)
+        self.tracker.items = [dict(id="older", content="other", status="Done")]
+        self.tracker.interrupt = lose_reply
+        with self.assertRaisesRegex(TimeoutError, "add"):
+            self.resume()
+        self.tracker.interrupt = lambda effect: None
+        self.tracker.items = [dict(id="older", content="existing", status=None)]
+        with self.assertRaisesRegex(Hold, "item identity"):
+            self.resume()
+        self.assertEqual(self.tracker.effects, ["add"])
+        self.assertIsNone(self.tracker.items[0]["status"])

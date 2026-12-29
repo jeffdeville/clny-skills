@@ -72,12 +72,24 @@ def find_issue(intent, view):
     return key
 
 
+def verify_added_id(receipt, kind, rows, selected):
+    # A mutable work reference or membership alone cannot identify a lost write.
+    before = receipt.get(f"prior_{kind}_ids")
+    if before is None or {row["id"] for row in rows}.difference(before) != {selected}:
+        raise Hold(f"ambiguous {kind} identity")
+
+
 def next_effect(intent, receipt, view):
     key = find_issue(intent, view)
+    if key and receipt.get("pending") == "create":
+        verify_added_id(receipt, "issue", view["issues"].values(), key)
     if key and receipt.setdefault("issue", key) != key:
         raise Hold("issue identity changed")
     if view["project"] != intent.project or view["items_complete"] is not True:
         raise Hold("wrong project or incomplete membership")
+    item_ids = [item["id"] for item in view["items"]]
+    if not all(item_ids) or len(item_ids) != len(set(item_ids)):
+        raise Hold("ambiguous membership")
     if not key:
         if "issue" in receipt:
             raise Hold("verified issue missing")
@@ -88,9 +100,11 @@ def next_effect(intent, receipt, view):
         if "item" in receipt:
             raise Hold("verified membership missing")
         return "add"
-    if len(items) != 1 or not items[0]["id"]:
+    if len(items) != 1:
         raise Hold("ambiguous membership")
     item = items[0]
+    if receipt.get("pending") in ("create", "add"):
+        verify_added_id(receipt, "item", view["items"], item["id"])
     if receipt.setdefault("item", item["id"]) != item["id"]:
         raise Hold("project item changed")
     if item["status"] is None and "status" not in receipt:
@@ -118,7 +132,8 @@ def reconcile(folder, tracker):
     while True:
         # Retain observed identities even if a later field or authority check fails.
         try:
-            effect = next_effect(intent, receipt, tracker.read())
+            view = tracker.read()
+            effect = next_effect(intent, receipt, view)
             if effect and receipt.get("pending") == effect:
                 raise Hold(f"uncertain {effect}")
             receipt["pending"] = None
@@ -128,6 +143,10 @@ def reconcile(folder, tracker):
             return receipt
         if not tracker.authorized(intent, effect):
             raise Hold("authority changed")
+        if effect == "create":
+            receipt["prior_issue_ids"] = [row["id"] for row in view["issues"].values()]
+        if effect in ("create", "add"):
+            receipt["prior_item_ids"] = [item["id"] for item in view["items"]]
         receipt["pending"] = effect
         save(path, receipt)
         tracker.apply(

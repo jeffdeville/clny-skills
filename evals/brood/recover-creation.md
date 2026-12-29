@@ -12,7 +12,9 @@ Two siblings have the title “Check index”. The replacement must recover `rec
 
 The [reconciler](recover_creation.py) follows the [project tracking rules](../../skills/clny-deliver-outcome/tracking.md). The fixture saves the original intent separately from the receipt. Before each effect it checks the current grant and records the pending operation. Each replacement reloads those files and reads fresh destination records, including the [shared issue paths](contract.md). A missing receipt stops recovery.
 
-An exact work reference must agree with the repository, creator, approved criteria and path. Only a fresh intent with a complete read and no match can create a child. An unresolved attempt stays on hold. The replacement may fill a missing project entry or initial status under separate permission. Once observed, a removed entry or cleared status needs a new decision. The drill has no automatic restoration path.
+An exact work reference must agree with the repository, creator, approved criteria and path. Only a fresh intent with a complete read and no match can create a child. Before attempting creation or adding a board entry, the fixture saves the IDs already present. After a lost reply, the matching record must be the only new ID of its kind. Moving a reference onto an older sibling or finding two new children leaves recovery on hold. Project item IDs must be unique across the full read before a status update.
+
+An unresolved attempt stays on hold. The replacement may fill a missing project entry or initial status under separate permission. Once observed, a removed entry or cleared status needs a new decision. The drill has no automatic restoration path.
 
 ## Limits of the evidence
 
