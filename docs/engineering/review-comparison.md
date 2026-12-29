@@ -8,8 +8,8 @@ Before relying on a review, compare what the reviewer saw with what GitHub shows
 
 Use a trusted copy of the tool outside the proposed change. Keep records outside the checkout. Never copy credentials, prompts or raw client logs into either file.
 
-1. Read the live GitHub PR and save its comparison as `before`. Compare the complete GitHub patch, including paths, with the local diff from the verified base and head. A connector may return just hunks. If the full comparison cannot be verified, stop.
-2. Check the author history, including fixes. Use the actual authenticated client sessions and Brood returns to identify every contributor’s provider, client and model. An account name, commit email or requested model alone is insufficient. Record missing identity fields as null. Mark incomplete coverage explicitly.
+1. Read the live GitHub PR and save its comparison as `before`. Copy the exact target branch from GitHub. The tool compares names without validating Git ref syntax. Compare the complete GitHub patch, including paths, with the local diff from the verified base and head. A connector may return just hunks. If the full comparison cannot be verified, stop.
+2. Check the author history, including fixes. Use the actual authenticated client sessions and Brood returns to identify every contributor’s provider, client and model. An account name, commit email or requested model alone is insufficient. Use null for a missing provider, client or model. Set `authenticated` to false for an unverified login. Mark incomplete coverage explicitly.
 3. Separately recover the exact comparison that the reviewer received from the original handoff. Verify the reviewer’s authenticated route and resolved model, that the reviewer worked independently before seeing other findings, and that the return and any repairs were checked. Use the verdict from that review. Never copy today’s PR values over older review evidence.
 4. Read the PR again as `after`. Run the comparison and investigate every reason it gives. Restart collection if the two live reads differ.
 
