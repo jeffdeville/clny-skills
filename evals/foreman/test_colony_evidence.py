@@ -95,6 +95,8 @@ class AssignmentReport(unittest.TestCase):
             [OFFER, START, dict(RETURN, status="failed"), DECIDE],
             [OFFER, START, RETURN, DECIDE, dict(VERIFY, revision="v3")],
             [dict(OFFER, eligible=False), START],
+            [dict(OFFER, eligible=None), event(2, "skip", disposition="blocked", reason="login")],
+            [dict(OFFER, eligible=False), event(2, "skip", disposition="disabled", reason="policy")],
             [OFFER, event(2, "skip", disposition="blocked", reason="login"), dict(START, event="e3", seq=3)],
         ]:
             with self.subTest(events=[r["kind"] for r in rows]):

@@ -114,7 +114,7 @@ def record_assignment(row, run, assignments):
     state = assignments[key]
     attempts = state['attempts']
     if kind == 'skip':
-        require(not attempts and state['skip'] is None)
+        require(state['eligible'] is True and not attempts and state['skip'] is None)
         state['skip'] = row['disposition']
     elif kind == 'start':
         require(state['eligible'] is True and state['skip'] is None)

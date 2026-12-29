@@ -26,7 +26,7 @@ Each line needs the seven common fields shown above through `kind`. Start `seq` 
 | Event | Fields and meaning |
 | --- | --- |
 | opportunity | Record before dispatch. Give the root-to-leaf `issue_path` as distinct positive issue numbers, `feature`, versioned `rule`, `reason`, `context` and `eligible` (true, false or null for unknown). |
-| skip | Before any start, record `disposition` (blocked, bypassed or disabled) and `reason`. A skip ends this assignment. |
+| skip | For eligible work only, before any start, record `disposition` (blocked, bypassed or disabled) and `reason`. A skip ends this assignment. |
 | start | For eligible work give a run-wide unique `attempt`, the `role` and `intended` provider, client and model as one string. |
 | return | Give the same `attempt`, `observed` provider, client and model or null, `status` (completed, failed, interrupted or stale), and `manual` (true if a person relayed the result). Include `input` for uncached tokens, `cached`, `output`, `duration_ms` and `charge_micros` in millionths of a US dollar. Each measurement is a nonnegative integer or null when unavailable. |
 | decision | Link to the returned `attempt`. Give the parent's `choice` (accept, redirect, defer, stop or continue), `reason` and `revision` of the work it considered. Only a completed attempt can be accepted. |
