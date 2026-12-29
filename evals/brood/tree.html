@@ -23,9 +23,19 @@ h2{font-size:16px;font-weight:650;letter-spacing:-.25px}
 .row:hover{background:#f4f6f4}.row.selected{background:var(--mint);color:#034c40}
 .row button{min-height:34px}.toggle,.space{width:27px;flex-shrink:0;font-size:18px}
 .pick{flex:1;text-align:left;font-size:14px;line-height:1.4;padding:5px 0 7px;overflow-wrap:anywhere}
-.pick span{display:block;font-size:12px;color:var(--muted);font-weight:550;margin-bottom:3px}
-.selected .pick{font-weight:650}.selected .pick span{color:var(--accent)}
-.row .warn{color:#934311}.row .done{color:var(--accent)}
+.selected .pick{font-weight:650}
+.caption{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:4px;font-size:12px;font-weight:500;color:var(--muted)}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;line-height:1.4;padding:3px 9px;border-radius:14px;color:#455563;background:#eef1f5}
+.status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.status.active{background:#e1efff;color:#154e8e}.status.done{background:#d5f3e2;color:#125039}
+.status.paused{background:#fff0d2;color:#7d4808}.status.blocked{background:#ffe6e4;color:#942e2b}
+.status.merged{background:#efe7ff;color:#563d8a}
+.issue-number{color:var(--muted);font-size:.9em;white-space:nowrap;font-weight:500}
+.progress{display:flex;align-items:baseline;gap:6px 10px;flex-wrap:wrap;margin:14px 0 8px}
+.reading{display:flex;gap:8px 16px;flex-wrap:wrap;margin-top:14px;font-size:14px;font-weight:600}
+.reading a{padding:4px 0}
+.guide{padding:3px 8px 10px;margin:0;font-size:13px}
+.guide p{margin-top:9px}.guide span{margin-right:6px}
 ul{list-style:none;margin:0;padding:0}ul ul{border-left:1px solid var(--line);margin-left:16px;padding-left:4px}
 ul ul ul ul ul{margin-left:5px}
 article{padding:clamp(22px,3.2vw,50px);overflow-wrap:anywhere}
@@ -49,7 +59,7 @@ footer{width:92%;max-width:1480px;margin:20px auto 36px}
 </style>
 <header><div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path stroke="#146558" stroke-width="3" fill="none" d="M7 6v13q0 6 6 6h11M7 9q0 6 6 6h9"/><circle cx="7" cy="6" r="5" fill="#146558"/><circle cx="23" cy="15" r="5" fill="#db7439"/><circle cx="25" cy="25" r="5" fill="#146558"/></svg>Colony<span>Issue map</span></div><small id="stamp"></small></header>
 <main>
-<nav aria-label="Issue tree"><div class="bar"><h2 id="count">Issues</h2><button id="all">Expand all</button></div><div id="tree"></div></nav>
+<nav aria-label="Issue tree"><div class="bar"><h2 id="count">Issues</h2><button id="all">Expand all</button></div><details class="guide"><summary>What each status means</summary></details><div id="tree"></div></nav>
 <article id="detail" aria-live="polite" tabindex="-1"></article>
 </main>
 <footer>Local snapshot of jeffdeville/clny-skills · Private board and worker records excluded · Closed issues alone do not establish an outcome.</footer>
@@ -68,14 +78,56 @@ function element(tag, text, cls) {
   if (text) e.textContent = text;
   return e;
 }
-function link(label, url) {
-  if (!/^https:\/\/github\.com\/jeffdeville\/clny-skills\/issues\/\d+(#issuecomment-\d+)?$/.test(url))
-    return element("small","Source unavailable");
+function externalLink(label,url) {
   const a = element("a",label);
   a.href = url;
   a.target = "_blank";
   a.rel = "noopener noreferrer";
   return a;
+}
+function link(label, url) {
+  if (!/^https:\/\/github\.com\/jeffdeville\/clny-skills\/issues\/\d+(#issuecomment-\d+)?$/.test(url))
+    return element("small","Source unavailable");
+  return externalLink(label,url);
+}
+function readingLinks(items,issue) {
+  const links = element("div",null,"reading");
+  for (const item of items) {
+    if (item.anchor === "what-the-contract-says" && issue === "https://github.com/jeffdeville/clny-skills/issues/70") {
+      links.append(externalLink(item.label+" ↗",issue+"#"+item.anchor));
+      continue;
+    }
+    if (/^https:\/\/github\.com\/jeffdeville\/clny-skills\/blob\/[0-9a-f]{40}\/evals\/brood\/(contract\.md|issue_contract\.py|recover_creation\.py)$/.test(item.url))
+      links.append(externalLink(item.label+" ↗",item.url));
+  }
+  return links;
+}
+const stages = {
+  "In progress":["In progress","active","Work has begun. The result is still open."],
+  "Complete":["Checks passed","done","This task passed its own checks. The wider project has separate tests."],
+  "Integrated":["Merged for testing","merged","The change is on the integration branch. Release is separate."],
+  "Reported":["Findings available","active","The team reported results. Acceptance is still open."],
+  "Readiness withheld":["Not ready","blocked","A required check failed. Unattended use must wait."],
+  "Failed check":["Check failed","blocked","A required check failed."],
+  "On hold":["Paused by owner","paused","The owner put this work on hold."],
+  "Waiting":["Waiting to start","","The task is planned and awaits a start decision."],
+  "Deferred":["Deferred","paused","Work will resume when the stated condition is met."],
+  "Stopped":["Trial stopped","paused","No more trials are scheduled. The findings stand."],
+  "Decision":["Decision needed","paused","The next step needs a decision from the owner."],
+  "Historical":["Earlier result","","This describes an earlier test."],
+  "Review":["Needs review","blocked","Check the source before relying on the earlier result."],
+  "Unverified":["Unverified","","There is no verified finding for this issue."]
+};
+function status(r) {
+  if (r.attention || r.check_scope) return stages.Review;
+  if (r.hold) return stages["On hold"];
+  const stage = r.review?.stage;
+  return Object.hasOwn(stages,stage) && stage !== "On hold" ? stages[stage] : stages.Unverified;
+}
+function badge([label,tone,meaning]) {
+  const chip = element("span",label,"status "+tone);
+  chip.title = meaning;
+  return chip;
 }
 function button(label, action, cls) {
   const b = element("button",label,cls);
@@ -121,10 +173,11 @@ function drawBranch(id) {
   const pick = button(null,()=>choose(id),"pick");
   pick.onfocus = () => { focused=id; save(); };
   if (selected === id) pick.setAttribute("aria-current","true");
-  const label = r.attention ? "Review" : (r.hold ? "On hold" : r.review?.stage || "Unverified");
-  const style = r.attention || label === "Failed check" ? "warn" : r.state==="CLOSED" ? "done" : "";
-  pick.append(element("span",number(id) + "  ·  " + label + (branch ? "  ·  "+r.children.length+" branches" : ""),style),
-              document.createTextNode(r.title || "Check issue on GitHub"));
+  const caption = element("span",null,"caption");
+  caption.append(badge(status(r)));
+  if (branch) caption.append(element("span",r.children.length+" sub-issue"+(r.children.length===1 ? "" : "s")));
+  pick.append(caption,document.createTextNode(r.title || "Check issue on GitHub"),
+              element("span"," ("+number(id)+")","issue-number"));
   pick.onkeydown = e => {
     const visible = [...picks.keys()], index = visible.indexOf(id);
     const move = {ArrowUp:visible[index-1],ArrowDown:visible[index+1],Home:visible[0],End:visible.at(-1)};
@@ -153,12 +206,15 @@ function detail(id) {
   const bar = element("div",null,"bar");
   const crumb = element("div",null,"group");
   for (const parent of r.path.slice(0,-1))
-    crumb.append(button(number(parent)+" ›",()=>choose(parent),"crumb"));
-  crumb.append(link(number(id)+" ↗",r.url));
+    crumb.append(button((parent===root ? "Goal" : "Parent")+" ("+number(parent)+") ›",()=>choose(parent),"crumb"));
+  crumb.append(link("Issue ("+number(id)+") ↗",r.url));
   crumb.style.flexWrap = "wrap";
   bar.append(crumb,element("span",r.state==="CLOSED" ? "Closed on GitHub" : "Open on GitHub","pill"));
   pane.replaceChildren(bar,element("h1",r.title || "Source needs review"));
-  const meta = [report?.role, when(r.updated), r.descendants ? r.closed+" of "+r.descendants+" descendants closed" : null];
+  const progress = element("div",null,"progress");
+  progress.append(badge(status(r)),element("small",status(r)[2]));
+  pane.append(progress);
+  const meta = [report?.role, "Updated "+when(r.updated), r.descendants ? r.closed+" of "+r.descendants+" sub-issues closed" : null];
   pane.append(element("small",meta.filter(Boolean).join("  ·  ")));
   if (view.incomplete || !view.decisions.length || r.attention || r.unresolved || r.check_scope) {
     const notices = [];
@@ -176,8 +232,10 @@ function detail(id) {
   }
   if (r.hold) pane.append(section("On hold","This branch is outside the current work.","alert"),link("Owner decision ↗",r.hold));
   if (report) {
-    pane.append(section((r.attention || r.check_scope ? "Earlier review" : report.stage) + " · " + when(r.reviewed_at),report.finding));
-    pane.append(section("What remains uncertain",report.limit));
+    pane.append(section((r.attention || r.check_scope ? "Earlier review" : "What we know"),report.finding));
+    if (report.reading?.length && !r.attention && !r.check_scope) pane.append(readingLinks(report.reading,r.url));
+    if (report.example) pane.append(section("How the test worked",report.example));
+    pane.append(section("What still needs checking",report.limit));
     pane.append(section(r.hold ? "Before resuming" : r.check_scope ? "Proposed next step · verify first" : "Next decision",report.next,"focus"));
   } else pane.append(section("Unverified","Read the current issue before relying on a result or deciding what comes next."));
   if (id===root && view.decisions.length) {
@@ -191,8 +249,8 @@ function detail(id) {
     pane.append(decisions);
   }
   const sources = element("section",null,"note");
-  sources.append(link("Open issue ↗",r.url));
-  if (r.evidence && r.evidence !== r.url) sources.append(link("Reviewed report ↗",r.evidence));
+  sources.append(link("Read the GitHub issue ("+number(id)+") ↗",r.url));
+  if (r.evidence && r.evidence !== r.url) sources.append(link("Latest reviewed comment ↗",r.evidence));
   const jump = element("a","Link to this view");
   jump.href = "#"+id;
   sources.append(jump);
@@ -204,7 +262,8 @@ function detail(id) {
   }
   const latest = r.latest_change;
   if (latest && latest!==id && active(latest))
-    sources.append(element("p","Latest change below this issue"),button(number(latest)+" · "+(rows[latest].title || "Review source"),()=>choose(latest),"crumb"));
+    sources.append(element("p","Latest change below this issue"),button((rows[latest].title || "Review source")+" ("+number(latest)+")",()=>choose(latest),"crumb"));
+  if (r.reviewed_at) sources.prepend(element("p","Evidence reviewed through "+when(r.reviewed_at),"quiet"));
   pane.append(sources);
 }
 function paint(focus) {
@@ -223,6 +282,11 @@ function paint(focus) {
 }
 $("stamp").textContent = "GitHub snapshot · "+when(view.observed);
 $("count").textContent = "Issue tree  ·  "+ids.filter(active).length;
+for (const entry of new Set(ids.filter(active).map(id=>status(rows[id])))) {
+  const line=element("p");
+  line.append(badge(entry),document.createTextNode(entry[2]));
+  document.querySelector(".guide").append(line);
+}
 if (active(root)) {
   $("all").onclick = () => {
     if ($("all").textContent==="Collapse all") { expanded.clear(); choose(root); }

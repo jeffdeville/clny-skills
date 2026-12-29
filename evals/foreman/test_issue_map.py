@@ -29,3 +29,14 @@ class IssueMap(unittest.TestCase):
         self.assertNotIn("hold", changed["records"]["i66"])
         self.assertNotIn("never copy pending text", render(changed))
         self.assertTrue(changed["records"][ROOT]["check_scope"])
+
+    def test_edited_issue_cannot_keep_a_previous_contract_link(self):
+        fixture = test_issue_summaries.ReadingView()
+        fixture.setUp()
+        summary = fixture.reviews["issues"]["i70"]["summary"]
+        summary["reading"] = [{"label": "Original agreement", "anchor": "what-the-contract-says"}]
+        self.assertIn("Original agreement", render(fixture.read()))
+        fixture.leaf["body"] = "Changed scope"
+        changed = fixture.read()
+        self.assertIn("attention", changed["records"]["i70"])
+        self.assertNotIn("Original agreement", render(changed))

@@ -2,7 +2,6 @@
 
 from copy import deepcopy
 import json
-from pathlib import Path
 import unittest
 
 from evals.brood.issue_summaries import (
@@ -96,15 +95,10 @@ class ReadingView(unittest.TestCase):
         self.assertEqual(self.read()["records"], view["records"])
 
     def test_historical_branch_cannot_replace_missing_owner_decision(self):
-        path = Path(__file__).parents[1] / "brood" / "reviewed.json"
-        records = json.loads(path.read_text())
-        setup = next(
-            item
-            for item in records["issues"].values()
-            if item["summary"]["role"] == "Orchestration lead"
-            and item["summary"]["stage"] == "Reported"
+        # The live orchestration report changes independently of this authority check.
+        self.reviews["issues"]["i66"]["summary"].update(
+            role="Orchestration lead", stage="Reported", finding="An earlier test finished."
         )
-        self.reviews["issues"]["i66"]["summary"] = setup["summary"]
         self.root["comments"]["nodes"][-1]["isMinimized"] = True
         view = self.read()
         self.assertFalse(view["decisions"])

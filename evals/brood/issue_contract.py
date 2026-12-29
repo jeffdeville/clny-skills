@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 
-NUMBERS = range(65, 87)
+NUMBERS = (*range(65, 87), 98)
 ROOT = "I_kwDOVvzgKc8AAAABtr3gQg"
 INVENTORY = {
     f"i{n}": f"https://github.com/jeffdeville/clny-skills/issues/{n}" for n in NUMBERS
