@@ -92,8 +92,8 @@
     },
     "I_kwDOVvzgKc8AAAABtr5lyg": {
       "count": 11,
-      "updated": "2026-12-29T22:47:14Z",
-      "digest": "ec439799e9c3df0c8f188493609291106d41ae6a6453d5d843dfb00d7f4bc6f7",
+      "updated": "2026-12-29T22:51:07Z",
+      "digest": "1ee857fac01fcc2d9e8e49ec3e104a9c3c94261c53dcb34082b626935fbfbfdc",
       "summary": {
         "role": "Assignment checks",
         "stage": "Complete",
@@ -107,15 +107,15 @@
           },
           {
             "label": "Try the example",
-            "url": "https://github.com/jeffdeville/clny-skills/blob/45ed59ad1d05af093efc6b5de7f4dcf15ae96f67/evals/brood/contract.md"
+            "url": "https://github.com/jeffdeville/clny-skills/blob/e68d6da6a8fee1d40ad81c9a3092c5ecbe3ceff9/evals/brood/contract.md"
           },
           {
             "label": "See the assignment check",
-            "url": "https://github.com/jeffdeville/clny-skills/blob/45ed59ad1d05af093efc6b5de7f4dcf15ae96f67/evals/brood/issue_contract.py"
+            "url": "https://github.com/jeffdeville/clny-skills/blob/e68d6da6a8fee1d40ad81c9a3092c5ecbe3ceff9/evals/brood/issue_contract.py"
           },
           {
             "label": "See the recovery code",
-            "url": "https://github.com/jeffdeville/clny-skills/blob/45ed59ad1d05af093efc6b5de7f4dcf15ae96f67/evals/brood/recover_creation.py"
+            "url": "https://github.com/jeffdeville/clny-skills/blob/e68d6da6a8fee1d40ad81c9a3092c5ecbe3ceff9/evals/brood/recover_creation.py"
           }
         ],
         "example": "We asked GitHub to create a task, then ignored its confirmation to simulate a dropped connection. The recovery code found the new issue and stopped because it had no parent. The tester attached it as a sub-issue and ignored the second confirmation too. A fresh check found one parent and one child. It avoided creating a duplicate and preserved a later edit."
