@@ -1,5 +1,7 @@
 # What to check when a workflow changes
 
+Before preparing investigation roles, [verify a fresh Codex assignment through Brood](brood/README.md) and check for remaining workers.
+
 Run the [suite checks](../CONTRIBUTING.md#check-a-release-candidate) for changes to the package. They exercise the real link checker, snapshot installer, read recorder and Git verifier. The cases include losing the incoming link to an unchanged guide, executable-mode drift in a pinned asset and copying a review receipt onto a different commit.
 
 | When you change | Repeat this check | Failure that made it worth keeping |
