@@ -8,7 +8,8 @@ from .claim_receipts import Blocked, Observation, Receipt
 from .issue_contract import Binding
 
 
-def _direct_attempts(parent, receipts):
+def _direct_attempts(parent, receipts, commissions):
+    requested = {(issue, binding.mandate.version) for issue, binding in commissions}
     attempts = {}
     by_launch = {}
     for receipt in receipts:
@@ -17,9 +18,11 @@ def _direct_attempts(parent, receipts):
             raise Blocked("Missing or inconsistent launch binding")
         if by_launch.setdefault(receipt.id, receipt) != receipt:
             raise Blocked("Conflicting copies of a launch")
-        if binding.parent != parent:
-            continue
         key = (receipt.issue, receipt.version)
+        if binding.parent != parent:
+            if key in requested:
+                raise Blocked("Conflicting parent for this assignment")
+            continue
         if attempts.setdefault(key, receipt) != receipt:
             raise Blocked("Ambiguous launch for the same assignment")
     return attempts
@@ -42,7 +45,7 @@ def parent_packet(
     """Return one row per authorized direct assignment, including old versions."""
     if not parent or not parent.strip():
         raise Blocked("Missing parent")
-    attempts = _direct_attempts(parent, receipts)
+    attempts = _direct_attempts(parent, receipts, commissions)
     remaining = dispositions.copy()
     rows = []
     seen = set()

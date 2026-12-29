@@ -111,3 +111,12 @@ class ParentPacket(unittest.TestCase):
         self.work[0] = ("leaf", PRIOR["leaf"])
         with self.assertRaises(Blocked):
             self.packet()
+
+    def test_unrelated_claim_stays_private_but_a_moved_assignment_conflicts(self):
+        old = self.claim("leaf")
+        self.assertNotIn(old.id, json.dumps(self.packet()))
+        moved = replace(self.prior["leaf"], parent="root")
+        self.work.append(("leaf", moved))
+        with self.assertRaises(Blocked) as error:
+            self.packet()
+        self.assertNotIn(old.id, str(error.exception))
