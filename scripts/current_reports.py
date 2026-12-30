@@ -354,20 +354,12 @@ def _check_history(context: dict, clearance: Clearance,
             _require(item.notice in excluded)
             unused.append(item.notice)
     _require(tuple(unused) == clearance.unused_prior)
-    for assignment in window.assignments:
-        key = (assignment.grant.path[-1][0], assignment.attempt)
-        prefix = [r for r in reports if (r.child, r.attempt) == key]
-        stored = [Return(**r) for r in notices.values()
-                  if (r["child"], r["attempt"]) == key]
-        by_notice = {r.notice: r for r in prefix}
-        for old in stored:
-            if not old.is_exit:
-                _require(by_notice.get(old.notice) == old)
-        if any(r.is_exit for r in stored):
-            _require(all(r.notice in notices for r in prefix))
-        for old in stored:
-            if not old.is_exit and old.outcome in ("finished", "failed", "cancelled"):
-                _require(all(r.ordinal <= old.ordinal for r in prefix))
+    # A shortened delivery could describe old progress as the final message.
+    attempts = {(r.child, r.attempt) for r in reports}
+    current = {r.notice for r in reports}
+    for record in notices.values():
+        if (record["child"], record["attempt"]) in attempts and record["ordinal"] > 0:
+            _require(record["notice"] in current)
 
 
 def _project(clearance: Clearance) -> issue_handoff.Window | None:
@@ -404,15 +396,18 @@ def _exit_observations(clearance: Clearance, snapshot: dict,
                        attempt=assignment.attempt, last=asdict(last),
                        settlement={k: row[k] for k in
                                    ("settled", "outcome", "native", "cost", "evidence")})
-        notice = EXIT_PREFIX + hashlib.sha256(_dump(binding).encode("utf-8")).hexdigest()
+        # One exit per recorded dispatch, even if a caller renumbers a report.
+        identity = (assignment.grant.project, assignment.grant.run, assignment.grant.attempt)
+        notice = EXIT_PREFIX + hashlib.sha256(_dump(identity).encode()).hexdigest()
+        fingerprint = hashlib.sha256(_dump(binding).encode()).hexdigest()
         observations.append(Return(
             notice=notice, child=last.child, attempt=last.attempt, ordinal=0,
             revision=last.revision, outcome=row["outcome"],
             blocker="Worker exited without a final message",
             evidence=_dump(dict(provenance="supervisor settlement observation",
-                                reference=notice, last_notice=last.notice)),
-            contrary="No final worker message; not a worker conclusion",
-            cost="No additional charge; settlement accounting remains in the private journal",
+                                reference=fingerprint, last_notice=last.notice)),
+            contrary="The worker supplied no final conclusion",
+            cost="See the original settlement for cost. Count it once.",
             remaining="Reconcile unfinished work from the linked report",
             proposed="Lead must decide the disposition of this exit",
             completed=row["settled"],
@@ -460,24 +455,22 @@ def _wake_current(*, with_exits: bool, admission: Admission, store: ParentReturn
         prior_ids = tuple(batch["id"] for batch in context["batches"])
         projected = _project(clearance)
         current_reports = () if projected is None else issue_handoff.collect(window=projected)
-        covered = {r["notice"] for batch in context["batches"]
-                   for r in batch["returns"]}
         observations = _exit_observations(clearance, admission_snapshot, reports) if with_exits else ()
         saved = {r["notice"]: r for b in context["batches"] for r in b["returns"]}
-        launches = {a.grant.path[-1][0]: launch for a in window.assignments
-                    for launch in clearance.launches if launch.attempt == a.grant.attempt}
+        launches = {launch.attempt: launch for launch in clearance.launches}
+        child_launch = {a.grant.path[-1][0]: launches[a.grant.attempt] for a in window.assignments}
         for observation in observations:
             if observation.notice in saved:
                 _require(saved[observation.notice] == asdict(observation))
             else:
-                _require(launches[observation.child].exit_unanswered is not None)
+                _require(child_launch[observation.child].exit_unanswered is not None)
                 _require(not any(r["child"] == observation.child
                                  and r["attempt"] == observation.attempt
                                  and (r["ordinal"] == 0 or r["outcome"] in
                                       ("finished", "failed", "cancelled"))
                                  for r in saved.values()))
         current_reports += observations
-        expected_fresh = tuple(r for r in current_reports if r.notice not in covered)
+        expected_fresh = tuple(r for r in current_reports if r.notice not in saved)
         answer: Decision | None = None
 
         def refresh() -> issue_handoff.Window | None:

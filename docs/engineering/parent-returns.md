@@ -71,7 +71,15 @@ A new supervisor can verify and confirm a previous decision. Confirmation record
 
 Child attempt numbers must stay unique for that child across revisions. Use the assigned attempt and result number even after restart. Hold if the source cannot guarantee this. Local reservations cannot make a provider call, an owner edit and a tracker write atomic.
 
-Stores marked version 2 remain readable. Recording the first partial or cancelled return marks the store as version 3 in the same transaction, including for late work. The [version 2 reader](https://github.com/jeffdeville/clny-skills/blob/99746882478720028c935f92759547663459bb5e/scripts/parent_returns.py#L165-L182) then refuses to reopen it. Verify every reader and writer before enabling the new outcomes. Reconcile any older callbacks still in flight. If support is uncertain, hold the entire affected batch privately. Never downgrade the marker or discard a report to resume.
+### Reading a history that includes worker exits
+
+The [supervised exit check](child-delivery.md#when-the-last-message-was-progress) records a verified silent failure or cancellation alongside the worker's progress. The exit and any new reports share one reservation. A separate database could lose the link between a sibling's answer and the lead's response to the stop. Keep this approach while one lead owns both decisions.
+
+Worker reports use positive ordinals. Ordinal zero identifies a supervisor observation. Its notice starts with `supervisor-exit-1:sha256:`, reserved for this purpose. The notice identifies the dispatch within the project and run. The stored evidence binds its last report and original settlement. A conflicting observation or a new message for the same attempt after a recorded exit stops processing. Preserve the disputed evidence privately and reconcile it before any further action.
+
+The first exit upgrades the file to version 4 in the reservation transaction. [Older readers](https://github.com/jeffdeville/clny-skills/blob/4517e69717aa82782e5db007d1f04666923ae0b8/scripts/parent_returns.py#L176) refuse it. Upgrade every reader and writer first. Check for earlier messages using the reserved prefix and resolve any collision before switching. Retain a compatible reader for recovery. If rolling back the application, stop affected decisions and reconcile using that reader. Never lower the marker or delete the history.
+
+Stores marked version 2 remain readable. Recording the first partial or cancelled return raises a version 2 store to version 3 in the same transaction, including for late work. The [version 2 reader](https://github.com/jeffdeville/clny-skills/blob/99746882478720028c935f92759547663459bb5e/scripts/parent_returns.py#L165-L182) then refuses to reopen it. Verify every reader and writer before enabling the new outcomes. Reconcile any older callbacks still in flight. If support is uncertain, hold the entire affected batch privately. Never downgrade the marker or discard a report to resume.
 
 The earlier draft used an incompatible file layout. Use this version for new assignments. If a prior file exists, retain it and reconcile its records with the supervisor before moving work. This version does not import or modify earlier draft files.
 

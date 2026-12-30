@@ -77,6 +77,8 @@ class Return:
         return type(self.ordinal) is int and self.ordinal == 0
 
     def __post_init__(self) -> None:
+        if not _text(self.notice):
+            raise Hold("invalid notice")
         if self.is_exit:
             digest = self.notice.removeprefix(EXIT_PREFIX)
             if (not self.notice.startswith(EXIT_PREFIX) or len(digest) != 64
@@ -89,10 +91,10 @@ class Return:
             raise Hold("invalid outcome")
         for field in fields(self):
             value = getattr(self, field.name)
-            if not (
-                (self.is_exit or _positive(value)) if field.name == "ordinal"
-                else _positive(value) if field.name in ("child", "attempt") else _text(value)
-            ):
+            if field.name == "ordinal" and self.is_exit:
+                continue
+            numeric = field.name in ("child", "attempt", "ordinal")
+            if not (_positive(value) if numeric else _text(value)):
                 raise Hold("invalid input")
 
 
@@ -301,29 +303,37 @@ class ParentReturns:
         return bool(rows)
 
     @staticmethod
-    def _insert(connection, fresh, revision):
-        # Prevent an older reader from silently interpreting unsupported outcomes.
-        # The marker and the first such receipt must commit or roll back together.
+    def _check_exits(connection, fresh):
+        # All insertion paths, including late supervisor decisions, share this fence.
+        attempts = {}
         for item in fresh:
-            prior = [Return(**json.loads(row[0])) for row in connection.execute(
-                "SELECT payload FROM receipts WHERE child=? AND attempt=?",
-                (item.child, item.attempt))]
-            peers = prior + [r for r in fresh if r != item
-                             and (r.child, r.attempt) == (item.child, item.attempt)]
-            if item.is_exit:
-                if any(r.is_exit or r.outcome in ("finished", "failed", "cancelled")
-                       for r in peers):
-                    raise Hold("conflicting terminal observation")
-            elif any(r.is_exit for r in prior) or any(
-                not r.is_exit and r.outcome in ("finished", "failed", "cancelled")
-                and r.ordinal < item.ordinal for r in peers
-            ):
-                raise Hold("result after terminal observation")
+            attempts.setdefault((item.child, item.attempt), []).append(item)
+        for key, incoming in attempts.items():
+            if connection.execute(
+                "SELECT 1 FROM receipts WHERE child=? AND attempt=? AND ordinal=0", key
+            ).fetchone():
+                raise Hold("new result after a recorded exit")
+            if not any(r.is_exit for r in incoming):
+                continue
+            prior = connection.execute(
+                "SELECT payload FROM receipts WHERE child=? AND attempt=?", key
+            )
+            reports = [Return(**json.loads(row[0])) for row in prior]
+            reports.extend(r for r in incoming if not r.is_exit)
+            if not reports or any(r.outcome not in ("partial", "stuck") for r in reports):
+                raise Hold("exit requires unfinished work")
+            if sorted(r.ordinal for r in reports) != list(range(1, len(reports) + 1)):
+                raise Hold("incomplete progress before exit")
+
+    @staticmethod
+    def _insert(connection, fresh, revision):
+        ParentReturns._check_exits(connection, fresh)
+        # Commit the reader requirement with the receipts. Never downgrade a store.
         version = connection.execute("PRAGMA user_version").fetchone()[0]
-        required = 4 if any(r.is_exit for r in fresh) else 3 if any(
-            r.outcome in ("partial", "cancelled") for r in fresh) else 2
-        if required > version:
-            connection.execute(f"PRAGMA user_version={required}")
+        if version < 4 and any(r.is_exit for r in fresh):
+            connection.execute("PRAGMA user_version=4")
+        elif version < 3 and any(r.outcome in ("partial", "cancelled") for r in fresh):
+            connection.execute("PRAGMA user_version=3")
         bid = connection.execute(
             "INSERT INTO batches(received,revision) VALUES (?,?)", (_now(), revision)
         ).lastrowid
