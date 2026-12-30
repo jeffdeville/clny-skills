@@ -16,6 +16,8 @@
         "docs/engineering/draft-handoff.md",
         "scripts/specialist_brief.py",
         "scripts/history_coverage.py",
+        "scripts/review_history.py",
+        "docs/engineering/assignment-report.md",
         ".github/workflows/review-activity.yml",
         "docs/engineering/github-reviews.md",
         "docs/engineering/specialist-briefs.md",
@@ -30,6 +32,7 @@
       ],
       "guides": [
         "docs/engineering/draft-handoff.md",
+        "docs/engineering/assignment-report.md",
         "docs/engineering/review-comparison.md",
         "docs/engineering/github-reviews.md",
         "docs/engineering/specialist-briefs.md",
