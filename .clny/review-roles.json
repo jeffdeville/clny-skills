@@ -22,14 +22,18 @@
         ".codex/hooks.json",
         ".claude/settings.json",
         "AGENTS.md",
-        "CLAUDE.md"
+        "CLAUDE.md",
+        "skills/clny-review-changes/",
+        "scripts/github_threads.py"
       ],
       "guides": [
         "docs/engineering/review-comparison.md",
         "docs/engineering/github-reviews.md",
         "docs/engineering/specialist-briefs.md",
         "skills/clny-configure/references/guides/architecture/guide.md",
-        "docs/engineering/review-roles.md"
+        "docs/engineering/review-roles.md",
+        "skills/clny-review-changes/SKILL.md",
+        "skills/clny-review-changes/references/local-review-gate.md"
       ]
     },
     {
@@ -75,6 +79,19 @@
         "docs/merger-migration.md",
         "docs/adr/0001-release-distribution.md"
       ]
+    },
+    {
+      "role": "Workflow handoffs",
+      "reason": "Skill changes can transfer authority between agents.",
+      "question": "Who may decide, act or retry, and what evidence must travel with the work?",
+      "paths": [
+        "skills/"
+      ],
+      "guides": [
+        "CONTRIBUTING.md",
+        "skills/clny-configure/references/guides/architecture/guide.md"
+      ]
     }
-  ]
+  ],
+  "map_blob": "d0315316779b0db555d7ef3076a9518272804d9e"
 }

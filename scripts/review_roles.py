@@ -28,7 +28,8 @@ def positive(value):
 
 
 def validate_scope(scope):
-    brief.fields(scope, 'repository number target base head round criteria')
+    brief.fields(scope, 'repository number target base head round criteria additional')
+    require(isinstance(scope['additional'], list))
     repository = scope['repository']
     require(isinstance(repository, str))
     require(re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9_.-]{1,100}', repository))
@@ -126,23 +127,34 @@ def roster(scope):
     policy_blob = brief.blob(policy_entry)
     require(policy_blob is not None)
     policy = decode(brief.git('cat-file', 'blob', policy_blob))
-    brief.fields(policy, 'repository app_id map roles')
+    brief.fields(policy, 'repository app_id map map_blob roles')
     require(policy['repository'] == scope['repository'])
     positive(policy['app_id'])
     brief.path(policy['map'])
-    map_blob = brief.blob(brief.entry(base, policy['map']))
-    require(map_blob is not None)
+    require(isinstance(policy['roles'], list))
     request = dict(project=scope['repository'], agreement=scope['criteria'],
-                   map=policy['map'], map_blob=map_blob, roles=policy['roles'])
+                   map=policy['map'], map_blob=policy['map_blob'],
+                   roles=policy['roles'] + scope['additional'])
     brief.validate(request, 'review')
+    require(len(policy['map_blob']) == len(base))
+    require(all(role['paths'] == ['*'] for role in scope['additional']))
     names = {'independent provider'}
-    for role in policy['roles']:
+    for role in request['roles']:
         name = role['role']
         require(re.fullmatch(r'[A-Za-z][A-Za-z0-9 -]{0,59}', name))
         require(name == ' '.join(name.split()) and name.casefold() not in names)
         names.add(name.casefold())
-    specialist = brief.build_report('review', request, base, head)
+    paths = brief.changed_paths(base=base, head=head)
+    selected, _, uncovered, _ = brief.select_roles(policy, paths)
+    for role in policy['roles']:
+        if 'skills/' in role['paths']:
+            guides = {'/'.join(p.split('/')[:2]) + '/SKILL.md' for p in paths
+                      if p.startswith('skills/') and p.count('/') >= 2}
+            role['guides'] = sorted(set(role['guides']) | guides)
+    specialist = brief.report_for_paths('review', request, base, head, paths)
     attention = list(specialist['attention'])
+    if scope['additional'] and (uncovered or not selected):
+        attention.append('Additional reviewers do not resolve gaps in project policy.')
     if brief.entry(head, POLICY) != policy_entry:
         attention.append('Review role policy changed in the proposed revision.')
     roles = []
@@ -153,7 +165,7 @@ def roster(scope):
         roles.append(dict(role=name, id=None, state='missing', dispatch='unknown',
                           conclusion=None, queued=queued))
     return dict(scope=scope, app_id=policy['app_id'], brief=specialist,
-                roles=roles, attention=attention)
+                roles=roles, attention=attention, policy_unassigned=uncovered)
 
 
 def observe(scope, app_id, get):

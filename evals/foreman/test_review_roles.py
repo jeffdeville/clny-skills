@@ -53,19 +53,20 @@ class ReviewRoles(unittest.TestCase):
         self.file = self.root / "current.json"
         self.policy = Path(".clny/review-roles.json")
         self.policy.parent.mkdir()
+        Path("map.md").write_text("Export guidance")
         self.policy.write_text(json.dumps({
             "repository": "demo/project", "app_id": 17, "map": "map.md",
+            "map_blob": self.git("hash-object", "map.md"),
             "roles": [dict(role=role, reason="Export risk", question="Is the data complete?",
                            paths=[folder], guides=["guide.md"])
                       for role, folder in [("Data", "export/"), ("Design", "ui/")]]
         }))
-        Path("map.md").write_text("Export guidance")
         Path("guide.md").write_text("Include every row")
         base = self.commit()
         Path("export").mkdir()
         Path("export/report").write_text("report")
         self.scope = dict(repository="demo/project", number=12, target="main", base=base,
-                          head=self.commit(), round=1, criteria="a" * 64)
+                          head=self.commit(), round=1, additional=[], criteria="a" * 64)
         self.checks = []
 
     def git(self, *args):
@@ -155,6 +156,57 @@ class ReviewRoles(unittest.TestCase):
         self.invoke(0)
         self.scope["base"] = next_base
         self.assertTrue(all(row["id"] is None for row in self.invoke(1)["roles"]))
+
+    def test_extra_reviewer_can_request_changes_and_cannot_override_policy(self):
+        self.approve()
+        extra = dict(role="Security", paths=["*"], reason="Access", question="Who can read?",
+                     guides=["guide.md"])
+        self.scope["additional"] = [extra]
+        rows = self.invoke(1)["roles"]
+        self.assertEqual([r["role"] for r in rows], ["Data", "Security", "Independent provider"])
+        self.assertTrue(all(r["state"] == "missing" for r in rows))
+        for i, row in enumerate(rows, 3):
+            self.checks.append(dict(row["queued"], id=i, app={"id": 17}, status="completed",
+                                    conclusion="action_required" if i == 4 else "success"))
+        self.assertEqual(self.invoke(1)["roles"][1]["state"], "changes_requested")
+        extra["role"] = "Data"
+        with self.assertRaises(reader.brief.Invalid):
+            self.invoke(0)
+
+    def test_added_review_does_not_hide_a_policy_gap(self):
+        Path("new").touch()
+        self.scope["head"] = self.commit()
+        self.scope["additional"] = [dict(role="Security", paths=["*"], reason="Access",
+                                         question="Who can read?", guides=["guide.md"])]
+        result = self.invoke(1)
+        self.assertEqual(result["policy_unassigned"], ["new"])
+        self.assertTrue(result["attention"])
+
+    def test_base_map_change_since_policy_selection_raises_warning(self):
+        Path("map.md").write_text("Check privacy too")
+        self.scope["base"] = self.commit()
+        Path("export/report").write_text("correction")
+        self.scope["head"] = self.commit()
+        self.approve()
+        self.assertIn("Governing map pin is stale or unavailable at base.", self.invoke(1)["attention"])
+
+    def test_review_skill_change_selects_its_instructions_and_integrity_owner(self):
+        root = Path(reader.__file__).resolve().parents[1]
+        self.policy.write_bytes((root / reader.POLICY).read_bytes())
+        policy = reader.decode(self.policy.read_bytes())
+        guide = Path(policy["map"])
+        guide.parent.mkdir(parents=True)
+        guide.write_bytes((root / guide).read_bytes())
+        self.scope.update(repository=policy["repository"], base=self.commit())
+        skill = Path("skills/clny-review-changes")
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text("Review authority")
+        self.scope["head"] = self.commit()
+        result = reader.roster(self.scope)
+        owners = {r["role"]: r["guides"] for r in result["brief"]["selected"]}
+        self.assertIn("Review integrity", owners)
+        self.assertIn("skills/clny-review-changes/SKILL.md", owners["Workflow handoffs"])
+        self.assertIn("CONTRIBUTING.md", owners["Workflow handoffs"])
 
     def test_wrong_publisher_and_duplicate_check_cannot_satisfy_a_role(self):
         self.approve()
