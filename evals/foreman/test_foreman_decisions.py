@@ -5,6 +5,9 @@ import unittest
 from dataclasses import replace
 from scripts.foreman_decisions import (
     Batch,
+    Evidence,
+    check_history,
+    resume,
     Hold,
     Mandate,
     Proposal,
@@ -234,22 +237,24 @@ class LeadDecision(unittest.TestCase):
     def test_two_decisions_do_not_restore_closed_work(self):
         first = record()
         inputs = dict(batch=EXPECTED, record=first, decision=project(first))
-        current = continuation(active_revision="r1", **inputs)
+        current = continuation(active=RESEARCH, history=(Evidence(**inputs),))
         self.assertEqual(current.obligations, ("runner observation",))
         follow = replace(GAP, notice="runner check", evidence="observed wake after pause")
         second = replace(EXPECTED, scope=current, reports=(follow,), triggers=("blocker",))
         answer = replace(CHOICE, responses=(("runner check", "accept", "keep manual"),), closed=())
         saved = decide(batch=second, proposal=answer)
         self.assertEqual(saved["remaining"], ["runner observation"])
-        with self.assertRaises(Hold):
-            continuation(active_revision="r1", batch=EXPECTED, record=saved, decision=project(saved))
-        with self.assertRaises(Hold):
-            continuation(
-                active_revision="r1",
-                batch=EXPECTED,
-                record=first,
-                decision=dict(inputs["decision"], reason="replaced"),
-            )
+        later = Evidence(batch=second, record=saved, decision=project(saved))
+        first_step = Evidence(**inputs)
+        self.assertEqual(continuation(active=RESEARCH, history=(first_step, later)), current)
+        for history in (
+            (),
+            (later,),
+            (first_step, replace(later, batch=EXPECTED)),
+            (replace(first_step, decision=dict(inputs["decision"], reason="replaced")), later),
+        ):
+            with self.assertRaises(Hold):
+                continuation(active=RESEARCH, history=history)
 
     def test_cancelled_and_partial_keep_their_exact_outcomes(self):
         cancelled = replace(GAP, outcome="cancelled", blocker="authority revoked")
@@ -266,30 +271,30 @@ class LeadDecision(unittest.TestCase):
         )
         saved = decide(batch=EXPECTED, proposal=complete)
         source = dict(batch=EXPECTED, record=saved, decision=project(saved))
-        self.assertIsNone(continuation(active_revision="r1", **source))
+        self.assertIsNone(continuation(active=RESEARCH, history=(Evidence(**source),)))
+        origin = dict(active=RESEARCH, history=(Evidence(**source),))
         delivery = replace(BUILD, obligations=("preserve notification",))
-        commission(**source, approved=delivery, proposed=delivery)
+        commission(**origin, approved=delivery, proposed=delivery)
         with self.assertRaises(Hold):
-            continuation(active_revision=delivery.revision, **source)
+            continuation(active=delivery, history=(Evidence(**source),))
         copied = replace(delivery, authority=RESEARCH.authority)
         with self.assertRaises(Hold):
-            commission(**source, approved=copied, proposed=copied)
+            commission(**origin, approved=copied, proposed=copied)
         with self.assertRaises(Hold):
-            commission(**source, approved=None, proposed=delivery)
+            commission(**origin, approved=None, proposed=delivery)
         with self.assertRaises(Hold):
             commission(
-                **source, approved=delivery, proposed=replace(delivery, obligations=("release",))
+                **origin, approved=delivery, proposed=replace(delivery, obligations=("release",))
             )
         for bad in (dict(comparisons=()), dict(revision="r1"), dict(path=(1, 7)), dict(role="leaf")):
             changed = replace(delivery, **bad)
             with self.assertRaises(Hold):
-                commission(**source, approved=changed, proposed=changed)
+                commission(**origin, approved=changed, proposed=changed)
         partial = record()
         with self.assertRaises(Hold):
             commission(
-                batch=EXPECTED,
-                record=partial,
-                decision=project(partial),
+                active=RESEARCH,
+                history=(Evidence(batch=EXPECTED, record=partial, decision=project(partial)),),
                 approved=delivery,
                 proposed=delivery,
             )
@@ -302,17 +307,17 @@ class LeadDecision(unittest.TestCase):
     def test_restart_before_first_delivery_decision_keeps_new_mandate(self):
         prior = record()
         source = dict(batch=EXPECTED, record=prior, decision=project(prior))
-        current = continuation(active_revision="r1", **source)
+        current = continuation(active=RESEARCH, history=(Evidence(**source),))
         delivery = replace(BUILD, obligations=current.obligations)
         handover(prior=current, new=delivery, approval=delivery.authority, affected=current.obligations)
         with self.assertRaises(Hold):
-            continuation(active_revision=delivery.revision, **source)
+            continuation(active=delivery, history=(Evidence(**source),))
         follow = replace(GAP, revision=delivery.revision, notice="after switch")
         batch = Batch(scope=delivery, children=(4,), reports=(follow,), triggers=("blocker",))
         proposal = replace(CHOICE, responses=(("after switch", "accept", "pause"),), closed=())
         saved = decide(batch=batch, proposal=proposal)
         restored = continuation(
-            active_revision=delivery.revision, batch=batch, record=saved, decision=project(saved)
+            active=delivery, history=(Evidence(batch=batch, record=saved, decision=project(saved)),)
         )
         self.assertEqual(restored, delivery)
 
@@ -322,8 +327,83 @@ class LeadDecision(unittest.TestCase):
             saved = decide(batch=EXPECTED, proposal=choice)
             source = dict(batch=EXPECTED, record=json.loads(json.dumps(saved)), decision=project(saved))
             with self.assertRaises(Hold):
-                continuation(active_revision="r1", **source)
+                continuation(active=RESEARCH, history=(Evidence(**source),))
             status = recover(**source)
             self.assertEqual(status["action"], action)
             self.assertEqual(status["reason"], choice.reason)
             self.assertEqual(status["remaining"], list(RESEARCH.obligations))
+
+    def test_second_report_cannot_restart_or_finish_work_while_held(self):
+        later = replace(GAP, notice="second", evidence="another observation")
+        batch = replace(EXPECTED, reports=(later,), triggers=("blocker",))
+        reply = replace(CHOICE, responses=(("second", "defer", "await permission"),), closed=())
+        for action in ("stop", "escalate"):
+            first = evidence(EXPECTED, replace(CHOICE, action=action, closed=()))
+            for attempt in (
+                replace(reply, action="continue"),
+                replace(reply, action="stop", closed=CHOICE.closed),
+                replace(reply, action="stop", closed=tuple((o, "proof") for o in RESEARCH.obligations)),
+            ):
+                history = (first, evidence(batch, attempt))
+                with self.assertRaises(Hold):
+                    continuation(active=RESEARCH, history=history)
+                with self.assertRaises(Hold):
+                    commission(active=RESEARCH, history=history, approved=BUILD, proposed=BUILD)
+
+    def test_late_decision_remains_held_until_exact_same_mode_approval(self):
+        first = evidence(EXPECTED, replace(CHOICE, action="escalate"))
+        open_work = replace(RESEARCH, obligations=("runner observation",))
+        later = replace(GAP, notice="second", evidence="another observation")
+        batch = replace(EXPECTED, scope=open_work, reports=(later,), triggers=("blocker",))
+        reply = replace(
+            CHOICE, action="stop", responses=(("second", "accept", "use on restart"),), closed=()
+        )
+        history = (first, evidence(batch, reply))
+        self.assertEqual(check_history(active=RESEARCH, history=history), (open_work, True))
+        with self.assertRaises(Hold):
+            continuation(active=RESEARCH, history=history)
+        approved = replace(open_work, revision="r3", authority="owner response to escalation")
+        for changed in (
+            replace(approved, revision="r1"),
+            replace(approved, authority=RESEARCH.authority),
+            replace(approved, obligations=RESEARCH.obligations),
+            replace(approved, comparisons=()),
+            replace(approved, duties=tuple(reversed(approved.duties))),
+            replace(BUILD, obligations=open_work.obligations),
+        ):
+            with self.assertRaises(Hold):
+                resume(active=RESEARCH, history=history, approved=changed, proposed=changed)
+        for missing in (None, replace(approved, revision="r4")):
+            with self.assertRaises(Hold):
+                resume(active=RESEARCH, history=history, approved=missing, proposed=approved)
+        resume(active=RESEARCH, history=history, approved=approved, proposed=approved)
+        resumed = replace(batch, scope=approved, reports=(replace(later, notice="new", revision="r3"),))
+        proceed = replace(reply, action="continue", responses=(("new", "accept", "verify"),))
+        self.assertEqual(continuation(active=approved, history=(evidence(resumed, proceed),)), approved)
+
+    def test_correction_retains_the_original_hold_and_remaining_work(self):
+        stop = replace(CHOICE, action="stop")
+        first = evidence(EXPECTED, stop)
+        amended = evidence(EXPECTED, replace(stop, reason="missing approval"), superseded=(first,))
+        history = (amended,)
+        remaining, held = check_history(active=RESEARCH, history=history)
+        self.assertTrue(held)
+        self.assertEqual(remaining.obligations, ("runner observation",))
+        for correction in (CHOICE, replace(stop, closed=())):
+            revised = evidence(EXPECTED, correction, superseded=(first,))
+            with self.assertRaises(Hold):
+                check_history(active=RESEARCH, history=(revised,))
+
+    def test_history_rejects_duplicate_and_post_completion_reports(self):
+        active = evidence(EXPECTED, replace(CHOICE, closed=()))
+        finished = evidence(
+            EXPECTED, replace(CHOICE, closed=tuple((o, "proof") for o in RESEARCH.obligations))
+        )
+        for history in ((active, active), (finished, active)):
+            with self.assertRaises(Hold):
+                check_history(active=RESEARCH, history=history)
+
+
+def evidence(batch, proposal, *, superseded=()):
+    saved = json.loads(json.dumps(decide(batch=batch, proposal=proposal)))
+    return Evidence(batch=batch, record=saved, decision=project(saved), superseded=superseded)

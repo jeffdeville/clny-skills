@@ -298,6 +298,27 @@ class Evidence:
     superseded: tuple["Evidence", ...] = ()
 
 
+def _check_versions(entry: Evidence, held: bool) -> tuple[tuple[str, ...], bool]:
+    """A correction can explain a decision but cannot release a hold or change open work."""
+    for old in entry.superseded:
+        _require(type(old) is Evidence, "expected correction Evidence")
+        _require(old.superseded == () and old.batch == entry.batch, "invalid correction history")
+    already_held = held
+    previous = None
+    for version in entry.superseded + (entry,):
+        status = recover(batch=version.batch, record=version.record, decision=version.decision)
+        obligations = tuple(status["remaining"])
+        if previous is not None:
+            _require(obligations == previous, "correction changed remaining work")
+        if already_held:
+            _require(obligations == entry.batch.scope.obligations, "cannot close held work")
+        stopping = status["action"] in ("stop", "escalate")
+        _require(not held or stopping, "a correction or late report cannot lift a hold")
+        held = bool(obligations) and stopping
+        previous = obligations
+    return obligations, held
+
+
 def check_history(*, active: Mandate, history: tuple[Evidence, ...]) -> tuple[Mandate | None, bool]:
     """Validate trusted ordered history before saving or recovering; never grant authority.
 
@@ -318,38 +339,7 @@ def check_history(*, active: Mandate, history: tuple[Evidence, ...]) -> tuple[Ma
             _require(entry.batch.scope == remaining, "batch differs from expected mandate")
             batch_notices = {report.notice for report in entry.batch.reports}
             _require(not notices.intersection(batch_notices), "notice repeated across batches")
-            prior_remaining = None
-            batch_held = held
-            for version in entry.superseded + (entry,):
-                _require(type(version) is Evidence, "expected correction Evidence")
-                _tuple(version.superseded, "superseded evidence")
-                if version is not entry:
-                    _require(not version.superseded, "nested corrections are not allowed")
-                else:
-                    _require(
-                        not any(old is entry for old in entry.superseded),
-                        "correction cannot supersede itself",
-                    )
-                _require(version.batch == entry.batch, "correction changed the batch")
-                status = recover(
-                    batch=version.batch, record=version.record, decision=version.decision
-                )
-                obligations = tuple(status["remaining"])
-                if prior_remaining is not None:
-                    _require(obligations == prior_remaining, "correction changed remaining work")
-                if held:
-                    _require(
-                        status["action"] in ("stop", "escalate"),
-                        "a correction or late report cannot lift a hold",
-                    )
-                if batch_held:
-                    _require(
-                        not version.record["proposal"]["closed"],
-                        "late reports cannot close held obligations",
-                    )
-                if obligations and status["action"] in ("stop", "escalate"):
-                    held = True
-                prior_remaining = obligations
+            obligations, held = _check_versions(entry, held)
             remaining = replace(remaining, obligations=obligations) if obligations else None
             notices.update(batch_notices)
         return remaining, held
