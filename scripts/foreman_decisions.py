@@ -267,6 +267,54 @@ def recover(*, batch: Batch, record: dict, decision: dict, notified: str | None 
         raise Hold("malformed recovery input") from exc
 
 
+def require_reconciled(*, pending_late: tuple[str, ...]) -> None:
+    _strings(pending_late, "pending late evidence")
+    _require(not pending_late, "unresolved late evidence requires reconciliation")
+
+
+def late_decision(
+    *, active: Mandate, history: tuple["Evidence", ...], batch: Batch, proposal: Proposal
+) -> dict:
+    """Check a separate late disposition without changing history or authorizing work."""
+    try:
+        _check(active, Mandate)
+        _tuple(history, "history")
+        _check(batch, Batch)
+        _check(proposal, Proposal)
+        _require(active.role == "lead", "late reconciliation requires the current lead")
+        for name in ("project", "run", "path"):
+            _require(
+                getattr(batch.scope, name) == getattr(active, name),
+                f"late source changed {name}",
+            )
+        remaining = active
+        if history:
+            remaining, _ = check_history(active=active, history=history)
+        if batch.scope.revision == active.revision:
+            _require(remaining is None, "same-revision late report requires completion")
+            _require(batch.scope == active, "late source must equal the completed mandate")
+        else:
+            _require(len(batch.reports) == 1, "prior-revision late batch requires one notice")
+        seen = {
+            report.notice
+            for entry in history
+            for report in entry.batch.reports
+        }
+        _require(
+            not seen.intersection(report.notice for report in batch.reports),
+            "late notice already appears in current history",
+        )
+        _require(proposal.action in ("stop", "escalate"), "late decision must stop or escalate")
+        _require(not proposal.closed, "late decision cannot close obligations")
+        record = decide(batch=batch, proposal=proposal)
+        record["kind"] = "late"
+        record["deciding_mandate"] = asdict(active)
+        record["remaining"] = list(remaining.obligations) if remaining is not None else []
+        return json.loads(_canonical(record))
+    except (TypeError, ValueError, KeyError, AttributeError, RecursionError, OverflowError) as exc:
+        raise Hold("malformed late decision input") from exc
+
+
 def handover(*, prior: Mandate, new: Mandate, approval: str, affected: tuple[str, ...]) -> None:
     _check(prior, Mandate)
     _check(new, Mandate)
