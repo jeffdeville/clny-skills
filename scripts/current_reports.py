@@ -63,10 +63,54 @@ class Launch:
     attempt: str
     sender: str
     native: str
+    no_final_message: str | None = None
 
     def __post_init__(self) -> None:
         for value in (self.attempt, self.sender, self.native):
             _text(value)
+        if self.no_final_message is not None:
+            _text(self.no_final_message)
+
+
+@dataclass(frozen=True, kw_only=True)
+class EarlierDecision:
+    """Supervisor-approved account of one confirmed batch, without raw past messages."""
+
+    batch: int
+    notices: tuple[str, ...]
+    replaced: tuple[str, ...]
+    revision: str
+    basis: str
+    action: str
+    reason: str
+    evidence: str
+    risks: str
+
+    def __post_init__(self) -> None:
+        _require(type(self.batch) is int and self.batch > 0)
+        for group in (self.notices, self.replaced):
+            _require(type(group) is tuple)
+            for notice in group:
+                _text(notice)
+            _require(len(group) == len(set(group)))
+        _require(bool(self.notices) and set(self.replaced) <= set(self.notices))
+        for field in (self.revision, self.basis, self.action, self.reason, self.evidence, self.risks):
+            _text(field)
+
+
+@dataclass(frozen=True, kw_only=True)
+class Settlement:
+    last_notice: str
+    outcome: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class LeadBrief:
+    scope: Scope
+    obligations: tuple[str, ...]
+    previous: tuple[EarlierDecision, ...]
+    handovers: tuple[str, ...]
+    settlements: tuple[Settlement, ...]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -79,6 +123,8 @@ class Clearance:
     evidence: str
     history: str
     control_version: int
+    previous: tuple[EarlierDecision, ...] = ()
+    handovers: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         _require(type(self.window) is issue_handoff.Window)
@@ -92,6 +138,12 @@ class Clearance:
             item.__post_init__()
         _text(self.evidence)
         _text(self.history)
+        _require(type(self.previous) is tuple and type(self.handovers) is tuple)
+        for item in self.previous:
+            _require(type(item) is EarlierDecision)
+            item.__post_init__()
+        for handover in self.handovers:
+            _text(handover)
         _require(type(self.control_version) is int and self.control_version >= 0)
 
 
@@ -146,7 +198,13 @@ def _inspect(admission: Admission, clearance: Clearance,
         _require(row["outcome"] in ("finished", "failed", "cancelled"))
         for field in ("settled", "evidence", "cost"):
             _text(row[field])
-        _require(by_notice[assignment.notices[-1]].outcome == row["outcome"])
+        last = by_notice[assignment.notices[-1]].outcome
+        if last in ("partial", "stuck"):
+            # A missing receipt cannot establish that the worker sent nothing.
+            _require(launch.no_final_message is not None)
+            _require(row["outcome"] in ("failed", "cancelled"))
+        else:
+            _require(launch.no_final_message is None and last == row["outcome"])
         event = settlements[grant.attempt]
         _require(event.get("stopped") is True and event.get("reconciled") is True)
         _require(all(event.get(key) == row[key]
@@ -175,9 +233,17 @@ def _check_history(context: dict, clearance: Clearance,
     window = clearance.window
     _require(_history_ref(context) == clearance.history)
     _require(_dump(context["handovers"][-1]["scope"]) == _dump(asdict(window.scope)))
+    _require(len(clearance.handovers) == len(context["handovers"]) - 1)
+    _require(len(clearance.previous) == len(context["batches"]))
+    excluded = {r.notice for r in clearance.excluded}
     notices, sources = {}, {}
-    for batch in context["batches"]:
+    for summary, batch in zip(clearance.previous, context["batches"]):
         _require(batch["status"] == "confirmed")
+        _require(summary.batch == batch["id"] and summary.basis == batch["basis"])
+        _require(summary.revision == batch["deciding_revision"])
+        _require(summary.action == batch["decision"]["action"])
+        _require(summary.notices == tuple(r["notice"] for r in batch["returns"]))
+        _require(excluded.intersection(summary.notices) <= set(summary.replaced))
         for record in batch["returns"]:
             item = Return(**record)
             source = (item.child, item.attempt, item.ordinal)
@@ -215,7 +281,7 @@ def _project(clearance: Clearance) -> issue_handoff.Window | None:
 def wake_current(*, admission: Admission, store: ParentReturns,
                  clearance: Clearance,
                  authorized: Callable[[], Clearance | None],
-                 decide: Callable[[tuple[Return, ...], Scope, tuple[str, ...]], Decision]) -> str:
+                 decide: Callable[[tuple[Return, ...], LeadBrief], Decision]) -> str:
     """Exclude cleared stale attempts without stopping the parent or its siblings.
 
     Any uncertainty yields Hold, without retry. A Hold after admission may leave
@@ -258,7 +324,15 @@ def wake_current(*, admission: Admission, store: ParentReturns,
             _require(prior.scope == window.scope and prior.obligations == window.obligations)
             _require(fresh == expected_fresh and bool(fresh))
             # Only fresh current bodies cross the lead boundary.
-            result = decide(fresh, window.scope, window.obligations)
+            settlements = tuple(
+                Settlement(last_notice=a.notices[-1],
+                           outcome=admission_snapshot[a.grant.attempt]["outcome"])
+                for a in projected.assignments
+            )
+            brief = LeadBrief(scope=window.scope, obligations=window.obligations,
+                              previous=clearance.previous, handovers=clearance.handovers,
+                              settlements=settlements)
+            result = decide(fresh, brief)
             refresh()
             _require(type(result) is Decision)
             result.__post_init__()

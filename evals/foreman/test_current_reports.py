@@ -7,7 +7,7 @@ import unittest
 
 from evals.foreman.test_issue_handoff import SCOPE, reports_due
 from scripts.assignment_admission import Admission
-from scripts.current_reports import Clearance, Launch, history_ref, wake_current
+from scripts.current_reports import Clearance, EarlierDecision, Launch, history_ref, wake_current
 from scripts.issue_handoff import collect
 from scripts.parent_returns import Decision, Hold, ParentReturns
 
@@ -22,6 +22,16 @@ class CurrentReports(unittest.TestCase):
         self.path = self.directory / "lead"
         self.store = ParentReturns.create(self.path, SCOPE)
         self.calls = []
+        self.briefs = []
+
+    def history(self, *replaced):
+        return tuple(EarlierDecision(
+            batch=b["id"], notices=tuple(r["notice"] for r in b["returns"]),
+            replaced=tuple(r["notice"] for r in b["returns"] if r["notice"] in replaced),
+            revision=b["deciding_revision"], action=b["decision"]["action"], basis=b["basis"],
+            reason="The comparison needed both cases", evidence="reviewed observation",
+            risks="A quoted answer may have changed",
+        ) for b in self.store.history())
 
     def prepare(self, *groups, settle=True):
         window = reports_due(*groups)
@@ -37,7 +47,7 @@ class CurrentReports(unittest.TestCase):
                 self.admission.settle(grant, native=native, outcome=final.outcome, cost="unknown",
                                       evidence="local receipt", stopped=True, reconciled=True)
         return Clearance(window=window, launches=tuple(launches), excluded=(),
-                         evidence="supervisor verified all sources", history=history_ref(self.store),
+                         previous=self.history(), evidence="supervisor verified all sources", history=history_ref(self.store),
                          control_version=self.admission.inspect()["version"])
 
     def control(self, action, **kwargs):
@@ -49,8 +59,9 @@ class CurrentReports(unittest.TestCase):
         self.control("replace", issue=501, revision="updated")
         return replace(original, control_version=1, excluded=collect(window=original.window)[:1])
 
-    def lead(self, fresh, scope, obligations):
-        self.calls.append((fresh, scope, obligations))
+    def lead(self, fresh, brief):
+        self.briefs.append(brief)
+        self.calls.append((fresh, brief.scope, brief.obligations))
         return Decision(action="continue", reason="inspect the current result",
                         notices=tuple(r.notice for r in fresh), obligations="verify launch",
                         follow_up="check current result")
@@ -75,7 +86,7 @@ class CurrentReports(unittest.TestCase):
         self.store = ParentReturns(self.path, SCOPE)
         self.admission = Admission(self.directory, **self.config)
         duplicate = replace(cleared.window, deliveries=cleared.window.deliveries[::-1] * 2)
-        again = replace(cleared, window=duplicate, history=history_ref(self.store))
+        again = replace(cleared, window=duplicate, previous=self.history(), history=history_ref(self.store))
         self.assertEqual(self.send(again), "covered")
         self.assertEqual(len(self.calls), 1)
 
@@ -131,11 +142,11 @@ class CurrentReports(unittest.TestCase):
         other = self.prepare((777, ["finished"]), settle=False)
         cleared = self.mixed()
 
-        def concurrent(fresh, scope, obligations):
+        def concurrent(fresh, brief):
             self.admission.settle(other.window.assignments[0].grant, native=other.launches[0].native,
                                   outcome="finished", cost="unknown", evidence="another receipt",
                                   stopped=True, reconciled=True)
-            return self.lead(fresh, scope, obligations)
+            return self.lead(fresh, brief)
 
         self.assertEqual(self.send(cleared, decide=concurrent), "decided")
         self.assertEqual(len(self.calls), 1)
@@ -143,8 +154,8 @@ class CurrentReports(unittest.TestCase):
     def test_control_during_decision_holds_the_reservation_without_replay(self):
         cleared = self.mixed()
 
-        def interrupted(fresh, scope, obligations):
-            response = self.lead(fresh, scope, obligations)
+        def interrupted(fresh, brief):
+            response = self.lead(fresh, brief)
             self.control("pause")
             return response
 
@@ -179,7 +190,7 @@ class CurrentReports(unittest.TestCase):
                           reports=(replace(w.reports[0], notice="alias"),),
                           deliveries=(replace(w.deliveries[0], notice="alias"),))
         with self.assertRaises(Hold):
-            self.send(replace(approval, control_version=1, window=altered, excluded=collect(window=altered),
+            self.send(replace(approval, control_version=1, previous=self.history("501-1"), window=altered, excluded=collect(window=altered),
                               history=history_ref(self.store)))
         self.assertEqual(len(self.calls), 1)
 
@@ -235,11 +246,15 @@ class CurrentReports(unittest.TestCase):
         self.control("replace", issue=501, revision="edited")
         sibling = self.prepare((502, ["finished"]))
         combined = reports_due((501, ["finished"]), (502, ["finished"]))
-        approval = replace(sibling, window=combined, launches=original.launches + sibling.launches,
+        approval = replace(sibling, window=combined, previous=self.history("501-1"), launches=original.launches + sibling.launches,
                            excluded=collect(window=original.window))
         prior = self.store.history()[0]
+        with self.assertRaises(Hold):
+            self.send(replace(approval, previous=self.history()))
         self.assertEqual(self.send(approval), "decided")
         self.assertEqual(self.calls[1], (collect(window=sibling.window), SCOPE, ("verify launch",)))
+        self.assertEqual(self.briefs[-1].previous[0].replaced, ("501-1",))
+        self.assertNotIn("inspect the current result", repr(self.briefs[-1]))
         self.assertEqual(prior, self.store.history()[0])
 
     def test_withdrawn_authority_during_refresh_never_calls_the_lead(self):
@@ -253,3 +268,84 @@ class CurrentReports(unittest.TestCase):
         with self.assertRaises(Hold):
             self.send(cleared, authorized=withdraw)
         self.assertEqual(self.calls, [])
+
+    def silent_end(self, partial, settlement):
+        original = self.prepare((501, [partial]), (502, ["finished"]), settle=False)
+        first, second = original.launches
+        for assignment, launch, outcome in zip(
+            original.window.assignments, original.launches, (settlement, "finished")
+        ):
+            self.admission.settle(assignment.grant, native=launch.native, outcome=outcome,
+                                  stopped=True, reconciled=True, cost="unknown", evidence="exit")
+        verified = replace(first, no_final_message="reconciled worker output and journal")
+        return replace(original, launches=(verified, second))
+
+    def test_cancelled_after_progress_preserves_partial_receipt_and_releases_sibling(self):
+        cleared = self.silent_end("partial", "cancelled")
+        self.control("replace", issue=501, revision="new question")
+        partial, sibling = collect(window=cleared.window)
+        approval = replace(cleared, control_version=1, excluded=(partial,))
+        unverified = replace(approval.launches[0], no_final_message=None)
+        with self.assertRaises(Hold):
+            self.send(replace(approval, launches=(unverified, approval.launches[1])))
+        self.assertEqual(self.send(approval), "decided")
+        self.assertEqual(self.calls[0][0], (sibling,))
+        self.assertEqual(partial.outcome, "partial")
+        self.assertEqual([s.last_notice for s in self.briefs[0].settlements], ["502-1"])
+
+    def test_blocker_and_later_failure_reach_lead_as_separate_facts(self):
+        cleared = self.silent_end("stuck", "failed")
+        self.assertEqual(self.send(cleared), "decided")
+        self.assertEqual(self.calls[0][0][0].outcome, "stuck")
+        self.assertEqual(self.calls[0][0][0].blocker, "no time")
+        status = self.briefs[0].settlements[0]
+        self.assertEqual((status.last_notice, status.outcome), ("501-1", "failed"))
+
+    def test_verified_silence_cannot_establish_a_successful_final_result(self):
+        with self.assertRaises(Hold):
+            self.send(self.silent_end("partial", "finished"))
+        self.assertEqual(self.calls, [])
+
+    def test_only_reviewed_prior_reason_and_effective_action_reach_next_lead(self):
+        prior = self.prepare((501, ["finished"]))
+        self.send(prior)
+        row = self.store.history()[0]
+        fields = row["decision"]
+        original = Decision(**{**fields, "notices": tuple(fields["notices"])})
+        corrected = replace(original, action="redirect", reason="private material")
+        self.store.supersede(row["id"], version=1, expected=original, replacement=corrected,
+                             evidence="private reason", current=lambda: SCOPE)
+        self.confirm()
+        later = self.prepare((502, ["failed"]))
+        earlier = later.previous[0]
+        with self.assertRaises(Hold):
+            self.send(replace(later, previous=()))
+        with self.assertRaises(Hold):
+            self.send(replace(later, previous=(replace(earlier, action=original.action),)))
+        change = replace(later, previous=(replace(earlier, reason="revised summary"),))
+        with self.assertRaises(Hold):
+            self.send(later, authorized=lambda: change)
+        self.assertEqual(self.send(later), "decided")
+        summary, = self.briefs[-1].previous
+        self.assertEqual((summary.basis, summary.action), ("supervisor", "redirect"))
+        self.assertEqual(summary.reason, "The comparison needed both cases")
+        self.assertEqual(summary.notices, ("501-1",))
+        self.assertNotIn("private material", repr(self.briefs[-1]))
+        self.assertEqual(len(self.calls), 2)
+
+    def test_covered_progress_does_not_call_the_lead_again_for_a_silent_cancellation(self):
+        from scripts.issue_handoff import wake
+
+        active = self.prepare((501, ["partial"]), settle=False)
+        progress = active.window
+        self.assertEqual(wake(store=self.store, window=progress, authorized=lambda: progress,
+                              decide=lambda fresh, prior: self.lead(fresh, prior)), "decided")
+        self.confirm()
+        launch = active.launches[0]
+        self.admission.settle(progress.assignments[0].grant, native=launch.native, stopped=True,
+                              reconciled=True, cost="unknown", evidence="exit", outcome="cancelled")
+        checked = replace(active, launches=(replace(launch, no_final_message="verified exit"),),
+                          previous=self.history(), history=history_ref(self.store))
+        self.assertEqual(self.send(checked), "covered")
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(self.store.history()[0]["returns"][0]["outcome"], "partial")
