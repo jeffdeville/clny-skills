@@ -443,3 +443,85 @@ class ParentTest(unittest.TestCase):
             return combine(fresh, prior)
 
         self.assertEqual(self.store.wake((NEXT,), current=self.current, decide=adapter), "decided")
+
+    def assert_store_version(self, expected):
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], expected)
+
+    def test_partial_and_cancelled_survive_reopen_and_replay(self):
+        self.assert_store_version(2)
+        self.assertEqual(self.restart().history(), [])
+        pair = (replace(FIRST, outcome="partial"), replace(SECOND, outcome="cancelled"))
+
+        def lead(fresh, prior):
+            self.assertEqual(fresh, pair)
+            self.assertEqual(prior["batches"], [])
+            self.assert_store_version(3)
+            return combine(fresh, prior)
+
+        self.assertEqual(self.store.wake(pair, current=self.current, decide=lead), "decided")
+        (row,) = self.restart().history()
+        self.assertEqual(row["returns"], [asdict(item) for item in pair])
+        self.restart().confirm(row["id"], combine(pair, []), tracker="issue/72", current=self.current)
+        later = replace(pair[0], notice="later", ordinal=2, outcome="finished", blocker="none")
+
+        def next_lead(fresh, prior):
+            self.assertEqual(fresh, (later,))
+            (batch,) = prior["batches"]
+            self.assertTrue(batch["confirmed"])
+            self.assertEqual(batch["returns"], [asdict(item) for item in pair])
+            return combine(fresh, prior)
+
+        self.assertEqual(
+            self.restart().wake(pair + (later, later), current=self.current, decide=next_lead),
+            "decided",
+        )
+        rows = self.restart().history()
+        self.assertEqual(len(rows), 2)
+        row = next(row for row in rows if row["returns"] == [asdict(later)])
+        self.restart().confirm(
+            row["id"], combine((later,), []), tracker="issue/66", current=self.current
+        )
+        for item in pair + (later,):
+            self.assertEqual(
+                self.restart().wake((item,), current=self.current, decide=self.unexpected), "covered"
+            )
+        self.assertEqual(len(self.restart().history()), 2)
+        self.assert_store_version(3)
+
+    def test_late_cancellation_upgrades_version(self):
+        new = replace(SCOPE, revision="b")
+        current = lambda: new
+        self.store.handover(new, current=current, evidence="Stopped caller", obligations="Audit")
+        self.assert_store_version(2)
+        report = replace(FIRST, outcome="cancelled")
+        decision = combine((report,), [])
+        bid = ParentReturns(self.path, new).accept_late(
+            report, decision, current=current, evidence="Checked source"
+        )
+        self.assert_store_version(3)
+        store = ParentReturns(self.path, new)
+        store.confirm(bid, decision, current=current, tracker="issue/66")
+        self.assertEqual(
+            store.accept_late(report, decision, current=current, evidence="Checked source"), bid
+        )
+        (row,) = ParentReturns(self.path, new).history()
+        self.assertEqual(row["returns"], [asdict(report)])
+        self.assertEqual((row["revision"], row["deciding_revision"]), ("a", "b"))
+        self.assertTrue(row["confirmed"])
+        self.assert_store_version(3)
+
+    def test_aborted_new_outcomes_roll_back_version_and_receipts(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute(
+                "CREATE TRIGGER abort_receipt BEFORE INSERT ON receipts "
+                "WHEN NEW.notice='b' BEGIN SELECT RAISE(ABORT, 'synthetic abort'); END"
+            )
+            db.commit()
+        pair = (replace(FIRST, outcome="partial"), replace(SECOND, outcome="cancelled"))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.store.wake(pair, current=self.current, decide=self.unexpected)
+        self.assert_store_version(2)
+        self.assertEqual(self.restart().history(), [])
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM receipts").fetchone()[0], 0)

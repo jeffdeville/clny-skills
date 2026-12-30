@@ -70,7 +70,7 @@ class Return:
     completed: str
 
     def __post_init__(self) -> None:
-        if self.outcome not in ("finished", "failed", "stuck"):
+        if self.outcome not in ("finished", "failed", "stuck", "partial", "cancelled"):
             raise Hold("invalid outcome")
         for field in fields(self):
             value = getattr(self, field.name)
@@ -173,7 +173,7 @@ class ParentReturns:
             connection.execute("PRAGMA synchronous=FULL")
             with connection:
                 connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-                if connection.execute("PRAGMA user_version").fetchone() != (2,):
+                if connection.execute("PRAGMA user_version").fetchone() not in ((2,), (3,)):
                     raise Hold("incompatible parent decision store")
                 row = connection.execute(
                     "SELECT scope FROM mandates ORDER BY rowid DESC LIMIT 1"
@@ -286,6 +286,10 @@ class ParentReturns:
 
     @staticmethod
     def _insert(connection, fresh, revision):
+        # Prevent an older reader from silently interpreting unsupported outcomes.
+        # The marker and the first such receipt must commit or roll back together.
+        if any(item.outcome in ("partial", "cancelled") for item in fresh):
+            connection.execute("PRAGMA user_version=3")
         bid = connection.execute(
             "INSERT INTO batches(received,revision) VALUES (?,?)", (_now(), revision)
         ).lastrowid
