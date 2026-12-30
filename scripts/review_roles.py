@@ -185,10 +185,11 @@ def report(scope, get):
     for row in result['roles']:
         payload = row['queued']
         matches = [check for check in checks
-                   if check[1:5] == (app_id, payload['name'], payload['head_sha'], payload['external_id'])]
+                   if check[1] == app_id and check[4] == payload['external_id']]
         require(len(matches) <= 1)
         if not matches:
             continue
+        require(matches[0][2:4] == (payload['name'], payload['head_sha']))
         check_id, _, _, _, _, status, conclusion = matches[0]
         state = ('favorable' if conclusion == 'success' else
                  'changes_requested' if conclusion == 'action_required' else
@@ -207,7 +208,7 @@ def summary(result):
         f"Base {scope['base']} · Head {scope['head']}",
     ]
     labels = {
-        'missing': 'No matching check. Reconcile the assignment before retrying.',
+        'missing': 'No matching check. Hold and reconcile the assignment. This report does not authorize retry.',
         'queued': 'Queued. Dispatch is unconfirmed.',
         'in_progress': 'Request sent. Awaiting the result.',
         'changes_requested': 'Changes requested. Review the findings.',

@@ -39,6 +39,7 @@ class Pages:
         self.mutate = lambda key, pr: None
         self.visibility = "PUBLIC"
         self.probes = 0
+        self.page_size = 1
 
     def __call__(self, query, variables):
         self.calls.append(query)
@@ -52,10 +53,13 @@ class Pages:
                       baseRef={"target": {"oid": "b"*40}})
             items = self.data[key]
             start = int(variables["cursor"] or 0)
-            info = dict(hasNextPage=start+1 < len(items),
-                        endCursor=str(start+1) if items else None)
-            pr[key] = dict(totalCount=len(items), nodes=deepcopy(items[start:start+1]),
+            end = min(start + self.page_size, len(items))
+            info = dict(hasNextPage=end < len(items),
+                        endCursor=str(end) if items else None)
+            pr[key] = dict(totalCount=len(items), nodes=deepcopy(items[start:end]),
                            pageInfo=info)
+            if key == "timelineItems":
+                pr[key].update(filteredCount=len(items) - start, pageCount=end - start)
             self.mutate(key, pr)
             repo["pullRequest"] = pr
         return {"data": {"repository": repo}}
@@ -113,17 +117,192 @@ class Activity(unittest.TestCase):
 
         def hidden(key, pr):
             if key == "timelineItems":
-                pr[key]["totalCount"] = 1
+                pr[key].update(totalCount=1, filteredCount=1, pageCount=1)
 
         pages.mutate = hidden
         result = pages.read()
         self.assertFalse(result["timelineItems"]["complete"])
+        self.assertFalse(result["timelineItems"]["visibleComplete"])
+        self.assertEqual(result["timelineItems"]["filteredCount"], 1)
+        self.assertEqual(result["timelineItems"]["visibleCount"], 0)
+        result["observed"] = WHEN
+        self.assertIn("0 actual, 1 expected visible, 1 overall", reader.summary(result))
         self.assertEqual(result["reviews"]["nodes"][0]["state"], "CHANGES_REQUESTED")
         with patch.object(reader, "read_reviews", return_value=result):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 self.assertEqual(reader.main([REPO, "7", "--json"]), 2)
             self.assertFalse(json.loads(out.getvalue())["timelineItems"]["complete"])
+
+    def test_counts_are_selected_only_on_unfiltered_timeline(self):
+        pages = Pages()
+        pages.read()
+        for query in pages.calls:
+            timeline = "timelineItems(" in query
+            self.assertEqual("filteredCount" in query, timeline)
+            self.assertEqual("pageCount" in query, timeline)
+            self.assertNotIn("itemTypes", query)
+            self.assertNotIn("body", query)
+            self.assertNotIn("mutation", query)
+
+    def test_eight_overall_seven_visible_is_success_with_history_warning(self):
+        for size in (3, 100):
+            with self.subTest(page_size=size):
+                pages = Pages(timelineItems=[event(i) for i in range(7)],
+                              reviews=[review()],
+                              reviewThreads=[dict(id="t", isResolved=True, isOutdated=False)])
+                pages.page_size = size
+                evidence = []
+
+                def gap(key, pr):
+                    if key == "timelineItems":
+                        page = pr[key]
+                        page["totalCount"] = 8
+                        evidence.append((page["filteredCount"], page["pageCount"]))
+
+                pages.mutate = gap
+                result = pages.read()
+                expected = [(7, 3), (4, 3), (1, 1)] if size == 3 else [(7, 7)]
+                self.assertEqual(evidence, expected * 2)
+                history = result["timelineItems"]
+                self.assertFalse(history["complete"])
+                self.assertTrue(history["visibleComplete"])
+                self.assertEqual(history["filteredCount"], 7)
+                self.assertEqual(history["visibleCount"], 7)
+                self.assertEqual(result["reviews"]["totalCount"], 1)
+                self.assertEqual(result["reviewThreads"]["totalCount"], 1)
+                for flags in ([], ["--json"]):
+                    out = io.StringIO()
+                    with patch.object(reader, "read_reviews", return_value=deepcopy(result)):
+                        with contextlib.redirect_stdout(out):
+                            self.assertEqual(reader.main([REPO, "7"] + flags), 0)
+                    if flags:
+                        report = json.loads(out.getvalue())
+                        self.assertFalse(report["timelineItems"]["complete"])
+                        self.assertTrue(report["timelineItems"]["visibleComplete"])
+                        self.assertEqual(report["timelineItems"]["filteredCount"], 7)
+                        self.assertNotIn("_countEvidence", report["timelineItems"])
+                    else:
+                        self.assertIn("Incomplete request history", out.getvalue())
+                        self.assertIn("7 actual, 7 expected visible, 8 overall", out.getvalue())
+                        self.assertIn("Provider and merge eligibility unchecked", out.getvalue())
+
+    def test_zero_visible_positive_total_is_success_with_warning(self):
+        pages = Pages(reviews=[review()])
+
+        def gap(key, pr):
+            if key == "timelineItems":
+                pr[key]["totalCount"] = 8
+
+        pages.mutate = gap
+        result = pages.read()
+        history = result["timelineItems"]
+        self.assertTrue(history["visibleComplete"])
+        self.assertFalse(history["complete"])
+        self.assertEqual(history["filteredCount"], 0)
+        out = io.StringIO()
+        with patch.object(reader, "read_reviews", return_value=result):
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(reader.main([REPO, "7"]), 0)
+        self.assertIn("Incomplete request history", out.getvalue())
+        self.assertIn("0 actual, 0 expected visible, 8 overall", out.getvalue())
+
+    def test_terminal_visible_shortages_keep_other_lists(self):
+        for sliced in (0, 1):
+            with self.subTest(pageCount=sliced):
+                pages = Pages(reviews=[review()],
+                              reviewRequests=[dict(id="r", requestedReviewer=TEAM)],
+                              reviewThreads=[dict(id="t", isResolved=False, isOutdated=False)])
+
+                def shortage(key, pr):
+                    if key == "timelineItems":
+                        pr[key].update(totalCount=8, filteredCount=1, pageCount=sliced)
+
+                pages.mutate = shortage
+                result = pages.read()
+                self.assertFalse(result["timelineItems"]["visibleComplete"])
+                for key in ("reviews", "reviewRequests", "reviewThreads"):
+                    self.assertEqual(len(result[key]["nodes"]), 1)
+                for flags in ([], ["--json"]):
+                    out = io.StringIO()
+                    with patch.object(reader, "read_reviews", return_value=deepcopy(result)):
+                        with contextlib.redirect_stdout(out):
+                            self.assertEqual(reader.main([REPO, "7"] + flags), 2)
+                    if flags:
+                        self.assertFalse(json.loads(out.getvalue())["timelineItems"]["visibleComplete"])
+                    else:
+                        self.assertIn("0 actual, 1 expected visible, 8 overall", out.getvalue())
+
+    def test_malformed_timeline_counts_exit_one(self):
+        cases = [(field, value) for field in ("totalCount", "filteredCount", "pageCount")
+                 for value in (True, -1, 1.0, "1", None)]
+        cases += [("filteredCount", 2), ("pageCount", 2), ("pageCount", 101),
+                  ("pageCount", 0)]
+        for field, value in cases:
+            with self.subTest(field=field, value=value):
+                pages = Pages(timelineItems=[event(1)])
+
+                def malformed(key, pr):
+                    if key == "timelineItems":
+                        pr[key][field] = value
+
+                pages.mutate = malformed
+                real_read_reviews = reader.read_reviews
+                with patch.object(reader, "read_reviews",
+                                  side_effect=lambda repository, number: real_read_reviews(
+                                      repository, number, fetch=pages)):
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        self.assertEqual(reader.main([REPO, "7", "--json"]), 1)
+
+    def test_later_page_count_drift_in_either_read_is_rejected(self):
+        for read_number in (1, 2):
+            for field in ("totalCount", "filteredCount"):
+                with self.subTest(read=read_number, field=field):
+                    pages = Pages(timelineItems=[event(i) for i in range(7)])
+                    pages.page_size = 3
+
+                    def drift(key, pr):
+                        if key == "timelineItems":
+                            page = pr[key]
+                            page["totalCount"] = 8
+                            if pages.probes == read_number and page["pageInfo"]["endCursor"] == "6":
+                                page[field] += 1
+
+                    pages.mutate = drift
+                    with self.assertRaises(reader.Hold):
+                        pages.read()
+
+    def test_changed_page_count_evidence_between_reads_is_rejected(self):
+        pages = Pages(timelineItems=[event(1)])
+
+        def drift(key, pr):
+            if key == "timelineItems":
+                pr[key].update(totalCount=2, filteredCount=2,
+                               pageCount=pages.probes)
+
+        pages.mutate = drift
+        with self.assertRaises(reader.Hold) as raised:
+            pages.read()
+        self.assertEqual(str(raised.exception), reader.DISAGREEMENT)
+
+    def test_invalid_timeline_cursor_and_next_page_are_rejected(self):
+        for change in ("repeated", "missing", "next"):
+            with self.subTest(change=change):
+                pages = Pages(timelineItems=[event(1), event(2)])
+
+                def invalid(key, pr):
+                    if key == "timelineItems":
+                        info = pr[key]["pageInfo"]
+                        if change == "repeated":
+                            info["endCursor"] = "1"
+                        elif change == "missing":
+                            info["endCursor"] = None
+                        else:
+                            info["hasNextPage"] = True
+
+                pages.mutate = invalid
+                with self.assertRaises(reader.Hold):
+                    pages.read()
 
     def test_no_reviews_is_distinct_from_inaccessible_data(self):
         self.assertEqual(Pages().read()["reviews"]["totalCount"], 0)

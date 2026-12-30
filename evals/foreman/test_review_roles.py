@@ -15,6 +15,27 @@ from scripts import review_roles as reader
 
 
 class ProjectSelection(unittest.TestCase):
+    def test_each_draft_handoff_path_selects_integrity_and_its_guide(self):
+        root = Path(__file__).resolve().parents[2]
+        policy = reader.decode((root / reader.POLICY).read_bytes())
+        guide = "docs/engineering/draft-handoff.md"
+        for path in ["scripts/draft_handoff.py", guide]:
+            with self.subTest(path=path):
+                selected, _, unassigned, documents = reader.brief.select_roles(policy, [path])
+                self.assertIn("Review integrity", [role["role"] for role in selected])
+                integrity, = [role for role in selected if role["role"] == "Review integrity"]
+                self.assertEqual(integrity["matched"], [path])
+                self.assertIn(guide, integrity["guides"])
+                self.assertIn(guide, documents)
+                self.assertEqual(unassigned, [])
+
+    def test_project_policy_pins_the_actual_repository_map(self):
+        root = Path(__file__).resolve().parents[2]
+        policy = reader.decode((root / reader.POLICY).read_bytes())
+        map_blob = subprocess.check_output(
+            ["git", "hash-object", "--", policy["map"]], cwd=root, text=True).strip()
+        self.assertEqual(policy["map_blob"], map_blob)
+
     def test_catalog_or_packaged_release_always_selects_installation_review(self):
         root = Path(__file__).resolve().parents[2]
         policy = reader.decode((root / reader.POLICY).read_bytes())
@@ -216,6 +237,52 @@ class ReviewRoles(unittest.TestCase):
         self.checks.append(dict(self.checks[0], id=9))
         with self.assertRaises(reader.brief.Invalid):
             self.invoke(0)
+
+    def test_authoritative_id_with_wrong_name_or_head_stops_the_report(self):
+        self.approve()
+        original = self.checks[0].copy()
+        for change in [dict(name="Colony / Wrong role"), dict(head_sha="f" * 40)]:
+            with self.subTest(change=change):
+                self.checks[0] = dict(original, **change)
+                with self.assertRaises(reader.brief.Invalid):
+                    self.invoke(0)
+
+    def test_duplicate_authoritative_id_stops_even_with_one_exact_match(self):
+        self.approve()
+        original = self.checks[0].copy()
+        for change in [dict(name="Colony / Wrong role"), dict(head_sha="f" * 40)]:
+            with self.subTest(change=change):
+                self.checks[2:] = [dict(original, id=9, **change)]
+                with self.assertRaises(reader.brief.Invalid):
+                    self.invoke(0)
+
+    def test_unrelated_id_is_missing_and_exact_generated_id_is_favorable(self):
+        self.approve()
+        generated = self.checks[0]["external_id"]
+        self.assertTrue(generated.startswith("clny-v1-"))
+        self.checks[0]["external_id"] = "unrelated-assignment"
+        row = self.invoke(1)["roles"][0]
+        self.assertEqual(row["state"], "missing")
+        self.assertIsNone(row["id"])
+        self.checks[0]["external_id"] = generated
+        row = self.invoke(0)["roles"][0]
+        self.assertEqual(row["state"], "favorable")
+        self.assertEqual(row["id"], self.checks[0]["id"])
+
+    def test_legacy_supervised_id_remains_historical(self):
+        self.approve()
+        generated = self.checks[0]["external_id"]
+        legacy = "clny-supervised-" + generated.removeprefix("clny-v1-")
+        self.checks[0]["external_id"] = legacy
+        row = self.invoke(1)["roles"][0]
+        self.assertEqual(row["state"], "missing")
+        self.assertIsNone(row["id"])
+        self.assertEqual(row["queued"]["external_id"], generated)
+        self.assertEqual(self.checks[0]["external_id"], legacy)
+        self.checks.append(dict(self.checks[0], id=9, external_id=generated))
+        row = self.invoke(0)["roles"][0]
+        self.assertEqual(row["state"], "favorable")
+        self.assertEqual(row["id"], 9)
 
     def test_policy_in_the_pr_cannot_remove_a_reviewer(self):
         self.policy.write_text("{}")

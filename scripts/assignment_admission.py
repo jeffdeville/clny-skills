@@ -376,6 +376,14 @@ class Admission:
                 reconciled=reconciled,
             )
 
+    def check_active(self, *, expected: int) -> None:
+        """Check the control cutoff without waiting or invoking review callbacks."""
+        number(expected, 0)
+        with self._transaction(timeout=0.0) as db:
+            scope = db.execute("SELECT version, paused FROM scope").fetchone()
+            if scope["version"] != expected or scope["paused"]:
+                raise Hold("Control changed or paused")
+
     def inspect(self) -> dict:
         # Wait briefly behind an unrelated launch. Keep the same lock order
         # with pending controls and never repeat an operation on contention.

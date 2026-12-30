@@ -12,6 +12,8 @@
         "scripts/review_roles.py",
         "scripts/github_reviews.py",
         "scripts/compare_review.py",
+        "scripts/draft_handoff.py",
+        "docs/engineering/draft-handoff.md",
         "scripts/specialist_brief.py",
         "scripts/history_coverage.py",
         ".github/workflows/review-activity.yml",
@@ -27,6 +29,7 @@
         "scripts/github_threads.py"
       ],
       "guides": [
+        "docs/engineering/draft-handoff.md",
         "docs/engineering/review-comparison.md",
         "docs/engineering/github-reviews.md",
         "docs/engineering/specialist-briefs.md",
@@ -93,5 +96,5 @@
       ]
     }
   ],
-  "map_blob": "d0315316779b0db555d7ef3076a9518272804d9e"
+  "map_blob": "6d1e5c83b8240a4eedba050b8b85e39b4b2e5ffe"
 }
