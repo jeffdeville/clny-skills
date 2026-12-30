@@ -10,7 +10,12 @@ This is a library for supervised work in a checkout. It does not change Brood or
 
 Use `completed` for the time the report was completed. A partial report leaves work open. Give the next result a new notice and ordinal in the same attempt. A cancellation report records what was cancelled and why. Neither report proves a process stopped or authorizes a retry. Reconcile conflicting outcomes against the assignment and runner before acting. A later report after a change of authority still belongs to the original assignment.
 
-If a late report arrives between reservation and admission, the original lead lacks that evidence. The store leaves the call marked `not_started` even if the late report has already been confirmed. Reconcile the affected decision with the complete history. Once a call is admitted, new reports cannot prevent it. Recheck the current history, owner controls and active authority before acting on any response.
+A cancellation can arrive while the lead is preparing to read other reports. Check which instructions apply.
+
+- **Earlier instructions.** If the supervisor commits a newly discovered report with `accept_late` between reservation and admission, the waiting call stays `not_started`. Confirming that late report does not release the call.
+- **Current instructions.** A second `wake` with a cancellation can raise `Hold` because a batch is pending. That cancellation remains in the journal. The first call can still run. The supervisor must stop follow-up work, check the journal for held deliveries and reconcile them with the response before acting.
+
+After admission the store cannot recall the call. Recheck the journal, owner controls and authority before publishing a decision or starting work.
 
 Use this check when the lead first considers the results, including queued ones, and before paying for another automatic response. A transcript alone cannot establish what triggered a turn. Stock Brood at [3b9c2f7](https://github.com/dextermiguel/brood/blob/3b9c2f7f818fe00e18b3a68e18c2c120fdfc582a/server/lib/brood/server/conversation.ex#L1564-L1598) records inbox IDs separately. If the trigger, journal or source is uncertain, stop and investigate. Route ordinary user requests and tool continuations separately.
 
@@ -26,7 +31,9 @@ scope = Scope(project="example/project", run="delivery-1", path=(1, 2),
 store = ParentReturns.create(private_directory / "parent.db", scope)  # once
 ```
 
-On restart open `ParentReturns(path, scope)` and inspect `store.history()`. Never initialize a replacement for a missing receipt. Reconcile the journal against **all** the records, including any notices that arrived while a batch waited for a decision. Preserve unprocessed returns in the source journal until confirmed.
+On every restart, reopen the same file with `store = ParentReturns(path, scope)`. Read `snapshot = store.context()` before deciding what to do. Check both `snapshot["handovers"]` for outstanding obligations and `snapshot["batches"]` for reports and decisions. A lead may owe a follow-up even when `store.history()` returns no batches. A repeated delivery may skip the lead entirely.
+
+Reconcile the snapshot with the source journal, including held deliveries and notices received while a batch waited for a decision. Preserve unprocessed returns there until confirmed. Never initialize a replacement for a missing receipt.
 
 1. Call `store.wake(returns, current=current, decide=lead)` with a tuple of verified [Return records](../../scripts/parent_returns.py). The supervisor's fast local `current()` must return the live scope or `None` when paused or uncertain. It can run under a database lock. Recheck authorization before each external effect.
 2. The store reserves new results before calling `lead(fresh, prior_history)` outside the lock. The trusted local adapter sees the effective decisions, reports and mandates under `prior_history["batches"]` and `prior_history["handovers"]`. The lead returns one Decision listing every fresh notice exactly once, the action, reason, outstanding obligations and next step. Keep evidence references in the reason. Before returning, the adapter must durably save the original response, even a malformed one, in a private receipt keyed by the exact parent, revision, source set and attempt. Keep the receipt available to the next supervisor. The library cannot preserve a callback response if a handover, validation failure or storage error prevents the write. Never dispatch follow-up work inside this callback.
@@ -55,9 +62,12 @@ For a conflicting return, check the journal and source attempt independently. If
 
 ## When the owner changes instructions
 
-Stop the old caller and verify the new authority. Reconcile the source journal against all prior batches. Account for missing answers, costs, contrary evidence and obligations. For a report first seen after handover, verify its original assignment. Even if its evidence is still useful, it cannot authorize new work. Call `store.accept_late(report, decision, current=current, evidence=reference)` under the new mandate for each such report. This saves the prior evidence with the current supervisor’s disposition and obligations without a provider call. Confirm that batch as above before resubmitting the mixed delivery. For a previously reserved or corrected result, inspect history and use the recovery steps instead of repeating late intake. Never relabel a stale report as new.
+1. Stop the old caller and verify the new authority. Compare the journal with both parts of `store.context()`. Account for missing answers, costs, contrary evidence and obligations.
+2. With the old handle call `store.handover(new_scope, current=current, evidence=reference, obligations=remaining)`. Use a fresh revision and a live check returning the new scope. Old handles stop working.
+3. Reopen the same file with `store = ParentReturns(path, new_scope)` and check both parts of `store.context()` again. Confirmed reports stay covered. For a previously reserved or corrected result, use the recovery steps above. Unresolved batches block new calls.
+4. For each previously unseen report from an earlier revision, verify the original assignment. Call `store.accept_late(report, decision, current=current, evidence=reference)` under the new instructions. This records the supervisor’s decision and obligations without a provider call. Confirm the batch before resubmitting a mixed delivery. Use the regular wake procedure for reports from the current revision.
 
-With the old handle call `store.handover(new_scope, current=current, evidence=reference, obligations=remaining)`. Use a fresh revision and a live check returning the new scope. Reopen the same file under that scope. Old handles stop working. Confirmed reports stay covered. Unresolved batches still block new calls until resolved and confirmed. A new supervisor can verify the original record and confirm a previous decision. This documents history only. Recheck any proposed follow-up under the current mandate.
+A new supervisor can verify and confirm a previous decision. Confirmation records history. Check each proposed follow-up under the current instructions before acting.
 
 Child attempt numbers must stay unique for that child across revisions. Use the assigned attempt and result number even after restart. Hold if the source cannot guarantee this. Local reservations cannot make a provider call, an owner edit and a tracker write atomic.
 
