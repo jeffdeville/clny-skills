@@ -64,6 +64,8 @@ The scope map above adopts the repository's tracked guides at the revision under
 
 [Checking a supervised research round](research-rounds.md) explains how to compare competing issue branches within a shared allowance and verify which work overlapped.
 
+[Match child reports to the right lead](child-delivery.md) before asking a parent to act on Brood deliveries.
+
 [Check gaps in project history](history-coverage.md) before drawing conclusions from recorded assignments.
 
 ## Work carried forward
