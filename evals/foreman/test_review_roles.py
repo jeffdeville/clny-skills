@@ -14,6 +14,18 @@ from unittest.mock import patch
 from scripts import review_roles as reader
 
 
+class ProjectSelection(unittest.TestCase):
+    def test_dispatch_rules_select_their_reviewer_and_travel_with_the_brief(self):
+        root = Path(__file__).resolve().parents[2]
+        policy = reader.decode((root / reader.POLICY).read_bytes())
+        guide = "docs/engineering/review-roles.md"
+        selected, _, _, documents = reader.brief.select_roles(policy, [guide])
+        integrity = [r for r in selected if r["role"] == "Review integrity"]
+        self.assertEqual(len(integrity), 1)
+        self.assertIn(guide, integrity[0]["guides"])
+        self.assertIn(guide, documents)
+
+
 class ReviewRoles(unittest.TestCase):
     def setUp(self):
         work = tempfile.TemporaryDirectory()

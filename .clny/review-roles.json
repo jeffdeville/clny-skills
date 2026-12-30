@@ -17,13 +17,15 @@
         ".github/workflows/review-activity.yml",
         "docs/engineering/github-reviews.md",
         "docs/engineering/specialist-briefs.md",
-        "docs/engineering/review-comparison.md"
+        "docs/engineering/review-comparison.md",
+        "docs/engineering/review-roles.md"
       ],
       "guides": [
         "docs/engineering/review-comparison.md",
         "docs/engineering/github-reviews.md",
         "docs/engineering/specialist-briefs.md",
-        "skills/clny-configure/references/guides/architecture/guide.md"
+        "skills/clny-configure/references/guides/architecture/guide.md",
+        "docs/engineering/review-roles.md"
       ]
     },
     {
