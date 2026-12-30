@@ -1,4 +1,4 @@
-"""Gate supervised parent decisions on independently cleared, current child reports.
+"""Gate supervised parent decisions on current child reports and verified worker exits.
 
 One trusted supervisor must serialize the entire operation per parent and use this
 exclusive decision route. It independently verifies the durable journal, complete
@@ -59,6 +59,24 @@ def history_ref(store: ParentReturns) -> str:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ExitSummary:
+    """Approved account for a lead deciding an exit without the worker's transcript."""
+
+    last_notice: str
+    evidence: str
+    contrary: str
+    cost: str
+    blocker: str
+    remaining: str
+    proposed: str
+
+    def __post_init__(self) -> None:
+        for value in (self.last_notice, self.evidence, self.contrary, self.cost,
+                      self.blocker, self.remaining, self.proposed):
+            _text(value)
+
+
+@dataclass(frozen=True, kw_only=True)
 class Launch:
     attempt: str
     sender: str
@@ -70,8 +88,12 @@ class Launch:
     # Private attestation: no prior response anywhere, including mixed turns,
     # external rescue and uncertain effects. Required only for a new exit.
     exit_unanswered: str | None = None
+    exit_summary: ExitSummary | None = None
 
     def __post_init__(self) -> None:
+        if self.exit_summary is not None:
+            _require(type(self.exit_summary) is ExitSummary)
+            self.exit_summary.__post_init__()
         if self.exit_unanswered is not None:
             _text(self.exit_unanswered)
         for value in (self.attempt, self.sender, self.native):
@@ -149,6 +171,7 @@ class Settlement:
     last_notice: str
     outcome: str
     exit_notice: str | None = None
+    summary: ExitSummary | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -425,17 +448,42 @@ def _eligible_exits(clearance: Clearance, saved: dict, reports: tuple[Return, ..
             _require(observed.get(key) == existing[key])
     excluded = {(r.child, r.attempt) for r in clearance.excluded}
     launches = {launch.attempt: launch for launch in clearance.launches}
-    unanswered = {(a.grant.path[-1][0], a.attempt) for a in clearance.window.assignments
-                  if launches[a.grant.attempt].exit_unanswered is not None}
+    by_attempt = {(a.grant.path[-1][0], a.attempt): launches[a.grant.attempt]
+                  for a in clearance.window.assignments}
+    last = {(r.child, r.attempt): r.notice for r in reports}
     eligible = []
     for item in verified:
         key = item.child, item.attempt
         if item.notice in saved:
             _require(saved[item.notice] == asdict(item))
         if with_exits and key not in excluded:
-            _require(key in existing or key in unanswered)
+            if key not in existing:
+                launch = by_attempt[key]
+                _require(launch.exit_unanswered is not None)
+                _require(launch.exit_summary is not None and launch.exit_summary.last_notice == last[key])
             eligible.append(item)
     return tuple(eligible)
+
+
+def _settlements(window: issue_handoff.Window, launches: tuple[Launch, ...], snapshot: dict,
+                 observations: tuple[Return, ...], fresh: tuple[Return, ...]) -> tuple[Settlement, ...]:
+    exits = {(r.child, r.attempt): r.notice for r in observations}
+    due = {r.notice for r in fresh if r.is_exit}
+    by_launch = {launch.attempt: launch for launch in launches}
+    result = []
+    for assignment in window.assignments:
+        dispatch = assignment.grant.attempt
+        row = snapshot[dispatch]
+        if row["settled"] is None:
+            continue
+        child = assignment.grant.path[-1][0]
+        notice = exits.get((child, assignment.attempt))
+        result.append(Settlement(
+            child=child, attempt=assignment.attempt, last_notice=assignment.notices[-1],
+            outcome=row["outcome"], exit_notice=notice,
+            summary=by_launch[dispatch].exit_summary if notice in due else None,
+        ))
+    return tuple(result)
 
 
 def wake_with_exits(*, admission: Admission, store: ParentReturns,
@@ -508,15 +556,8 @@ def _wake_current(*, with_exits: bool, admission: Admission, store: ParentReturn
             _require(prior.scope == window.scope and prior.obligations == window.obligations)
             _require(fresh == expected_fresh and bool(fresh))
             # Only fresh current bodies cross the lead boundary.
-            settlements = tuple(
-                Settlement(child=a.grant.path[-1][0], attempt=a.attempt, last_notice=a.notices[-1],
-                           outcome=admission_snapshot[a.grant.attempt]["outcome"],
-                           exit_notice=next((r.notice for r in observations
-                                             if (r.child, r.attempt) ==
-                                             (a.grant.path[-1][0], a.attempt)), None))
-                for a in projected.assignments
-                if admission_snapshot[a.grant.attempt]["settled"] is not None
-            )
+            settlements = _settlements(projected, clearance.launches, admission_snapshot,
+                                       observations, fresh)
             active = tuple(
                 ActiveAssignment(child=a.grant.path[-1][0], attempt=a.attempt,
                                  last_notice=a.notices[-1])

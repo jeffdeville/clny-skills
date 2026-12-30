@@ -10,7 +10,9 @@ import unittest
 
 from evals.foreman.test_issue_handoff import SCOPE, reports_due
 from scripts.assignment_admission import Admission
-from scripts.current_reports import Clearance, EarlierDecision, Exclusion, Launch, history_ref, wake_current, wake_with_exits
+from scripts.current_reports import (
+    Clearance, EarlierDecision, Exclusion, ExitSummary, Launch, history_ref, wake_current, wake_with_exits,
+)
 from scripts.issue_handoff import collect
 from scripts.parent_returns import Decision, Hold, ParentReturns
 
@@ -700,6 +702,12 @@ class CurrentReports(unittest.TestCase):
         self.assertEqual(original.outcome, last)
         self.assertEqual(self.admission.inspect()["attempts"][0]["outcome"], exit_status)
 
+    @staticmethod
+    def exit_summary(last_notice):
+        return ExitSummary(last_notice=last_notice, evidence="receipt in issue 501",
+                           contrary="weak sample", cost="unknown", blocker="worker stopped",
+                           remaining="check the missing invoice", proposed="ask accounting")
+
     def stopped_after_progress(self, *outcomes, exit_outcome="cancelled"):
         active = self.prepare((501, list(outcomes)), settle=False)
         launch, = active.launches
@@ -710,7 +718,8 @@ class CurrentReports(unittest.TestCase):
                               stopped=True, reconciled=True, outcome=exit_outcome,
                               cost="private price", evidence="private receipt")
         stopped = replace(launch, no_final_message="private journal check",
-                          exit_unanswered="private review of prior effects")
+                          exit_unanswered="private review of prior effects",
+                          exit_summary=self.exit_summary(active.window.assignments[0].notices[-1]))
         return replace(active, launches=(stopped,), previous=self.history(), history=history_ref(self.store))
 
     def check_exits(self, approval, *, decide=None, authorized=None):
@@ -730,6 +739,9 @@ class CurrentReports(unittest.TestCase):
         self.assertTrue(observation.is_exit)
         self.assertEqual((observation.child, observation.attempt, observation.outcome), (501, 2, "cancelled"))
         self.assertNotEqual(observation.notice, "501-1")
+        settlement, = self.briefs[-1].settlements
+        self.assertEqual(settlement.summary, self.exit_summary("501-1"))
+        self.assertNotIn("receipt present", repr((observation, self.briefs[-1])))
         self.assertEqual(response["decision"]["notices"], [observation.notice])
         public = repr((observation, self.briefs[-1]))
         for secret in ("private price", "private receipt", "private review", "private journal"):
@@ -742,6 +754,42 @@ class CurrentReports(unittest.TestCase):
         replay = replace(stopped, previous=self.history(), history=history_ref(self.store))
         self.assertEqual(self.check_exits(replay), "covered")
         self.assertEqual(len(self.calls), 2)
+
+    def test_fresh_lead_gets_the_approved_account_once_even_when_launch_order_differs(self):
+        stopped = self.stopped_after_progress("partial", "stuck")
+        sibling = self.prepare((502, ["finished"]))
+        both = replace(sibling, launches=sibling.launches + stopped.launches,
+                       window=reports_due((501, ["partial", "stuck"]), (502, ["finished"])))
+
+        def respond(fresh, brief):
+            observation, = (item for item in fresh if item.is_exit)
+            settled, = (s for s in brief.settlements if s.exit_notice == observation.notice)
+            account = settled.summary
+            return replace(self.lead(fresh, brief), reason=account.contrary,
+                           obligations=account.remaining, follow_up=account.proposed)
+
+        self.assertEqual(self.check_exits(both, decide=respond), "decided")
+        self.confirm()
+        decision = self.store.history()[-1]["decision"]
+        self.assertEqual((decision["reason"], decision["obligations"], decision["follow_up"]),
+                         ("weak sample", "check the missing invoice", "ask accounting"))
+        later = self.prepare((503, ["finished"]))
+        again = replace(later, launches=stopped.launches + later.launches,
+                        window=reports_due((501, ["partial", "stuck"]), (503, ["finished"])))
+        self.assertEqual(self.check_exits(again), "decided")
+        self.assertTrue(all(s.summary is None for s in self.briefs[-1].settlements))
+
+    def test_missing_crossed_or_withdrawn_exit_evidence_holds_before_the_call(self):
+        stopped = self.stopped_after_progress("partial", "stuck")
+        launch, = stopped.launches
+        for summary in (None, self.exit_summary("501-1")):
+            with self.assertRaises(Hold):
+                self.check_exits(replace(stopped, launches=(replace(launch, exit_summary=summary),)))
+        revised = replace(launch, exit_summary=replace(launch.exit_summary, cost="revised"))
+        with self.assertRaises(Hold):
+            self.check_exits(stopped, authorized=lambda: replace(stopped, launches=(revised,)))
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(len(self.store.history()), 1)
 
     def test_an_exit_with_an_uncertain_response_is_never_retried(self):
         stopped = self.stopped_after_progress("stuck", exit_outcome="failed")
@@ -813,7 +861,8 @@ class CurrentReports(unittest.TestCase):
         stopped = self.stopped_after_progress("partial")
         self.check_exits(stopped)
         self.confirm()
-        launch = replace(stopped.launches[0], exit_unanswered=None, no_final_message="second verification")
+        launch = replace(stopped.launches[0], exit_unanswered=None, no_final_message="second verification",
+                         exit_summary=None)
         again = replace(stopped, launches=(launch,), previous=self.history(), history=history_ref(self.store))
         self.assertEqual(self.check_exits(again), "covered")
         later = collect(window=reports_due((501, ["partial", "cancelled"])))[-1]
@@ -831,7 +880,7 @@ class CurrentReports(unittest.TestCase):
     def test_exit_and_new_progress_commit_together_and_later_progress_keeps_version_four(self):
         original = self.prepare((501, ["stuck"]), settle=False)
         launch = replace(original.launches[0], no_final_message="reconciled",
-                         exit_unanswered="no prior response")
+                         exit_unanswered="no prior response", exit_summary=self.exit_summary("501-1"))
         self.admission.settle(original.window.assignments[0].grant, native=launch.native,
                               outcome="failed", cost="unknown", evidence="verified", stopped=True,
                               reconciled=True)

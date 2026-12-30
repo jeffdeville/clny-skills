@@ -10,7 +10,7 @@ This is a library for supervised work in a checkout. It does not change Brood or
 
 Use `completed` for the time the report was completed. A partial report leaves work open. Give the next result a new notice and ordinal in the same attempt. A cancellation report records what was cancelled and why. Neither report proves a process stopped or authorizes a retry. Reconcile conflicting outcomes against the assignment and runner before acting. A later report after a change of authority still belongs to the original assignment.
 
-A cancellation can arrive while the lead is preparing to read other reports. Check which instructions apply.
+A cancellation can arrive while the lead is preparing to read other reports. First check for [a recorded exit](#a-message-turns-up-after-a-recorded-exit). If there is none, check which instructions apply.
 
 - **Earlier instructions.** If the supervisor commits a newly discovered report with `accept_late` between reservation and admission, the waiting call stays `not_started`. Confirming that late report does not release the call.
 - **Current instructions.** A second `wake` with a cancellation can raise `Hold` because a batch is pending. That cancellation remains in the journal. The first call can still run. The supervisor must stop follow-up work, check the journal for held deliveries and reconcile them with the response before acting.
@@ -65,11 +65,20 @@ For a conflicting return, check the journal and source attempt independently. If
 1. Stop the old caller and verify the new authority. Compare the journal with both parts of `store.context()`. Account for missing answers, costs, contrary evidence and obligations.
 2. With the old handle call `store.handover(new_scope, current=current, evidence=reference, obligations=remaining)`. Use a fresh revision and a live check returning the new scope. Old handles stop working.
 3. Reopen the same file with `store = ParentReturns(path, new_scope)` and check both parts of `store.context()` again. Confirmed reports stay covered. For a previously reserved or corrected result, use the recovery steps above. Unresolved batches block new calls.
-4. For each previously unseen report from an earlier revision, verify the original assignment. Call `store.accept_late(report, decision, current=current, evidence=reference)` under the new instructions. This records the supervisor’s decision and obligations without a provider call. Confirm the batch before resubmitting a mixed delivery. For reports under the current parent revision, recheck the children with [the supervised route](child-delivery.md#which-answers-can-the-lead-still-use).
+4. For each previously unseen report from an earlier revision, verify the original assignment. For a new message after a recorded exit, follow [the conflict procedure](#a-message-turns-up-after-a-recorded-exit) instead. Otherwise call `store.accept_late(report, decision, current=current, evidence=reference)` under the new instructions. This records the supervisor’s decision and obligations without a provider call. Confirm the batch before resubmitting a mixed delivery. For reports under the current parent revision, recheck the children with [the supervised route](child-delivery.md#which-answers-can-the-lead-still-use).
 
 A new supervisor can verify and confirm a previous decision. Confirmation records history. Check each proposed follow-up under the current instructions before acting.
 
 Child attempt numbers must stay unique for that child across revisions. Use the assigned attempt and result number even after restart. Hold if the source cannot guarantee this. Local reservations cannot make a provider call, an owner edit and a tracker write atomic.
+
+### A message turns up after a recorded exit
+
+An investigator’s final answer turns up after the lead has acted on evidence that no answer arrived. Even if both outcomes say “failed”, that message may change what the lead would have decided.
+
+1. Stop affected actions. Record the disputed message in the private supervisor journal and add its reference to [pending late work](foreman-decisions.md#when-evidence-arrives-after-closure-or-a-change-of-instructions). Verify the original sender, identity and attempt. A proven duplicate of an existing message follows the existing duplicate procedure.
+2. For a genuinely new message after a recorded exit, preserve it separately under **any** revision, including an open mandate. Do not use `accept_late`, an ordinary wake, a new attempt number or a replay to force the message into the store. Keep the original exit and decision intact. Reconcile existing reservations first.
+3. Ask the responsible authority under the current mandate for a verified disposition. In the private journal bind the disposition to the exact message, exit, affected decisions and their latest revisions. Record who decided, when, what effects and costs occurred, which obligations remain, any corrective action and the confirmed tracker and parent receipts. Keep sensitive details private. Escalate a change of scope to the owner.
+4. Only after an independent check of that disposition, evidence, receipts and current authority may the supervisor remove the reference from `pending_late`. An unresolved dispute blocks new decisions under this parent. Recheck corrections. Separately authorized work outside this hold can continue.
 
 ### Reading a history that includes worker exits
 

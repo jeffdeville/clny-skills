@@ -38,6 +38,8 @@ Call `check_history(active=active, history=history)` before returning a decision
 
 ## When evidence arrives after closure or a change of instructions
 
+First check for a [new message after a recorded exit](parent-returns.md#a-message-turns-up-after-a-recorded-exit). For that conflict, follow the private disposition procedure instead of steps 1–4 below. Keep the disputed notice in `pending_late` until independently reconciled. This exception also applies while a mandate is still open.
+
 Freeze the ordinary decision history through the closing decision or the last decision before a transition. Keep an immutable reference to that exact sequence, including corrections, in the transition evidence. Verify that reference during recovery. A report that arrives later cannot change the evidence the lead had at the time. Never append it to the old history or use that old mandate to authorize work.
 
 1. Record the notice as outstanding in the private journal before doing more work. Verify the original assignment, attempt, issue, chronology and notice against the journal and the [parent store](parent-returns.md#when-the-owner-changes-instructions). Reconcile duplicates, conflicts and any earlier reservation first. For an earlier reservation, verify the entire original batch. If the lead returned a usable answer, verify the original decision and use `resolve` with the recovered basis. If the caller stopped without an answer or never started, have the supervisor answer **every notice together** using the late record below. Use `resolve` with the supervisor basis and that batch ID. Never split a reservation into individual `accept_late` calls. Preserve the original basis and keep a supervisor’s answer distinct from a lead’s decision.
