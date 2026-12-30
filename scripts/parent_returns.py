@@ -147,7 +147,7 @@ class ParentReturns:
                     payload TEXT NOT NULL, batch INTEGER NOT NULL REFERENCES batches(id),
                     UNIQUE(child, attempt, ordinal))""")
                 connection.execute("CREATE INDEX by_batch ON receipts(batch)")
-                connection.execute("PRAGMA user_version=1")
+                connection.execute("PRAGMA user_version=2")
         finally:
             connection.close()
         return cls(path, scope)
@@ -173,7 +173,7 @@ class ParentReturns:
             connection.execute("PRAGMA synchronous=FULL")
             with connection:
                 connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-                if connection.execute("PRAGMA user_version").fetchone() != (1,):
+                if connection.execute("PRAGMA user_version").fetchone() != (2,):
                     raise Hold("incompatible parent decision store")
                 row = connection.execute(
                     "SELECT scope FROM mandates ORDER BY rowid DESC LIMIT 1"
@@ -312,7 +312,7 @@ class ParentReturns:
                 if not db.execute(
                     "SELECT 1 FROM batches WHERE id=? AND basis='late'", (bid,)
                 ).fetchone():
-                    raise Hold("already reserved")
+                    raise Hold("inspect existing batch before late reconciliation")
             else:
                 bid = self._insert(db, (report,), report.revision)
             self._record(db, bid, decision, "late", evidence)
@@ -331,6 +331,7 @@ class ParentReturns:
             if not fresh:
                 return None
             bid = self._insert(connection, fresh, self._scope.revision)
+            connection.execute("UPDATE batches SET non_start=? WHERE id=?", (_now(), bid))
         return bid, tuple(fresh), prior
 
     def wake(self, returns: tuple[Return, ...], *, current: Current, decide: Decide) -> str:
@@ -339,20 +340,44 @@ class ParentReturns:
         if reservation is None:
             return "covered"
         bid, fresh, prior = reservation
-        try:
+        callback_context = self._for_lead(prior)
+        self._authority(current)
+        with self._db(write=True) as db:
             self._authority(current)
-        except Hold:
-            # Only this caller can establish that it stopped before the callback.
-            with self._db(write=True) as db:
-                db.execute(
-                    "UPDATE batches SET non_start=? WHERE id=? AND decision IS NULL", (_now(), bid)
-                )
-            raise
-        decision = decide(fresh, prior)
+            admitted = db.execute(
+                "UPDATE batches SET non_start=NULL WHERE id=? AND non_start IS NOT NULL "
+                "AND decision IS NULL",
+                (bid,),
+            ).rowcount
+            if admitted != 1:
+                raise Hold("reservation changed")
+        # After admission a crash may have interrupted the callback. Never replay it.
+        decision = decide(fresh, callback_context)
         with self._db(write=True) as db:
             self._record(db, bid, decision, "lead", None)
         self._authority(current)
         return "decided"
+
+    @staticmethod
+    def _for_lead(prior):
+        """Exclude private corrections, links and supervisor notes from callback input."""
+        fields = (
+            "id",
+            "status",
+            "revision",
+            "deciding_revision",
+            "returns",
+            "decision",
+            "received",
+            "decided",
+            "confirmed",
+        )
+        return {
+            "batches": [{k: row[k] for k in fields} for row in prior["batches"]],
+            "handovers": [
+                {"scope": row["scope"], "obligations": row["obligations"]} for row in prior["handovers"]
+            ],
+        }
 
     def _record(self, db, batch_id, decision, basis, evidence):
         if not _positive(batch_id) or type(decision) is not Decision:

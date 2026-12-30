@@ -383,3 +383,51 @@ class ParentTest(unittest.TestCase):
             with self.assertRaises(Hold):
                 self.store.wake((FIRST,), current=self.current, decide=self.unexpected)
             self.assertEqual(db.execute("SELECT count(*) FROM batches").fetchone(), (0,))
+
+    def test_handover_before_admission_preserves_non_start(self):
+        scope = replace(SCOPE, revision="b")
+
+        def switch():
+            if self.restart().history():
+                self.store.handover(
+                    scope, current=lambda: scope, evidence="Changed", obligations="Audit"
+                )
+                return scope
+            return SCOPE
+
+        with self.assertRaises(Hold):
+            self.store.wake((FIRST,), current=switch, decide=self.unexpected)
+        current = ParentReturns(self.path, scope)
+        (row,) = current.history()
+        self.assertEqual(row["status"], "not_started")
+        with self.assertRaises(Hold):
+            current.resolve(
+                row["id"],
+                combine((FIRST,), {}),
+                current=lambda: scope,
+                basis="recovered",
+                evidence="Wrong attribution",
+            )
+
+    def test_only_effective_decision_and_obligations_reach_the_adapter(self):
+        private = replace(combine((FIRST,), {}), reason="private-original")
+        self.store.wake((FIRST,), current=self.current, decide=lambda *_: private)
+        (row,) = self.store.history()
+        safe = replace(private, reason="safe summary")
+        self.store.supersede(
+            row["id"],
+            expected=private,
+            version=1,
+            replacement=safe,
+            evidence="private-authority",
+            current=self.current,
+        )
+        self.store.confirm(row["id"], safe, tracker="private-tracker", current=self.current)
+        self.assertIn("private-original", json.dumps(self.store.context()))
+
+        def adapter(fresh, prior):
+            self.assertNotIn("private-", json.dumps(prior))
+            self.assertEqual(prior["batches"][0]["decision"]["reason"], "safe summary")
+            return combine(fresh, prior)
+
+        self.assertEqual(self.store.wake((NEXT,), current=self.current, decide=adapter), "decided")
