@@ -23,8 +23,24 @@ Exit 0 means every expected role has a favorable report with no scope warnings. 
 
 1. Verify the current public GitHub PR, project agreement and target tip. This version supports open PRs against main with the base included in the proposed history. Use the [project policy](../../.clny/review-roles.json) already on that base. Each role uses the [specialist brief](specialist-briefs.md) selectors and guides. The independent provider duty always applies. Give that reviewer the current agreement, [project review instructions](../../skills/clny-review-changes/SKILL.md), all applicable guides and the exact comparison. Ask which obligations the changes meet and which remain unresolved. Review overlaps, gaps, changed guides and new risks before dispatch. A proposed policy cannot select its own reviewers. Compare the governing map against the policy’s `map_blob`. If it changed, reconsider the assignments before updating that pin with `git hash-object docs/engineering/README.md`. Roles covering `skills/` also receive the affected skills’ instructions.
 2. Under one supervisor, save an immutable private round and atomically update the current record before posting checks. Include `repository` (owner/repo), `number` (PR number), `target` (main), `base` and `head` (full commit IDs), `criteria` (the [criteria digest](review-comparison.md)) and `round` (positive integer). Also include `additional`, an array of extra required roles. Use `[]` when there are none. Extras use the policy role fields with `paths` set to `["*"]`. Approve each public role name first. An extra role cannot remove an existing one or silence an uncovered path. A retry increments the round for **all** roles. This can repeat work. Never infer the latest round from visible checks. Stop if the current record is missing or uncertain.
-3. Add `--json` for private briefs and each role’s generated `queued` payload. The approved App publisher uses just that payload to create a check. Confirm each check by reading it back before sending the assignment. Reconcile uncertain writes by the generated ID before taking further action. Preserve private dispatch receipts and record shared work once.
+3. Add `--json` for private briefs and each role’s generated `queued` payload. This is a template. Even a completed review can still have one. Before creating any check, compare its generated ID with existing checks and the supervisor’s private receipts. If a check already exists, keep it. If publication is uncertain, stop and reconcile. Confirm each check by reading it back before sending the assignment. Preserve private dispatch receipts and record shared work once.
 4. Only after confirming dispatch, update that check to `in_progress`. The App reports a returned favorable verdict as `success` and a returned request for changes as `action_required`. Both attest that dispatch occurred. Use a separate failure or cancellation conclusion if the worker did not return a verdict. Retain the actual provider evidence separately. The reader checks the project’s App ID, check name, head and assignment ID twice. It trusts the supervisor for current criteria and round. Recheck if anything changes.
+
+### Name an extra role
+
+Use 1 to 60 characters, starting with an ASCII letter. After that, use ASCII letters, digits, hyphens and single spaces between words. Names must be unique across project and extra roles, ignoring case. The reader reserves `Independent provider`.
+
+For example, an approved extra role could use this `additional` value in the private round file. The reader rejects `Data & Privacy` because of the ampersand.
+
+```json
+[{
+  "role": "Data privacy",
+  "reason": "Public check names can reveal private work.",
+  "question": "Which fields will a reader see on GitHub?",
+  "paths": ["*"],
+  "guides": ["docs/engineering/github-reviews.md"]
+}]
+```
 
 ## Reconcile a conflict
 
@@ -36,7 +52,7 @@ Exit 1 keeps the whole round on hold. The affected role shows the reason, up to 
 
 Start with a new supervised round after the target branch adopts the policy. Before publishing, the supervisor checks the selected roles, guides, criteria and tested revisions against the approved handoff. After PR creation, the project adapter must regenerate the roster against the actual PR and verify it against the frozen [draft handoff](draft-handoff.md) before its first review request. Hold on any conflict or disagreement and reconcile outstanding work. Do not silently replace the frozen handoff.
 
-Use each exact generated `queued` payload for an authorized check publication. Do not reconstruct its assignment ID or substitute an older check. Keep older `clny-supervised-` checks in their original rounds. They cannot satisfy a `clny-v1-` assignment. A missing check leaves dispatch uncertain.
+For an authorized first publication, the approved App publisher sends the exact `queued` payload once. Do not reconstruct its assignment ID or substitute an older check. Keep older `clny-supervised-` checks in their original rounds. They cannot satisfy a `clny-v1-` assignment. A missing check leaves dispatch uncertain.
 
 Hold and reconcile with the supervisor when the target is unsupported, the report is ambiguous or publication or dispatch is uncertain. Neither this procedure nor the reader authorizes a retry, worker launch or merge. Keep independent provider evidence and owner approval separate.
 
