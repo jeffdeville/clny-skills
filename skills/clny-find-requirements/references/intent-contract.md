@@ -39,7 +39,13 @@ Separate an idea offered for context from a request to test it or a requirement 
 
 At handoff, resumption and before choosing, the responsible lead checks each name against the source agreement and dated corrections. Show its status with evidence, a blocker or the decision authorizing a change. Carry the remaining obligations forward. An independent scout can explore without preferred solutions. Its brief never replaces the lead's full agreement.
 
-The responsible lead checks coverage at intake, handoff, correction and closeout. If recording is prohibited, report the evidence gap within disclosure limits. Where private recording is permitted, link each intake to the project’s existing work record and revision when available. Mark missing references unknown. For each consequential choice, record why a question was needed or the answer was already clear. Count questions asked and missed. Record measured owner effort and ambiguities resolved. At handoff and later review compare requested and retained tests. Record omissions, scope changes before and after work began, later corrections, avoidable rework and when you checked. Distinguish waiting from owner effort. Mark unavailable observations unknown. Keep raw interviews private.
+### Check whether clarification helped
+
+At intake or a material correction the responsible lead checks for consequential uncertainty and requested comparisons before deciding whether to ask anything. The intended benefit is a decision the next lead can recover without repeating questions or losing a requested test. Use the existing authorized private record. For a settled direct edit one line in the normal handoff suffices. If recording is forbidden, report the gap within disclosure limits. Keep interviews private.
+
+- Link the project, request, revision, assignment and applicable rule version. Record eligibility for clarification and comparison preservation separately as eligible, inapplicable or unknown, with reasons. A clear request can still require comparison tracking.
+- Record actual use and why. Distinguish disabled, bypassed, blocked, attempted, failed, interrupted and completed. Note manual steps, questions asked or missed, ambiguities settled and scope changes before or after work began. Separate owner effort from waiting. Mark missing references, time or cost unknown.
+- At handoff, correction, closeout and the agreed follow-up, check the original request for omissions, verified benefits, later corrections and avoidable rework. Record when checked and what remains open. Reuse each event’s stable reference across reviews and retries. Count the same question, omission or shared cost once.
 
 ### Trace a material requirement change
 
