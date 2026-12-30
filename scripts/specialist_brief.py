@@ -110,6 +110,8 @@ def entry(revision, filename):
         if name == filename.encode('utf-8'):
             mode, kind, oid = metadata.decode('ascii').split()
             object_id(oid)
+            if mode in ('100644', '100755') and kind == 'blob':
+                require(git('cat-file', '-t', oid) == b'blob\n')
             return mode, kind, oid
     return None
 
@@ -127,7 +129,7 @@ def canonical_json(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(',', ':'), allow_nan=False)
 
 
-def main(argv):
+def read_request(argv):
     require(len(argv) in (3, 4) and argv[0] in ('plan', 'review'))
     phase = argv[0]
     require(len(argv) == (3 if phase == 'plan' else 4))
@@ -140,17 +142,22 @@ def main(argv):
     base = commit(argv[1])
     head = commit(argv[2]) if phase == 'review' else None
     require(len(request['map_blob']) == len(base))
-    if head is not None:
-        if not git('merge-base', '--is-ancestor', base, head, ancestry=True):
-            raise Invalid('Refresh to the current base before review.')
-        changed = git('diff', '--name-only', '--no-renames', '--no-ext-diff',
-                      '--no-textconv', '--ignore-submodules=none', '-z', base, head, '--')
-        paths = sorted(set(item.decode('utf-8') for item in changed.split(b'\x00') if item))
-        require(bool(paths))
-        for filename in paths:
-            path(filename)
-    else:
-        paths = sorted(request['planned'])
+    return phase, request, base, head
+
+
+def changed_paths(*, base, head):
+    if not git('merge-base', '--is-ancestor', base, head, ancestry=True):
+        raise Invalid('Refresh to the current base before review.')
+    changed = git('diff', '--name-only', '--no-renames', '--no-ext-diff',
+                  '--no-textconv', '--ignore-submodules=none', '-z', base, head, '--')
+    paths = sorted(set(item.decode('utf-8') for item in changed.split(b'\x00') if item))
+    require(bool(paths))
+    for filename in paths:
+        path(filename)
+    return paths
+
+
+def select_roles(request, paths):
     selected, unselected, covered = [], [], set()
     documents = {request['map']}
     for role in request['roles']:
@@ -163,16 +170,16 @@ def main(argv):
         selected.append({key: role[key] for key in ('role', 'reason', 'question', 'guides')})
         selected[-1]['matched'] = matched
     unassigned = sorted(set(paths) - covered)
-    attention = []
-    if unassigned:
-        attention.append('Some paths have no assigned responsibility.')
-    if not selected:
-        attention.append('No specialist role was selected.')
+    return selected, unselected, unassigned, documents
+
+
+def check_guidance(request, documents, *, base, head):
     sources = {}
+    attention = []
     for filename in sorted(documents):
         before, after = entry(base, filename), entry(head, filename)
         sources[filename] = {'base': blob(before), 'head': blob(after)}
-        label = 'Governing map' if filename == request['map'] else 'Selected guidance'
+        label = 'Governing map' if filename == request['map'] else 'Guide ' + filename
         if blob(before) is None:
             attention.append(label + ' is unavailable at base.')
         if head is not None:
@@ -182,6 +189,18 @@ def main(argv):
                 attention.append(label + ' changed in the proposed revision.')
     if sources[request['map']]['base'] != request['map_blob']:
         attention.append('Governing map pin is stale or unavailable at base.')
+    return sources, attention
+
+
+def main(argv):
+    phase, request, base, head = read_request(argv)
+    paths = changed_paths(base=base, head=head) if head else sorted(request['planned'])
+    selected, unselected, unassigned, documents = select_roles(request, paths)
+    sources, attention = check_guidance(request, documents, base=base, head=head)
+    if unassigned:
+        attention.append('Some paths have no assigned responsibility.')
+    if not selected:
+        attention.append('No specialist role was selected.')
     report = dict(phase=phase, project=request['project'], agreement=request['agreement'],
                   base=base, head=head, paths=paths, unassigned=unassigned,
                   selected=selected, unselected=unselected, sources=sources,
@@ -197,6 +216,6 @@ if __name__ == '__main__':
     try:
         status = main(sys.argv[1:])
     except (ValueError, OSError, UnicodeError, RecursionError):
-        print('Invalid request or Git operation failed; no brief produced.', file=sys.stderr)
+        print('Could not prepare a brief. Check the request, repository root, local objects and current base.', file=sys.stderr)
         status = 2
     sys.exit(status)
