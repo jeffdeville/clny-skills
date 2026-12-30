@@ -1,4 +1,4 @@
-"""Match verified terminal child deliveries to one supervised parent and delegate decision admission to ParentReturns."""
+"""Match verified child deliveries to one supervised parent and delegate decision admission to ParentReturns."""
 
 from __future__ import annotations
 
@@ -9,6 +9,9 @@ from typing import Callable
 
 from scripts.assignment_admission import Grant
 from scripts.parent_returns import Decide, Hold, ParentReturns, Return, Scope
+
+
+SUPERVISOR_PREFIX = "supervised-reply-1:sha256:"
 
 
 def _require(condition: bool) -> None:
@@ -63,20 +66,27 @@ def _report(body: str, child: int) -> dict:
         report = json.loads(body, object_pairs_hook=_pairs,
                             parse_constant=_constant)
         _require(type(report) is dict)
-        _require(set(report) == {
+        fields = {
             "issue", "action", "evidence", "reason", "contrary",
             "remaining", "reversal", "next_step",
-        })
+        }
+        if "outcome" in report:
+            fields.update(("outcome", "blocker"))
+        _require(set(report) == fields)
         _number(report["issue"])
         _require(report["issue"] == child)
         for key in report.keys() - {"issue"}:
             _text(report[key])
+        if "outcome" in report:
+            _require(report["outcome"] in {"partial", "failed", "stuck", "cancelled"})
+            if report["outcome"] != "partial":
+                _require(report["blocker"].strip().casefold() != "none")
         _require(report["action"] in {
             "continue", "combine", "redirect", "replace", "stop", "escalate",
         })
         return report
     except (ValueError, RecursionError):
-        raise Hold("invalid terminal child report") from None
+        raise Hold("invalid child report") from None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -150,6 +160,8 @@ class Delivery:
         _require(type(event) is dict and event.get("event") == "inbox.enqueued")
         item = event.get("inbox")
         _require(type(item) is dict)
+        _text(item.get("id"))
+        _require(not item["id"].startswith(SUPERVISOR_PREFIX))
         return cls(recipient=recipient, sender=item.get("sender"),
                    notice=item.get("id"), body=item.get("text"))
 
@@ -172,6 +184,43 @@ def _reference(batch: Batch, expected: Expected, delivery: Delivery) -> str:
     return "child-delivery-1:sha256:" + hashlib.sha256(
         _dump(binding).encode("utf-8")
     ).hexdigest()
+
+
+def matched_return(*, scope: Scope, lineage: tuple[tuple[int, str], ...],
+                   recipient: str, expected: Expected, delivery: Delivery,
+                   outcome: str, blocker: str) -> Return:
+    """Check a single independently classified report within a verified attempt."""
+    batch = Batch(scope=scope, lineage=lineage, recipient=recipient, expected=(expected,))
+    _require(type(delivery) is Delivery)
+    _require(delivery.recipient == recipient and delivery.sender == expected.sender)
+    _require(delivery.body == expected.body)
+    _text(outcome)
+    _text(blocker)
+    return _convert(batch, expected, delivery, outcome, blocker)
+
+
+def _convert(batch: Batch, expected: Expected, delivery: Delivery,
+             outcome: str, blocker: str) -> Return:
+    child = expected.grant.path[-1][0]
+    report = _report(expected.body, child)
+    _require(report.get("outcome", "finished") == outcome)
+    _require(report.get("blocker", "none") == blocker)
+    # Structured strings retain exact values without ambiguous separators.
+    evidence = _dump({
+        "reference": _reference(batch, expected, delivery),
+        "evidence": report["evidence"],
+        "reason": report["reason"],
+    })
+    proposed = _dump({key: report[key] for key in
+                      ("action", "reversal", "next_step")})
+    return Return(
+        notice=delivery.notice, child=child,
+        attempt=expected.attempt, ordinal=expected.ordinal,
+        revision=batch.scope.revision, outcome=outcome, blocker=blocker,
+        evidence=evidence, contrary=report["contrary"], cost=expected.cost,
+        remaining=report["remaining"], proposed=proposed,
+        completed=expected.completed,
+    )
 
 
 def match(*, batch: Batch, deliveries: tuple[Delivery, ...]) -> tuple[Return, ...]:
@@ -198,24 +247,7 @@ def match(*, batch: Batch, deliveries: tuple[Delivery, ...]) -> tuple[Return, ..
         returns = []
         for expected in sorted(batch.expected, key=lambda item: item.grant.path[-1][0]):
             delivery = matched[expected.sender]
-            child = expected.grant.path[-1][0]
-            report = _report(expected.body, child)
-            # Structured strings retain exact values without ambiguous separators.
-            evidence = _dump({
-                "reference": _reference(batch, expected, delivery),
-                "evidence": report["evidence"],
-                "reason": report["reason"],
-            })
-            proposed = _dump({key: report[key] for key in
-                              ("action", "reversal", "next_step")})
-            returns.append(Return(
-                notice=delivery.notice, child=child,
-                attempt=expected.attempt, ordinal=expected.ordinal,
-                revision=batch.scope.revision, outcome="finished", blocker="none",
-                evidence=evidence, contrary=report["contrary"], cost=expected.cost,
-                remaining=report["remaining"], proposed=proposed,
-                completed=expected.completed,
-            ))
+            returns.append(_convert(batch, expected, delivery, "finished", "none"))
         return tuple(returns)
     except (ValueError, TypeError, RecursionError):
         raise Hold("child delivery batch could not be matched") from None
