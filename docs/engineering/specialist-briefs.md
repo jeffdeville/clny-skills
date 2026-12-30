@@ -40,7 +40,7 @@ Use a literal repository path for one file, a trailing slash for a subtree or `*
 
 Obtain the current target and proposed commit IDs from the PR and verify them in the local repository. Use a base included in the proposed history. If the branches have diverged, refresh the comparison before assigning the review. The review command finds both sides of a move and includes deleted files.
 
-Before running the next block, check the current agreement and reselect responsibilities, including downstream users. Use a fresh copy of `plan.json` in a new private directory if anything changed. Set `work` to that directory. Keep the original request and report for comparison. The block drops the planned paths, creates a new subdirectory for each attempt and stops if preparation fails. Verify the two branch tips against the live PR before using this example.
+Before running the next block, check the current agreement and reselect responsibilities, including downstream users. Use a fresh copy of `plan.json` in a new private directory if anything changed. Set `work` to that directory. Keep the original request and report for comparison. Each attempt has its own folder. The command validates the whole plan before removing the planned paths. If the plan contains two agreements or another invalid field, preparation stops. Verify the two branch tips against the live PR before using this example.
 
 ```sh
 (
@@ -49,10 +49,11 @@ umask 077
 attempt=$(mktemp -d "${work:?Set work to the private directory}/review.XXXXXXXX")
 base=$(git rev-parse origin/main)
 head=$(git rev-parse HEAD)
-uv run --no-project python - "$work/plan.json" "$attempt/review.json" <<'PY'
+uv run --no-project python - "$work/plan.json" "$attempt/review.json" "$base" <<'PY'
 import json, sys
-with open(sys.argv[1], encoding="utf-8") as source:
-    request = json.load(source)
+from scripts.specialist_brief import read_request
+
+_, request, _, _ = read_request(["plan", sys.argv[3], sys.argv[1]])
 del request["planned"]
 with open(sys.argv[2], "x", encoding="utf-8") as output:
     json.dump(request, output)
