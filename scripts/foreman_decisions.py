@@ -276,5 +276,6 @@ def handover(*, prior: Mandate, new: Mandate, approval: str, affected: tuple[str
     _require(approval == new.authority, "approval must match new authority")
     _require(set(affected) <= set(prior.obligations), "unknown affected obligation")
     _require(
-        set(prior.obligations) <= set(new.obligations), "handover must preserve every prior obligation"
+        set(prior.obligations) == set(new.obligations),
+        "mode changes must preserve the exact set of open obligations",
     )

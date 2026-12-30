@@ -13,7 +13,9 @@ Take the current mandate from the owner agreement and verified issue ancestry. I
 | Research | Question, alternatives, evidence needed and allocation | Recommend an approach and report dissent. A successful prototype cannot authorize delivery. |
 | Implementation | Accepted behavior, dependencies, verification, independent review and documentation | Deliver the agreed change. If a premise fails, preserve unaffected work and escalate or reopen the specific question. |
 
-For a mode change, verify the owner's approval for the precise affected obligations, a previously unused revision and the same issue path. Call `handover` with the prior and proposed mandates, approval reference and affected obligations. Preserve all open obligations and comparisons. Record both mandates, approval, reason, time, affected work and unresolved items with the handoff. Reconcile outstanding assignments under their original authority. If approval is missing, keep the current mandate and hold or escalate. The helper checks consistency. It cannot determine whether a person actually approved a change.
+For a mode change, first reconcile every effective decision and verify the supporting evidence for any closures. Rebuild the prior mandate with only the outstanding obligations. Retain the original mandate and decision history. Stop if there is no work left to hand over. A pure mode change cannot add or remove obligations. New scope needs a separate owner decision.
+
+Then verify the owner's approval for the precise affected obligations, a previously unused revision and the same issue path. Call `handover` with the prior and proposed mandates, approval reference and affected obligations. Preserve all open obligations and comparisons. Record both mandates, approval, reason, time, affected work and unresolved items with the handoff. Reconcile outstanding assignments under their original authority. If approval is missing, keep the current mandate and hold or escalate. The helper checks consistency. It cannot determine whether a person actually approved a change.
 
 ## Account for every new report
 

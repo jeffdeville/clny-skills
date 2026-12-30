@@ -203,3 +203,28 @@ class LeadDecision(unittest.TestCase):
         )
         with self.assertRaises(Hold):
             decide(batch=batch, proposal=replace(proposal, responses=proposal.responses[:1]))
+
+    def test_mode_change_cannot_smuggle_in_extra_work(self):
+        with self.assertRaises(Hold):
+            handover(
+                prior=RESEARCH,
+                new=replace(BUILD, obligations=BUILD.obligations + ("release",)),
+                approval=BUILD.authority,
+                affected=("local start",),
+            )
+
+    def test_supervisor_carries_forward_only_verified_outstanding_work(self):
+        saved = record()
+        remaining = tuple(recover(batch=EXPECTED, record=saved, decision=project(saved))["remaining"])
+        self.assertEqual(remaining, ("runner observation",))
+        handover(
+            prior=replace(RESEARCH, obligations=remaining),
+            new=replace(
+                BUILD,
+                obligations=remaining,
+                authority="approved runner check",
+                duties=(("accepted behavior", "verify observed pause"),) + BUILD.duties[1:],
+            ),
+            approval="approved runner check",
+            affected=remaining,
+        )
