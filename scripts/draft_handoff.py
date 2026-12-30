@@ -1,4 +1,4 @@
-"""Claim supervised draft creation and review requests durably without granting review or merge authority.
+"""Coordinate supervised draft creation and review rounds without granting merge authority.
 
 Use one private store per project. Reuse the exact directory across restarts.
 Only the local supervisor can authorize effects or verify external evidence.
@@ -199,6 +199,17 @@ class Adapter(Protocol):
         ...
 
 
+class RecheckAdapter(Adapter, Protocol):
+    def authorize_recheck(self, previous: Plan, plan: Plan, evidence: str) -> bool:
+        """Verify live transition authority and the immutable evidence digest.
+
+        Independently bind prior findings, decisions, tests, outstanding
+        obligations and this exact transition. Serialize withdrawal with
+        dispatch, as for authorize; a digest alone grants no authority.
+        """
+        ...
+
+
 def _private(path: Path, *, directory: bool) -> None:
     info = path.lstat()
     expected = 0o700 if directory else 0o600
@@ -253,7 +264,8 @@ def _store(directory: Path, checkout: Path, project: str) -> Iterator[sqlite3.Co
         if db.execute('PRAGMA journal_mode').fetchone()[0] != 'delete':
             raise Hold('Expected provisioned DELETE journal mode')
         rows = db.execute('SELECT version,project,directory,checkout FROM scope').fetchall()
-        if rows != [(1, project, str(directory), str(checkout))]:
+        if (len(rows) != 1 or rows[0][0] not in (1, 2)
+                or rows[0][1:] != (project, str(directory), str(checkout))):
             raise Hold('Store scope mismatch')
         yield db
     finally:
@@ -332,6 +344,238 @@ def _check_draft(db: sqlite3.Connection, adapter: Adapter, plan: Plan,
     return _receipts(db, adapter, plan, pr)
 
 
+def _decode_plan(encoded: str) -> Plan:
+    fields = json.loads(encoded)
+    fields['comparison'] = Comparison(**fields['comparison'])
+    fields['authors'] = tuple(fields['authors'])
+    fields['roster'] = tuple(Role(**role) for role in fields['roster'])
+    plan = Plan(**fields)
+    if _encode(asdict(plan)) != encoded:
+        raise Hold('Noncanonical stored plan')
+    return plan
+
+
+def _history(db: sqlite3.Connection, current: Plan,
+             pr: int | None) -> list[tuple[Plan, str | None]]:
+    if db.execute('SELECT version FROM scope').fetchone()[0] == 1:
+        return []
+    rows = db.execute(
+        'SELECT round,plan,evidence FROM rounds '
+        'WHERE repository=? AND branch=? ORDER BY round',
+        (current.repository, current.branch)).fetchall()
+    history: list[tuple[Plan, str | None]] = []
+    comparisons: set[str] = set()
+    for number, encoded, evidence in rows:
+        recorded = _decode_plan(encoded)
+        comparison = _encode(asdict(recorded.comparison))
+        if (recorded.round != number
+                or (recorded.project, recorded.repository, recorded.branch, recorded.target)
+                != (current.project, current.repository, current.branch, current.target)
+                or comparison in comparisons or pr is None
+                or (recorded.adopt_pr is not None and recorded.adopt_pr != pr)):
+            raise Hold('Invalid branch history')
+        if history:
+            _hex(evidence, 64)
+            if (recorded.round != history[-1][0].round + 1 or recorded.adopt_pr != pr
+                    or not set(history[-1][0].authors).issubset(recorded.authors)):
+                raise Hold('Noncontiguous branch history')
+        elif evidence is not None:
+            raise Hold('Invalid history baseline')
+        history.append((recorded, evidence))
+        comparisons.add(comparison)
+    if history and (len(history) < 2 or history[-1][0] != current):
+        raise Hold('History and current plan disagree')
+    return history
+
+
+def _check_claim_inventory(db: sqlite3.Connection) -> None:
+    # Requests are project-wide. Account for every claim without deleting or
+    # overlooking another branch's legitimate history.
+    known: set[str] = set()
+    for encoded, pr in db.execute('SELECT plan,pr FROM handoffs').fetchall():
+        plan = _decode_plan(encoded)
+        history = _history(db, plan, pr)
+        if pr is None:
+            continue
+        if type(pr) is not int or pr < 1:
+            raise Hold('Invalid stored PR')
+        plans = [recorded for recorded, _ in history] if history else [plan]
+        for recorded in plans:
+            known.update(Request(pr=pr, plan=recorded, role=role).identity
+                         for role in recorded.roster)
+    if any(identity not in known for identity, in db.execute('SELECT identity FROM requests')):
+        raise Hold('Unknown or extra review claim')
+
+
+class _Recheck:
+    """Keep transition authority and historical receipts on the existing effect path."""
+
+    def __init__(self, db: sqlite3.Connection, adapter: RecheckAdapter,
+                 previous: Plan, plan: Plan, evidence: str, pr: int,
+                 predecessors: tuple[Plan, ...]) -> None:
+        self.db = db
+        self.adapter = adapter
+        self.previous = previous
+        self.plan = plan
+        self.evidence = evidence
+        self.pr = pr
+        self.old = {Request(pr=pr, plan=recorded, role=role).identity
+                    for recorded in predecessors for role in recorded.roster}
+        self.current = {Request(pr=pr, plan=plan, role=role).identity
+                        for role in plan.roster}
+        if self.old & self.current:
+            raise Hold('Repeated review identity')
+
+    def authorize(self, plan: Plan) -> Plan:
+        if plan != self.plan:
+            raise Hold('Recheck plan changed')
+        if self.adapter.authorize_recheck(self.previous, plan, self.evidence) is not True:
+            raise Hold('Transition authority missing or revoked')
+        _authorize(self.adapter, plan)
+        return plan
+
+    def observe(self, plan: Plan) -> Observation:
+        return self.adapter.observe(plan)
+
+    def verified_receipts(self, plan: Plan, pr: int) -> tuple[Receipt, ...]:
+        if plan != self.plan or pr != self.pr:
+            raise Hold('Recheck receipt scope changed')
+        # One independent, unfiltered inventory on every check, including
+        # checks after promotion and after each effect.
+        receipts = self.adapter.verified_receipts(plan, pr)
+        if type(receipts) is not tuple:
+            raise Hold('Expected complete verified receipt tuple')
+        _check_claim_inventory(self.db)
+        claims = dict(self.db.execute('SELECT identity,native FROM requests'))
+        found: set[str] = set()
+        natives: set[str] = set()
+        current: list[Receipt] = []
+        for receipt in receipts:
+            if type(receipt) is not Receipt or type(receipt.settled) is not bool:
+                raise Hold('Malformed receipt')
+            _text(receipt.identity)
+            _text(receipt.native)
+            if (receipt.identity not in self.old | self.current
+                    or receipt.identity in found or receipt.native in natives):
+                raise Hold('Unknown or duplicate receipt')
+            found.add(receipt.identity)
+            natives.add(receipt.native)
+            if receipt.identity in self.old:
+                # Never let independent discovery backfill a predecessor's
+                # unresolved claim. Its native must already be durable.
+                if (claims.get(receipt.identity) != receipt.native
+                        or receipt.settled is not True):
+                    raise Hold('Prior review missing, unresolved, changed or active')
+            else:
+                current.append(receipt)
+        if not self.old <= found:
+            raise Hold('Prior review inventory incomplete')
+        # The existing receipt checker verifies and records only current work.
+        return tuple(current)
+
+    def create_draft(self, plan: Plan, identity: str) -> object:
+        raise Hold('A recheck must never create a PR')
+
+    def request_review(self, request: Request) -> object:
+        return self.adapter.request_review(request)
+
+
+def _promote(db: sqlite3.Connection, previous: Plan, plan: Plan,
+             evidence: str, history: list[tuple[Plan, str | None]]) -> None:
+    # No external calls in this transaction. The scope marker makes the old
+    # v1 implementation refuse the entire upgraded store, without relying on
+    # PRAGMA user_version. History and activation commit together.
+    db.execute('BEGIN IMMEDIATE')
+    try:
+        if db.execute('SELECT version FROM scope').fetchone()[0] == 1:
+            db.execute('CREATE TABLE rounds('
+                       'repository TEXT NOT NULL, branch TEXT NOT NULL, '
+                       'round INTEGER NOT NULL, plan TEXT NOT NULL, evidence TEXT, '
+                       'PRIMARY KEY(repository,branch,round))')
+            db.execute("CREATE TRIGGER rounds_no_update BEFORE UPDATE ON rounds "
+                       "BEGIN SELECT RAISE(ABORT, 'Immutable round history'); END")
+            db.execute("CREATE TRIGGER rounds_no_delete BEFORE DELETE ON rounds "
+                       "BEGIN SELECT RAISE(ABORT, 'Immutable round history'); END")
+        if not history:
+            db.execute('INSERT INTO rounds VALUES(?,?,?,?,NULL)',
+                       (previous.repository, previous.branch, previous.round,
+                        _encode(asdict(previous))))
+        db.execute('INSERT INTO rounds VALUES(?,?,?,?,?)',
+                   (plan.repository, plan.branch, plan.round, _encode(asdict(plan)), evidence))
+        changed = db.execute(
+            'UPDATE handoffs SET plan=? WHERE repository=? AND branch=? AND plan=?',
+            (_encode(asdict(plan)), plan.repository, plan.branch, _encode(asdict(previous))))
+        if changed.rowcount != 1:
+            raise Hold('Predecessor changed before promotion')
+        db.execute('UPDATE scope SET version=2')
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+
+
+def recheck_draft(*, directory: Path, checkout: Path, previous: Plan,
+                  plan: Plan, evidence: str, adapter: RecheckAdapter) -> Handoff:
+    """Promote or resume one authorized corrected round on the same pinned draft.
+
+    Evidence is an immutable digest, not raw findings or authority. Historical
+    receipts must already be recorded and independently verified as settled.
+    Unknown claims remain consumed; interruption never authorizes a resend.
+    """
+    try:
+        if type(previous) is not Plan or type(plan) is not Plan:
+            raise Hold('Expected immutable approved plans')
+        previous.__post_init__()
+        plan.__post_init__()
+        _hex(evidence, 64)
+        if not set(previous.authors).issubset(plan.authors):
+            raise Hold('A recheck must retain every previous author provider')
+        if ((previous.project, previous.repository, previous.branch, previous.target)
+                != (plan.project, plan.repository, plan.branch, plan.target)
+                or plan.round != previous.round + 1 or plan.adopt_pr is None
+                or plan.comparison == previous.comparison):
+            raise Hold('Expected a fresh contiguous round on the same draft')
+        with _store(directory, checkout, plan.project) as db:
+            row = db.execute(
+                'SELECT plan,create_claim,pr FROM handoffs WHERE repository=? AND branch=?',
+                (plan.repository, plan.branch)).fetchone()
+            if (row is None or row[1] not in (0, 1)
+                    or type(row[2]) is not int or row[2] != plan.adopt_pr):
+                raise Hold('A recheck requires an already pinned draft')
+            current = _decode_plan(row[0])
+            pr = row[2]
+            history = _history(db, current, pr)
+            if current == plan:
+                if (not history or history[-2][0] != previous
+                        or history[-1][1] != evidence):
+                    raise Hold('Changed transition replay')
+                predecessors = tuple(recorded for recorded, _ in history[:-1])
+                promote = False
+            elif current == previous:
+                predecessors = tuple(recorded for recorded, _ in history) or (previous,)
+                if any(recorded.comparison == plan.comparison for recorded in predecessors):
+                    raise Hold('Comparison already used in branch history')
+                promote = True
+            else:
+                raise Hold('Stale activation or changed transition')
+            guarded = _Recheck(db, adapter, previous, plan, evidence, pr, predecessors)
+            # Validate the new live comparison against the old durable receipts
+            # before activation. This cannot fill a null predecessor native.
+            _check_draft(db, guarded, plan, pr)
+            _authorize(guarded, plan)
+            if promote:
+                _promote(db, previous, plan, evidence, history)
+            # Reuse the original claim-before-effect and recovery machinery.
+            # Its receipt checks retain all predecessors through the wrapper;
+            # its effect and completion authorization checks include transition
+            # authority even on an otherwise completed restart.
+            return _request_reviews(db, plan, guarded, pr)
+    except Hold:
+        raise
+    except Exception as error:
+        raise Hold('Recheck failed or uncertain; reconcile without resending') from error
+
+
 def handoff_draft(*, directory: Path, checkout: Path, plan: Plan,
                   adapter: Adapter) -> Handoff:
     """Open/recover one draft and request each frozen review role at most once.
@@ -355,6 +599,10 @@ def handoff_draft(*, directory: Path, checkout: Path, plan: Plan,
 def _handoff(db: sqlite3.Connection, plan: Plan, adapter: Adapter) -> Handoff:
     encoded = _encode(asdict(plan))
     scope = (plan.repository, plan.branch)
+    if (db.execute('SELECT version FROM scope').fetchone()[0] == 2
+            and db.execute('SELECT 1 FROM rounds WHERE repository=? AND branch=?',
+                           scope).fetchone() is not None):
+        raise Hold('Activated recheck requires its exact transition and live authority')
     _authorize(adapter, plan)
     row = db.execute('SELECT plan,create_claim,pr FROM handoffs '
                      'WHERE repository=? AND branch=?', scope).fetchone()
