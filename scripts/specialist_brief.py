@@ -205,8 +205,12 @@ def check_unselected_guides(roles, unselected, paths):
     return affected
 
 
-def build_report(phase, request, *, base, head):
+def build_report(phase, request, base, head):
     paths = changed_paths(base=base, head=head) if head else sorted(request['planned'])
+    return report_for_paths(phase, request, base, head, paths)
+
+
+def report_for_paths(phase, request, base, head, paths):
     selected, unselected, unassigned, documents = select_roles(request, paths)
     affected = check_unselected_guides(request['roles'], unselected, paths)
     sources, attention = check_guidance(request, documents.union(affected), base=base, head=head)
@@ -317,8 +321,7 @@ def main(argv):
                                     base=base, head=head)
         print(canonical_json(materials))
         return 0
-    phase, request, base, head = read_request(argv)
-    report = build_report(phase, request, base=base, head=head)
+    report = build_report(*read_request(argv))
     print(canonical_json(report))
     return 1 if report['attention'] else 0
 
