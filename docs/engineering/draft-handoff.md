@@ -2,13 +2,13 @@
 
 A supervisor who lost a reply needs to know whether a draft exists and who already started reviewing it. [Two approvals on the same visible commit](https://github.com/jeffdeville/clny-skills/issues/98#issuecomment-8223190119) covered different comparisons. A check can also be queued before any worker starts. [The research decision](https://github.com/jeffdeville/clny-skills/issues/150#issuecomment-8224117814) keeps GitHub responsible for the PR and the project responsible for verified launch evidence.
 
-Use [handoff_draft](../../scripts/draft_handoff.py) for **one supervised round**. It records intent before a call and checks for independent evidence after it. The result names the PR and verified launches. Review findings, App updates, replies, project checks, owner decisions and merging remain separate.
+Use [handoff_draft](../../scripts/draft_handoff.py) for the **first supervised round**. After a tested correction, [recheck the same draft](#review-a-correction-on-the-same-draft). It records intent before a call and checks for independent evidence after it. The result names the PR and verified launches. Review findings, App updates, replies, project checks, owner decisions and merging remain separate.
 
 ## Supply a trusted project adapter
 
 Use Python 3.10 or later on a local POSIX filesystem with working directory locks. From a trusted installation, prepare one canonical private directory per project outside the checkout and worker access. Use absolute resolved paths, directory mode 0700 and a trusted owner. All cooperating supervisors must use the same store, checkout and publication process. Keep the records private through reconciliation. A second or restored store cannot see newer claims.
 
-Call `provision(directory=private, checkout=checkout, project=project)` once on the new empty directory. Keep provisioning out of the restart path. On every supervised run, including after interruption, call
+Call `provision(directory=private, checkout=checkout, project=project)` once on the new empty directory. Keep provisioning out of the restart path. For the first round and its recovery, call
 
 ```python
 from scripts.assignment_admission import Hold
@@ -36,6 +36,28 @@ The project directory lock excludes cooperating handoffs without waiting. Separa
 
 A new attempt ID cannot reopen a role, even after settlement. A matching draft or runner receipt can recover a lost reply. Absence after a claim stays uncertain, including a crash just before the call. Inspect the original caller, GitHub and runner records. Never clear a claim to retry. Missing storage, power loss or suspected corruption requires independent reconciliation.
 
-A changed comparison, roster or round stops this path. Preserve the old record and reconcile outstanding work manually. A replacement requires fresh authority and a fresh review of the exact comparison. This helper has no replacement or retry command. Use the supervised manual path for repairs and for PRs with prior review history. Prefer that simpler path if maintaining the adapter costs more effort than the handoff saves.
+## Review a correction on the same draft
+
+Suppose two reviewers finish, one asks for a test, and a worker supplies the missing case. The supervisor verifies the correction and approves a fresh round on the same draft. The new specialist can differ from the first. The independent provider must still differ from every author, including the person or agent who fixed the test. Keep all earlier author providers in the new plan and add any new ones.
+
+One store lets the next supervisor see earlier claims before making another request. A separate store per round could overlook an unfinished launch. Checking every prior receipt costs more as rounds accumulate. Prefer manual reconciliation if maintaining a complete inventory takes more effort than coordinating the reviews directly.
+
+**Before the first recheck, upgrade every supervisor using this project store.** The first successful transition changes the local store version from 1 to 2 for the whole project. Existing one-round work remains readable by the new helper. Older helpers refuse the upgraded store. Keep using the same directory and checkout. If an upgrade fails or the history is uncertain, stop and reconcile with the project owner. Never downgrade the version, restore an earlier copy or start a new store to get past a hold.
+
+1. Recover the exact previous plan and every earlier receipt. Verify that the original callers have stopped, their effects are reconciled and every earlier role has a recorded, settled launch. Settlement says nothing about the verdict. Use manual supervision for partial rounds, unknown launches or earlier work missing from the store.
+2. Verify the live draft and the clean tested revision. Reselect specialists against the current target. Prepare a new plan with the same project, repository, branch and target, the original PR number in `adopt_pr`, and the next consecutive round number. The comparison must be new to this history. A different round number alone cannot reopen work. Repeating a prior comparison requires manual supervision.
+3. Keep a private immutable record linking the previous and proposed plans, exact review packets, original findings, dispositions, corrective changes, checks, outstanding obligations and the authorizing decision. Pass its lowercase SHA-256 digest as `evidence`. The project must implement `authorize_recheck(previous, plan, evidence)`. Return `True` only after independently verifying that record and the live permission to proceed. Recheck both permissions at dispatch. Withhold prior judgments from fresh reviewers until they have recorded their own findings.
+4. Call the helper with the same inputs on recovery. Keep returning the complete verified inventory across all rounds for this PR. A missing historical receipt or an unfinished predecessor blocks further requests.
+
+```python
+from scripts.draft_handoff import recheck_draft
+
+handoff = recheck_draft(
+    directory=private, checkout=checkout, previous=original_plan,
+    plan=corrected_plan, evidence=decision_digest, adapter=project_adapter,
+)
+```
+
+The store commits the transition and its history together before any new request. From then on, use `recheck_draft` for that branch. On interruption, resume the same transition. If a launch reply was lost, a verified receipt can recover it. An unresolved claim stays on hold. The result contains only the new round’s launch receipts. Check each returned review, the disposition of every earlier finding and all [merge requirements](review-comparison.md) separately. Keep each attempt and charge in the private assignment history, including superseded work. A repeated observation of the same launch counts once.
 
 Run `uv run --no-project python -m unittest evals.foreman.test_draft_handoff` at the repository root. The tests count simulated effects across interrupted and concurrent calls. Live recovery and reviewer identity require separate project evidence.
