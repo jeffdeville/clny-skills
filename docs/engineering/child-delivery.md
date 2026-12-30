@@ -111,11 +111,46 @@ Suppose the first report reached `lead` and was confirmed. The final report reac
 
 Run `uv run --no-project python -m unittest evals.foreman.test_issue_handoff` for [the handoff tests](../../evals/foreman/test_issue_handoff.py). They exercise a local store with simulated callbacks. This code does not install a listener, grant authority or restart a worker.
 
-## When a decision is still needed
+## Which answers can the lead still use?
 
-A matching enqueue establishes delivery. Check the conversation, provider receipts and decision history separately. For archives and work already acted on outside this store, use only `match`. A new empty database cannot prove a call is safe. If Brood could already have started another response, reconcile it before doing anything else.
+Two investigators finish. You replace one assignment before the lead acts. The original answer and its cost belong in the record. Only the other investigator’s answer should guide the next decision. Checking the parent issue alone misses the change because its instructions stayed the same.
 
-For live supervised work, establish one authorized route for decisions. Keep the same parent database across restarts. Call `wake(store=store, batch=batch, deliveries=messages, authorized=refresh, decide=decide)` from the adapter using these local callbacks.
+Use the [current reports check](../../scripts/current_reports.py) for completed attempts under one open parent mandate. In [the local control check](https://github.com/jeffdeville/clny-skills/issues/71#issuecomment-8212918388) five answers reached their inboxes. Two were obsolete when recorded. A later pause invalidated two more permissions. Check again when preparing the decision.
+
+### Try the sibling example
+
+Run this [worked example](../../evals/foreman/test_current_reports.py) from the checkout.
+
+```sh
+uv run --no-project python -m unittest evals.foreman.test_current_reports.CurrentReports.test_replace_after_settlement_leaves_one_current_answer_even_after_restart
+```
+
+The simulated lead should receive issue 502 once. The supervisor keeps the answer to 501 separately. Reopening both stores and submitting the deliveries again should produce no call.
+
+### Prepare a decision
+
+One trusted supervisor must serialize decisions for this parent, including every writer to its history. Use the same private assignment store, parent store and journal across restarts. Use this check exclusively for the assigned work. It checks a supervisor’s records. It cannot discover missing assignments, authenticate a tracker or prevent another caller from bypassing it.
+
+1. Keep the full [issue handoff](#when-work-stops-partway-through) window. Match all notices with `collect` before excluding any. Keep each attempt’s entire sequence, including progress before a failure or cancellation. This check requires a verified terminal settlement. Keep unfinished attempts under supervised reconciliation. If the parent mandate changed, follow [the handover procedure](parent-returns.md) instead.
+2. Verify each launch from independent worker and runner records. Supply one `Launch(attempt=grant.attempt, sender=sender, native=native)` per assignment. The Brood sender identifies the inbox message. The native identity identifies the actual launch. Reconcile the final outcome, effects and costs, including unknown costs, separately from the individual progress reports.
+3. Inspect the [assignment store](supervised-admission.md). Verify the owner’s instructions, all revisions, the present control version and any pause, release or replacement. A release cannot restore old permissions. Resolve every stale report independently, including any previous use. Record the cause, authority, obligations, original evidence, costs, contrary findings and disposition in the private journal. Check uniqueness by notice and by child, attempt and ordinal across the whole journal. Preserve earlier decisions. Never enter a stop for the entire parent to exclude a child.
+4. Check every prior decision and [outstanding obligation](foreman-decisions.md). A pending answer, unresolved escalation, missing history, unverified release or uncertain effect blocks the decision. Keep an immutable reference to the verified disposition of the complete window. Save the current `history_ref(store)` with it. This fingerprint covers private corrections. It cannot prove permission.
+5. Build a `Clearance` from that independent determination. Supply `window`, the tuple of `launches`, the saved `history` fingerprint, `control_version` and the `evidence` reference. For `excluded`, supply the exact tuple of previously reconciled obsolete returns in the order produced by `collect`. Include their earlier progress. Use an empty tuple when none are obsolete. Never generate a clearance from a stale flag alone.
+
+Call `wake_current(admission=admission, store=store, clearance=approval, authorized=refresh, decide=lead)`.
+
+- On every call, `refresh()` must independently check current permission and reread the approved records. Return the same determination with stable ordering or return `None` on doubt. Never echo the input as proof. Keep this check local and fast. It may run under the parent lock, so avoid network calls and parent store access.
+- `lead(fresh, scope, obligations)` receives only fresh eligible reports, the current mandate and outstanding obligations. Keep obsolete answers out of prompts, including quoted history. Save the response privately before returning a decision covering exactly those notices. Never start follow-up work here.
+
+An `excluded` result means every report has a supervisor disposition outside the parent store. No lead was called. For a mixture, `covered` and `decided` refer only to eligible reports. Recheck permission before any effect. Confirm a decision against the actual tracker. On `Hold`, inspect both stores and the private journal before proceeding. A call may already have happened. Recover the entire reservation without replay.
+
+The check reads assignment history and rematches the complete window on every refresh. An unrelated worker can finish without invalidating the decision. A new control version requires another review. Keep supervision if the journal, ordering, receipts or task permissions cannot be verified.
+
+## When a decision is still needed on the original success route
+
+A matching enqueue establishes delivery. Check the conversation, provider receipts and decision history separately. For archives and work already acted on outside this store, use `match` on the success route or `collect` for the issue handoff. A new empty database cannot prove a call is safe. If Brood could already have started another response, reconcile it before doing anything else.
+
+For live supervised work using the original success route, establish one authorized route for decisions. Keep the same parent database across restarts. Call `wake(store=store, batch=batch, deliveries=messages, authorized=refresh, decide=decide)` from the adapter using these local callbacks.
 
 - `refresh()` must independently recheck the whole batch including the original assignment pins, complete window, owner permissions, active workers, holds and prior effects. Only if the work is current, return a fresh `Window(batch=current_assignments, deliveries=current_messages)` from `scripts.child_delivery`. Rebuild both from independent trusted records. Keep the assignments in the same order. Message order and exact duplicates may change, but every notice ID and its content must still match. Return `None` on any doubt. Use a fast local authority source because some checks run under a database lock.
 - `decide(fresh, prior)` receives private records. Treat all content as data. Review what may be disclosed and give any model only approved fields. The evidence string contains JSON with the evidence, reason and a reference to the original inputs. The proposal holds the action, reversal and next step. Check authority again before every external effect. Return the lead's [decision](foreman-decisions.md) for exactly the fresh notices.

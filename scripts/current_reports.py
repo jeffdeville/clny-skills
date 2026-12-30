@@ -1,0 +1,300 @@
+"""Gate supervised parent decisions on independently cleared, current child reports.
+
+One trusted supervisor must serialize the entire operation per parent and use this
+exclusive decision route. It independently verifies the durable journal, complete
+due prefixes, identities, costs, prior decisions, late work, obligations, tracker
+permission, pauses and disclosure. Matching and settlement never grant authority.
+The supervisor retains excluded reports and their dispositions in its journal.
+authorized must independently reread local immutable determinations, never perform
+remote reads or access ParentReturns: it also runs under the parent lock. The lead
+callback must preserve its response privately and perform no follow-up dispatch.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import asdict, dataclass, replace
+from typing import Callable
+
+from scripts import issue_handoff
+from scripts.assignment_admission import Admission, Grant
+from scripts.parent_returns import Decision, Hold, ParentReturns, Return, Scope
+
+
+_MESSAGE = "parent wake held; reconcile before further action"
+
+
+def _require(condition: bool) -> None:
+    if not condition:
+        raise Hold(_MESSAGE)
+
+
+def _text(value: object) -> None:
+    _require(type(value) is str and bool(value.strip()))
+    try:
+        value.encode("utf-8", errors="strict")
+    except UnicodeError:
+        raise Hold(_MESSAGE) from None
+
+
+def _dump(value: object) -> str:
+    return json.dumps(value, sort_keys=True, ensure_ascii=True,
+                      separators=(",", ":"), allow_nan=False)
+
+
+def _history_ref(context: dict) -> str:
+    return "current-reports-history-1:sha256:" + hashlib.sha256(
+        _dump(context).encode("utf-8")
+    ).hexdigest()
+
+
+def history_ref(store: ParentReturns) -> str:
+    """Digest the actual complete parent context, including private corrections."""
+    try:
+        _require(type(store) is ParentReturns)
+        return _history_ref(store.context())
+    except Exception:
+        raise Hold(_MESSAGE) from None
+
+
+@dataclass(frozen=True, kw_only=True)
+class Launch:
+    attempt: str
+    sender: str
+    native: str
+
+    def __post_init__(self) -> None:
+        for value in (self.attempt, self.sender, self.native):
+            _text(value)
+
+
+@dataclass(frozen=True, kw_only=True)
+class Clearance:
+    """Private independent determination, not permission inferred from a match."""
+
+    window: issue_handoff.Window
+    launches: tuple[Launch, ...]
+    excluded: tuple[Return, ...]
+    evidence: str
+    history: str
+    control_version: int
+
+    def __post_init__(self) -> None:
+        _require(type(self.window) is issue_handoff.Window)
+        _require(type(self.launches) is tuple and bool(self.launches))
+        _require(type(self.excluded) is tuple)
+        for launch in self.launches:
+            _require(type(launch) is Launch)
+            launch.__post_init__()
+        for item in self.excluded:
+            _require(type(item) is Return)
+            item.__post_init__()
+        _text(self.evidence)
+        _text(self.history)
+        _require(type(self.control_version) is int and self.control_version >= 0)
+
+
+def _inspect(admission: Admission, clearance: Clearance,
+             reports: tuple[Return, ...]) -> dict:
+    """Read admission once and check all attempts against that single snapshot."""
+    snapshot = admission.inspect()
+    _require(type(snapshot) is dict)
+    _require(type(snapshot["version"]) is int and snapshot["version"] >= 0)
+    _require(snapshot["version"] == clearance.control_version and snapshot["paused"] is False)
+    _require(type(snapshot["attempts"]) is list)
+    _require(type(snapshot["events"]) is list)
+    rows = {}
+    for row in snapshot["attempts"]:
+        _require(type(row) is dict)
+        _text(row["attempt"])
+        _require(row["attempt"] not in rows)
+        rows[row["attempt"]] = row
+
+    launches = {}
+    natives, senders = set(), set()
+    for launch in clearance.launches:
+        _require(launch.attempt not in launches)
+        _require(launch.native not in natives and launch.sender not in senders)
+        launches[launch.attempt] = launch
+        natives.add(launch.native)
+        senders.add(launch.sender)
+    window = clearance.window
+    _require(set(launches) == {a.grant.attempt for a in window.assignments})
+    by_notice = {item.notice: item for item in reports}
+    stale_notices = set()
+    settlements = {}
+    for event in snapshot["events"]:
+        if event["kind"] == "settled" and event["attempt"] in launches:
+            _require(event["attempt"] not in settlements)
+            settlements[event["attempt"]] = event
+    for row in rows.values():
+        if row["native"] in natives:
+            _require(row["attempt"] in launches)
+    for assignment in window.assignments:
+        grant = assignment.grant
+        _require((grant.project, grant.run, grant.path[0][0]) ==
+                 (admission.project, admission.run, admission.root))
+        row = rows.get(grant.attempt)
+        _require(row is not None)
+        _require(Grant.from_record(row["grant"]) == grant)
+        launch = launches[grant.attempt]
+        _require(launch.sender == assignment.sender)
+        _require(row["native"] == launch.native)
+        _require(row["issue"] == grant.path[-1][0] and row["worker"] == grant.worker)
+        _require(type(row["stale"]) is bool)
+        _require(row["outcome"] in ("finished", "failed", "cancelled"))
+        for field in ("settled", "evidence", "cost"):
+            _text(row[field])
+        _require(by_notice[assignment.notices[-1]].outcome == row["outcome"])
+        event = settlements[grant.attempt]
+        _require(event.get("stopped") is True and event.get("reconciled") is True)
+        _require(all(event.get(key) == row[key]
+                     for key in ("native", "outcome", "cost", "evidence")))
+        # Current staleness may differ from staleness at settlement.
+        if row["stale"]:
+            stale_notices.update(assignment.notices)
+    excluded = tuple(item for item in reports if item.notice in stale_notices)
+    _require(clearance.excluded == excluded)
+    # Another worker can settle while this lead decides. Only the controls
+    # and the due attempts can invalidate the approved admission snapshot.
+    return {attempt: rows[attempt] for attempt in launches}
+
+
+def _check(admission: Admission, clearance: Clearance) -> tuple[tuple[Return, ...], dict]:
+    _require(type(clearance) is Clearance)
+    clearance.__post_init__()
+    clearance.window.__post_init__()
+    # Never filter before matching the entire due window, including old inboxes.
+    reports = issue_handoff.collect(window=clearance.window)
+    return reports, _inspect(admission, clearance, reports)
+
+
+def _check_history(context: dict, clearance: Clearance,
+                   reports: tuple[Return, ...]) -> None:
+    window = clearance.window
+    _require(_history_ref(context) == clearance.history)
+    _require(_dump(context["handovers"][-1]["scope"]) == _dump(asdict(window.scope)))
+    notices, sources = {}, {}
+    for batch in context["batches"]:
+        _require(batch["status"] == "confirmed")
+        for record in batch["returns"]:
+            item = Return(**record)
+            source = (item.child, item.attempt, item.ordinal)
+            _require(item.notice not in notices and source not in sources)
+            notices[item.notice] = record
+            sources[source] = record
+    previous = {notice for a in window.assignments
+                for notice in a.notices[:len(a.prior_recipients)]}
+    for item in reports:
+        record = asdict(item)
+        source = (item.child, item.attempt, item.ordinal)
+        if item.notice in notices:
+            _require(notices[item.notice] == record)
+        if source in sources:
+            _require(sources[source] == record)
+        if item.notice in previous:
+            _require(notices.get(item.notice) == record)
+
+
+def _project(clearance: Clearance) -> issue_handoff.Window | None:
+    window = clearance.window
+    excluded = {item.notice for item in clearance.excluded}
+    assignments = tuple(a for a in window.assignments
+                        if a.notices[-1] not in excluded)
+    if not assignments:
+        return None
+    notices = {notice for a in assignments for notice in a.notices}
+    return replace(
+        window, assignments=assignments,
+        reports=tuple(r for r in window.reports if r.notice in notices),
+        deliveries=tuple(d for d in window.deliveries if d.notice in notices),
+    )
+
+
+def wake_current(*, admission: Admission, store: ParentReturns,
+                 clearance: Clearance,
+                 authorized: Callable[[], Clearance | None],
+                 decide: Callable[[tuple[Return, ...], Scope, tuple[str, ...]], Decision]) -> str:
+    """Exclude cleared stale attempts without stopping the parent or its siblings.
+
+    Any uncertainty yields Hold, without retry. A Hold after admission may leave
+    a reserved or decided batch: the supervisor must reconcile before more work.
+    """
+    try:
+        _require(type(admission) is Admission and type(store) is ParentReturns)
+        _require(callable(authorized) and callable(decide))
+        reports, admission_snapshot = _check(admission, clearance)
+        determination = _dump(asdict(clearance))
+        admission_binding = _dump(admission_snapshot)
+        window = clearance.window
+        context = store.context()
+        _check_history(context, clearance, reports)
+        initial_history = _dump(context)
+        prior_ids = tuple(batch["id"] for batch in context["batches"])
+        projected = _project(clearance)
+        current_reports = () if projected is None else issue_handoff.collect(window=projected)
+        covered = {r["notice"] for batch in context["batches"]
+                   for r in batch["returns"]}
+        expected_fresh = tuple(r for r in current_reports if r.notice not in covered)
+        answer: Decision | None = None
+
+        def refresh() -> issue_handoff.Window | None:
+            # No parent-store access here: this is also called under its lock.
+            live = authorized()
+            live_reports, snapshot = _check(admission, live)
+            _require(_dump(asdict(live)) == determination)
+            _require(live_reports == reports)
+            _require(_dump(snapshot) == admission_binding)
+            return _project(live)
+
+        def unchanged_history() -> None:
+            _require(_dump(store.context()) == initial_history)
+
+        def lead(fresh: tuple[Return, ...], prior: issue_handoff.LeadContext) -> Decision:
+            nonlocal answer
+            refresh()
+            _require(tuple(batch["id"] for batch in prior.batches) == prior_ids)
+            _require(prior.scope == window.scope and prior.obligations == window.obligations)
+            _require(fresh == expected_fresh and bool(fresh))
+            # Only fresh current bodies cross the lead boundary.
+            result = decide(fresh, window.scope, window.obligations)
+            refresh()
+            _require(type(result) is Decision)
+            result.__post_init__()
+            _require(set(result.notices) == {item.notice for item in fresh})
+            answer = result
+            return result
+
+        refresh()
+        unchanged_history()  # Exact actual history checked before any reservation.
+        if projected is None:
+            refresh()
+            unchanged_history()
+            return "excluded"
+
+        outcome = issue_handoff.wake(
+            store=store, window=projected, authorized=refresh, decide=lead,
+        )
+        _require(outcome in ("decided", "covered"))
+        final = store.context()
+        _require(final["handovers"] == context["handovers"])
+        if outcome == "covered":
+            _require(not expected_fresh and answer is None)
+            _require(_dump(final) == initial_history)
+        else:
+            _require(answer is not None)
+            batches = final["batches"]
+            _require(len(batches) == len(prior_ids) + 1)
+            _require(batches[:-1] == context["batches"])
+            batch = batches[-1]
+            _require(batch["id"] not in prior_ids and batch["status"] == "decided")
+            _require(batch["returns"] == [asdict(r) for r in expected_fresh])
+            _require(_dump(batch["decision"]) == _dump(asdict(answer)))
+            _require(batch["revision"] == window.scope.revision)
+            _require(batch["deciding_revision"] == window.scope.revision)
+            _require(batch["basis"] == "lead" and not batch["corrections"])
+        refresh()  # Final live permission check, never inferred from persistence.
+        return outcome
+    except Exception:
+        raise Hold(_MESSAGE) from None
