@@ -24,7 +24,7 @@ defmodule BroodTurn do
       true = Process.group_leader(self(), sink)
       answer = run(request)
       encoded = Jason.encode!(answer)
-      :ok = IO.binwrite(stdout, encoded <> "\n")
+      :ok = IO.write(stdout, encoded <> "\n")
     rescue
       _ -> System.halt(1)
     catch

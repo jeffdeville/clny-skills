@@ -63,6 +63,11 @@ class Running:
                 if len(raw) <= MAX_REPLY:
                     answer = json.loads(raw, object_pairs_hook=_unique)
                     if _matches(answer, self.native, self.record):
+                        # Brood may fill missing fields with zero or substitute reasoning tokens.
+                        answer["brood_usage"] = {
+                            k: answer.pop(k) for k in ("input", "cached", "output")
+                        }
+                        answer["verified_usage"] = None
                         return answer
         except (subprocess.TimeoutExpired, OSError, ValueError, RecursionError):
             pass
@@ -202,6 +207,10 @@ def launch(
             ),
         )
         with (record / "reply").open("xb") as reply:
+            # The project serializes authority changes through this final decision.
+            fresh = current()
+            if type(fresh) is not Grant or fresh != approved:
+                raise Hold("Authorization changed during launch preparation")
             process = subprocess.Popen(
                 command,
                 cwd=root / "project",

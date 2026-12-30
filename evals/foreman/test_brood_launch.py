@@ -139,6 +139,34 @@ class SupervisedLaunch(unittest.TestCase):
         self.assertFalse((self.turn.workspace / "home").exists())
         self.assertIsNone(self.admission.inspect()["attempts"][0]["native"])
 
+    def test_withdrawal_during_record_write_holds_without_starting(self):
+        from scripts import brood_launch
+
+        original = brood_launch._write
+        permission = self.grant
+
+        def withdraw(record, name, data):
+            nonlocal permission
+            original(record, name, data)
+            if name == "launch.json":
+                permission = None
+
+        with (
+            patch.object(brood_launch, "_write", side_effect=withdraw),
+            patch.object(brood_launch.subprocess, "Popen") as start,
+        ):
+            with self.assertRaises(Hold):
+                launch(
+                    admission=self.admission,
+                    grant=self.grant,
+                    current=lambda: permission,
+                    turn=self.turn,
+                )
+            start.assert_not_called()
+        (row,) = self.admission.inspect()["attempts"]
+        self.assertIsNone(row["native"])
+        self.assertIsNone(row["outcome"])
+
     def test_created_process_survives_lost_dispatch_confirmation(self):
         def lose_reply(*args, **kwargs):
             if kwargs["kind"] == "launched":
