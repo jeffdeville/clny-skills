@@ -281,8 +281,9 @@ def main(args):
         data["observed"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
         output = json.dumps(data, ensure_ascii=True) if len(args) == 3 else summary(data)
         require(len(output.encode("utf-8")) < 1000000 or len(args) == 3)
-    except (Hold, ValueError):
-        print("Review activity unavailable. Check visibility and refresh.", file=sys.stderr)
+    except (Hold, ValueError) as error:
+        reason = str(error) if str(error) in (DISAGREEMENT, TRANSPORT) else INCOMPLETE
+        print(reason, file=sys.stderr)
         return 1
     print(output)
     return 0 if data["timelineItems"]["complete"] else 2

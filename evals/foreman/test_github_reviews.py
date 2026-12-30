@@ -161,6 +161,18 @@ class Activity(unittest.TestCase):
                 with self.assertRaises(reader.Hold):
                     pages.read()
 
+    def test_review_dismissed_between_two_consistent_reads(self):
+        pages = Pages(reviews=[review()])
+
+        def dismiss(key, pr):
+            if key == "reviews" and pages.probes == 2:
+                pr[key]["nodes"][0]["state"] = "DISMISSED"
+
+        pages.mutate = dismiss
+        with self.assertRaises(reader.Hold) as raised:
+            pages.read()
+        self.assertEqual(str(raised.exception), reader.DISAGREEMENT)
+
     def test_names_cannot_inject_markdown_or_notifications(self):
         pages = Pages(reviews=[review(author=dict(BOT, login="bad`\n@team"))])
         result = pages.read()

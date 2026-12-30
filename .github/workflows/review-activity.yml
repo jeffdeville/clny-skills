@@ -1,4 +1,5 @@
 name: GitHub review activity
+run-name: Review activity for PR ${{ github.event.pull_request.number || inputs.pr }}
 on:
   pull_request:
     branches: [main]
@@ -10,7 +11,7 @@ on:
       pr:
         description: Pull request number to refresh
         required: true
-        type: string
+        type: number
 
 # Advisory summary only. Never grant this workflow write permissions.
 permissions:
@@ -68,6 +69,6 @@ jobs:
           python3 -m scripts.github_reviews \
             "$GITHUB_REPOSITORY" "$PR_NUMBER" >> "$GITHUB_STEP_SUMMARY" || result=$?
           if [[ "$result" == 1 ]]; then
-            echo "No reliable observation. Refresh after checking repository access." >> "$GITHUB_STEP_SUMMARY"
+            echo "No reliable observation. Refresh and check the job log." >> "$GITHUB_STEP_SUMMARY"
           fi
           exit "$result"
