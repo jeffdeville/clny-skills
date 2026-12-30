@@ -16,6 +16,8 @@ from scripts.foreman_decisions import (
     commission,
     decide,
     handover,
+    late_decision,
+    require_reconciled,
     project,
     recover,
 )
@@ -67,7 +69,9 @@ GAP = Report(
     outcome="stuck",
     blocker="no acknowledgement inside the runner",
 )
-EXPECTED = Batch(scope=RESEARCH, children=(3, 4), reports=(START, GAP), triggers=("success", "blocker"))
+EXPECTED = Batch(
+    scope=RESEARCH, children=(3, 4), reports=(START, GAP), triggers=("success", "blocker")
+)
 CHOICE = Proposal(
     action="redirect",
     reason="local launch control does not cover delayed inference",
@@ -127,7 +131,9 @@ class LeadDecision(unittest.TestCase):
     def test_stale_and_unassigned_children_cannot_supply_the_decision(self):
         for bad in (dict(child=2), dict(child=99), dict(revision="old"), dict(notice="inside")):
             with self.assertRaises(Hold):
-                decide(batch=replace(EXPECTED, reports=(replace(START, **bad), GAP)), proposal=CHOICE)
+                decide(
+                    batch=replace(EXPECTED, reports=(replace(START, **bad), GAP)), proposal=CHOICE
+                )
         with self.assertRaises(Hold):
             decide(batch=replace(EXPECTED, triggers=("success",)), proposal=CHOICE)
 
@@ -154,7 +160,9 @@ class LeadDecision(unittest.TestCase):
 
     def test_stop_cannot_silently_erase_open_work(self):
         stop = replace(CHOICE, action="stop", closed=())
-        self.assertEqual(decide(batch=EXPECTED, proposal=stop)["remaining"], list(RESEARCH.obligations))
+        self.assertEqual(
+            decide(batch=EXPECTED, proposal=stop)["remaining"], list(RESEARCH.obligations)
+        )
         for closure in ((("unknown", "checked"),), CHOICE.closed * 2, (("local start", " "),)):
             with self.assertRaises(Hold):
                 decide(batch=EXPECTED, proposal=replace(stop, closed=closure))
@@ -173,9 +181,21 @@ class LeadDecision(unittest.TestCase):
             recover(batch=other, record=saved, decision=summary)
 
     def test_only_an_authorized_handoff_can_change_the_mandate(self):
-        handover(prior=RESEARCH, new=BUILD, approval=BUILD.authority, affected=("local start",))
+        handover(
+            pending_late=(),
+            prior=RESEARCH,
+            new=BUILD,
+            approval=BUILD.authority,
+            affected=("local start",),
+        )
         revisit = replace(RESEARCH, revision="r3", authority="reopen runner question")
-        handover(prior=BUILD, new=revisit, approval=revisit.authority, affected=("runner observation",))
+        handover(
+            pending_late=(),
+            prior=BUILD,
+            new=revisit,
+            approval=revisit.authority,
+            affected=("runner observation",),
+        )
         for bad in (
             dict(revision="r1"),
             dict(path=(1, 5)),
@@ -186,6 +206,7 @@ class LeadDecision(unittest.TestCase):
         ):
             with self.assertRaises(Hold):
                 handover(
+                    pending_late=(),
                     prior=RESEARCH,
                     new=replace(BUILD, **bad),
                     approval=BUILD.authority,
@@ -197,12 +218,16 @@ class LeadDecision(unittest.TestCase):
             (BUILD.authority, ("unrelated",)),
         ]:
             with self.assertRaises(Hold):
-                handover(prior=RESEARCH, new=BUILD, approval=approval, affected=affected)
+                handover(
+                    pending_late=(), prior=RESEARCH, new=BUILD, approval=approval, affected=affected
+                )
 
     def test_one_child_can_report_twice_while_another_is_working(self):
         follow = replace(START, notice="second", evidence="restart replay held")
         batch = replace(EXPECTED, reports=(START, follow), triggers=("success",))
-        proposal = replace(CHOICE, responses=(CHOICE.responses[1], ("second", "defer", "verify costs")))
+        proposal = replace(
+            CHOICE, responses=(CHOICE.responses[1], ("second", "defer", "verify costs"))
+        )
         self.assertEqual(
             project(decide(batch=batch, proposal=proposal))["notices"], ("launch", "second")
         )
@@ -212,6 +237,7 @@ class LeadDecision(unittest.TestCase):
     def test_mode_change_cannot_smuggle_in_extra_work(self):
         with self.assertRaises(Hold):
             handover(
+                pending_late=(),
                 prior=RESEARCH,
                 new=replace(BUILD, obligations=BUILD.obligations + ("release",)),
                 approval=BUILD.authority,
@@ -220,9 +246,12 @@ class LeadDecision(unittest.TestCase):
 
     def test_supervisor_carries_forward_only_verified_outstanding_work(self):
         saved = record()
-        remaining = tuple(recover(batch=EXPECTED, record=saved, decision=project(saved))["remaining"])
+        remaining = tuple(
+            recover(batch=EXPECTED, record=saved, decision=project(saved))["remaining"]
+        )
         self.assertEqual(remaining, ("runner observation",))
         handover(
+            pending_late=(),
             prior=replace(RESEARCH, obligations=remaining),
             new=replace(
                 BUILD,
@@ -237,7 +266,7 @@ class LeadDecision(unittest.TestCase):
     def test_two_decisions_do_not_restore_closed_work(self):
         first = record()
         inputs = dict(batch=EXPECTED, record=first, decision=project(first))
-        current = continuation(active=RESEARCH, history=(Evidence(**inputs),))
+        current = continuation(pending_late=(), active=RESEARCH, history=(Evidence(**inputs),))
         self.assertEqual(current.obligations, ("runner observation",))
         follow = replace(GAP, notice="runner check", evidence="observed wake after pause")
         second = replace(EXPECTED, scope=current, reports=(follow,), triggers=("blocker",))
@@ -246,7 +275,9 @@ class LeadDecision(unittest.TestCase):
         self.assertEqual(saved["remaining"], ["runner observation"])
         later = Evidence(batch=second, record=saved, decision=project(saved))
         first_step = Evidence(**inputs)
-        self.assertEqual(continuation(active=RESEARCH, history=(first_step, later)), current)
+        self.assertEqual(
+            continuation(pending_late=(), active=RESEARCH, history=(first_step, later)), current
+        )
         for history in (
             (),
             (later,),
@@ -254,45 +285,60 @@ class LeadDecision(unittest.TestCase):
             (replace(first_step, decision=dict(inputs["decision"], reason="replaced")), later),
         ):
             with self.assertRaises(Hold):
-                continuation(active=RESEARCH, history=history)
+                continuation(pending_late=(), active=RESEARCH, history=history)
 
     def test_cancelled_and_partial_keep_their_exact_outcomes(self):
         cancelled = replace(GAP, outcome="cancelled", blocker="authority revoked")
         partial = replace(START, outcome="partial")
         batch = replace(EXPECTED, reports=(partial, cancelled))
         result = decide(batch=batch, proposal=replace(CHOICE, closed=()))
-        self.assertEqual([r["outcome"] for r in result["batch"]["reports"]], ["partial", "cancelled"])
+        self.assertEqual(
+            [r["outcome"] for r in result["batch"]["reports"]], ["partial", "cancelled"]
+        )
         with self.assertRaises(Hold):
             replace(batch, triggers=("success",))
 
     def test_completed_research_requires_separate_exact_delivery_approval(self):
         complete = replace(
-            CHOICE, action="stop", closed=CHOICE.closed + (("runner observation", "wake confirmed"),)
+            CHOICE,
+            action="stop",
+            closed=CHOICE.closed + (("runner observation", "wake confirmed"),),
         )
         saved = decide(batch=EXPECTED, proposal=complete)
         source = dict(batch=EXPECTED, record=saved, decision=project(saved))
-        self.assertIsNone(continuation(active=RESEARCH, history=(Evidence(**source),)))
+        self.assertIsNone(
+            continuation(pending_late=(), active=RESEARCH, history=(Evidence(**source),))
+        )
         origin = dict(active=RESEARCH, history=(Evidence(**source),))
         delivery = replace(BUILD, obligations=("preserve notification",))
-        commission(**origin, approved=delivery, proposed=delivery)
+        commission(pending_late=(), **origin, approved=delivery, proposed=delivery)
         with self.assertRaises(Hold):
-            continuation(active=delivery, history=(Evidence(**source),))
+            continuation(pending_late=(), active=delivery, history=(Evidence(**source),))
         copied = replace(delivery, authority=RESEARCH.authority)
         with self.assertRaises(Hold):
-            commission(**origin, approved=copied, proposed=copied)
+            commission(pending_late=(), **origin, approved=copied, proposed=copied)
         with self.assertRaises(Hold):
-            commission(**origin, approved=None, proposed=delivery)
+            commission(pending_late=(), **origin, approved=None, proposed=delivery)
         with self.assertRaises(Hold):
             commission(
-                **origin, approved=delivery, proposed=replace(delivery, obligations=("release",))
+                pending_late=(),
+                **origin,
+                approved=delivery,
+                proposed=replace(delivery, obligations=("release",)),
             )
-        for bad in (dict(comparisons=()), dict(revision="r1"), dict(path=(1, 7)), dict(role="leaf")):
+        for bad in (
+            dict(comparisons=()),
+            dict(revision="r1"),
+            dict(path=(1, 7)),
+            dict(role="leaf"),
+        ):
             changed = replace(delivery, **bad)
             with self.assertRaises(Hold):
-                commission(**origin, approved=changed, proposed=changed)
+                commission(pending_late=(), **origin, approved=changed, proposed=changed)
         partial = record()
         with self.assertRaises(Hold):
             commission(
+                pending_late=(),
                 active=RESEARCH,
                 history=(Evidence(batch=EXPECTED, record=partial, decision=project(partial)),),
                 approved=delivery,
@@ -302,22 +348,36 @@ class LeadDecision(unittest.TestCase):
     def test_research_permission_is_not_delivery_approval(self):
         copied = replace(BUILD, authority=RESEARCH.authority)
         with self.assertRaises(Hold):
-            handover(prior=RESEARCH, new=copied, approval=RESEARCH.authority, affected=("local start",))
+            handover(
+                pending_late=(),
+                prior=RESEARCH,
+                new=copied,
+                approval=RESEARCH.authority,
+                affected=("local start",),
+            )
 
     def test_restart_before_first_delivery_decision_keeps_new_mandate(self):
         prior = record()
         source = dict(batch=EXPECTED, record=prior, decision=project(prior))
-        current = continuation(active=RESEARCH, history=(Evidence(**source),))
+        current = continuation(pending_late=(), active=RESEARCH, history=(Evidence(**source),))
         delivery = replace(BUILD, obligations=current.obligations)
-        handover(prior=current, new=delivery, approval=delivery.authority, affected=current.obligations)
+        handover(
+            pending_late=(),
+            prior=current,
+            new=delivery,
+            approval=delivery.authority,
+            affected=current.obligations,
+        )
         with self.assertRaises(Hold):
-            continuation(active=delivery, history=(Evidence(**source),))
+            continuation(pending_late=(), active=delivery, history=(Evidence(**source),))
         follow = replace(GAP, revision=delivery.revision, notice="after switch")
         batch = Batch(scope=delivery, children=(4,), reports=(follow,), triggers=("blocker",))
         proposal = replace(CHOICE, responses=(("after switch", "accept", "pause"),), closed=())
         saved = decide(batch=batch, proposal=proposal)
         restored = continuation(
-            active=delivery, history=(Evidence(batch=batch, record=saved, decision=project(saved)),)
+            pending_late=(),
+            active=delivery,
+            history=(Evidence(batch=batch, record=saved, decision=project(saved)),),
         )
         self.assertEqual(restored, delivery)
 
@@ -325,9 +385,11 @@ class LeadDecision(unittest.TestCase):
         for action in ("stop", "escalate"):
             choice = replace(CHOICE, action=action, closed=())
             saved = decide(batch=EXPECTED, proposal=choice)
-            source = dict(batch=EXPECTED, record=json.loads(json.dumps(saved)), decision=project(saved))
+            source = dict(
+                batch=EXPECTED, record=json.loads(json.dumps(saved)), decision=project(saved)
+            )
             with self.assertRaises(Hold):
-                continuation(active=RESEARCH, history=(Evidence(**source),))
+                continuation(pending_late=(), active=RESEARCH, history=(Evidence(**source),))
             status = recover(**source)
             self.assertEqual(status["action"], action)
             self.assertEqual(status["reason"], choice.reason)
@@ -342,13 +404,21 @@ class LeadDecision(unittest.TestCase):
             for attempt in (
                 replace(reply, action="continue"),
                 replace(reply, action="stop", closed=CHOICE.closed),
-                replace(reply, action="stop", closed=tuple((o, "proof") for o in RESEARCH.obligations)),
+                replace(
+                    reply, action="stop", closed=tuple((o, "proof") for o in RESEARCH.obligations)
+                ),
             ):
                 history = (first, evidence(batch, attempt))
                 with self.assertRaises(Hold):
-                    continuation(active=RESEARCH, history=history)
+                    continuation(pending_late=(), active=RESEARCH, history=history)
                 with self.assertRaises(Hold):
-                    commission(active=RESEARCH, history=history, approved=BUILD, proposed=BUILD)
+                    commission(
+                        pending_late=(),
+                        active=RESEARCH,
+                        history=history,
+                        approved=BUILD,
+                        proposed=BUILD,
+                    )
 
     def test_late_decision_remains_held_until_exact_same_mode_approval(self):
         first = evidence(EXPECTED, replace(CHOICE, action="escalate"))
@@ -361,7 +431,7 @@ class LeadDecision(unittest.TestCase):
         history = (first, evidence(batch, reply))
         self.assertEqual(check_history(active=RESEARCH, history=history), (open_work, True))
         with self.assertRaises(Hold):
-            continuation(active=RESEARCH, history=history)
+            continuation(pending_late=(), active=RESEARCH, history=history)
         approved = replace(open_work, revision="r3", authority="owner response to escalation")
         for changed in (
             replace(approved, revision="r1"),
@@ -372,14 +442,33 @@ class LeadDecision(unittest.TestCase):
             replace(BUILD, obligations=open_work.obligations),
         ):
             with self.assertRaises(Hold):
-                resume(active=RESEARCH, history=history, approved=changed, proposed=changed)
+                resume(
+                    pending_late=(),
+                    active=RESEARCH,
+                    history=history,
+                    approved=changed,
+                    proposed=changed,
+                )
         for missing in (None, replace(approved, revision="r4")):
             with self.assertRaises(Hold):
-                resume(active=RESEARCH, history=history, approved=missing, proposed=approved)
-        resume(active=RESEARCH, history=history, approved=approved, proposed=approved)
-        resumed = replace(batch, scope=approved, reports=(replace(later, notice="new", revision="r3"),))
+                resume(
+                    pending_late=(),
+                    active=RESEARCH,
+                    history=history,
+                    approved=missing,
+                    proposed=approved,
+                )
+        resume(
+            pending_late=(), active=RESEARCH, history=history, approved=approved, proposed=approved
+        )
+        resumed = replace(
+            batch, scope=approved, reports=(replace(later, notice="new", revision="r3"),)
+        )
         proceed = replace(reply, action="continue", responses=(("new", "accept", "verify"),))
-        self.assertEqual(continuation(active=approved, history=(evidence(resumed, proceed),)), approved)
+        self.assertEqual(
+            continuation(pending_late=(), active=approved, history=(evidence(resumed, proceed),)),
+            approved,
+        )
 
     def test_correction_retains_the_original_hold_and_remaining_work(self):
         stop = replace(CHOICE, action="stop")
@@ -402,6 +491,76 @@ class LeadDecision(unittest.TestCase):
         for history in ((active, active), (finished, active)):
             with self.assertRaises(Hold):
                 check_history(active=RESEARCH, history=history)
+
+    def test_post_completion_report_waits_for_an_authorized_answer(self):
+        done = tuple((o, "proof") for o in RESEARCH.obligations)
+        history = (evidence(EXPECTED, replace(CHOICE, action="stop", closed=done)),)
+        batch, reply = contrary_report()
+        record = late_decision(active=RESEARCH, history=history, batch=batch, proposal=reply)
+        self.assertEqual(record["remaining"], [])
+        self.assertEqual(project(record)["notices"], ("unseen",))
+        self.assertEqual(check_history(active=RESEARCH, history=history), (None, False))
+        with self.assertRaises(Hold):
+            recover(batch=batch, record=record, decision=project(record))
+        delivery = dict(active=RESEARCH, history=history, approved=BUILD, proposed=BUILD)
+        with self.assertRaises(Hold):
+            commission(**delivery, pending_late=("unseen",))
+        # The supervisor independently verifies the owner's answer against this exact record.
+        commission(**delivery, pending_late=())
+        for invalid in (replace(reply, action="continue"), replace(reply, closed=done)):
+            with self.assertRaises(Hold):
+                late_decision(active=RESEARCH, history=history, batch=batch, proposal=invalid)
+        with self.assertRaises(Hold):
+            late_decision(active=RESEARCH, history=(), batch=batch, proposal=reply)
+
+    def test_late_report_preserves_the_history_used_for_handover_and_commission(self):
+        batch, reply = contrary_report()
+        partial = (evidence(EXPECTED, CHOICE),)
+        prior = continuation(active=RESEARCH, history=partial, pending_late=())
+        delivery = replace(BUILD, obligations=prior.obligations)
+        transition = dict(
+            prior=prior, new=delivery, approval=delivery.authority, affected=prior.obligations
+        )
+        with self.assertRaises(Hold):
+            handover(**transition, pending_late=("unseen",))
+        handover(**transition, pending_late=())
+        done = tuple((o, "proof") for o in RESEARCH.obligations)
+        finished = (evidence(EXPECTED, replace(CHOICE, action="stop", closed=done)),)
+        commission(
+            active=RESEARCH, history=finished, approved=BUILD, proposed=BUILD, pending_late=()
+        )
+        for active in (delivery, BUILD):
+            record = late_decision(active=active, history=(), batch=batch, proposal=reply)
+            self.assertEqual(record["batch"]["scope"]["revision"], RESEARCH.revision)
+            self.assertEqual(record["deciding_mandate"]["revision"], active.revision)
+            self.assertEqual(record["remaining"], list(active.obligations))
+            with self.assertRaises(Hold):
+                require_reconciled(pending_late=("unseen",))
+            with self.assertRaises(Hold):
+                late_decision(
+                    active=active, history=(), batch=batch, proposal=replace(reply, closed=done)
+                )
+        self.assertEqual(check_history(active=RESEARCH, history=partial), (prior, False))
+        self.assertEqual(check_history(active=RESEARCH, history=finished), (None, False))
+
+    def test_late_clearance_cannot_release_an_ordinary_escalation(self):
+        held = (evidence(EXPECTED, replace(CHOICE, action="escalate", closed=())),)
+        new = replace(RESEARCH, revision="next", authority="owner response")
+        with self.assertRaises(Hold):
+            resume(
+                active=RESEARCH, history=held, approved=new, proposed=new, pending_late=("unseen",)
+            )
+        with self.assertRaises(Hold):
+            continuation(active=RESEARCH, history=held, pending_late=())
+
+
+def contrary_report():
+    later = replace(GAP, notice="unseen", evidence="the launch count omitted a second process")
+    batch = replace(EXPECTED, reports=(later,), triggers=("contrary", "blocker"))
+    reply = replace(
+        CHOICE, action="escalate", closed=(), responses=(("unseen", "accept", "verify the count"),)
+    )
+    return batch, reply
 
 
 def evidence(batch, proposal, *, superseded=()):

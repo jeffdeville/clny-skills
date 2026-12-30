@@ -54,7 +54,13 @@ def _rows(values: tuple, name: str, width: int) -> None:
 
 _DUTIES = {
     "research": ("question", "alternatives", "evidence", "allocation"),
-    "implementation": ("accepted behavior", "dependencies", "verification", "review", "documentation"),
+    "implementation": (
+        "accepted behavior",
+        "dependencies",
+        "verification",
+        "review",
+        "documentation",
+    ),
 }
 
 
@@ -101,7 +107,8 @@ class Report:
             _text(getattr(self, name), name)
         _ids((self.child,), "child")
         _require(
-            self.outcome in ("finished", "failed", "stuck", "partial", "cancelled"), "invalid outcome"
+            self.outcome in ("finished", "failed", "stuck", "partial", "cancelled"),
+            "invalid outcome",
         )
         _text(self.blocker, "blocker")
 
@@ -123,7 +130,8 @@ class Batch:
         _require(self.scope.role == "lead", "only a lead may receive a batch")
         _ids(self.children, "children")
         _require(
-            not set(self.children).intersection(self.scope.path), "children must exclude the issue path"
+            not set(self.children).intersection(self.scope.path),
+            "children must exclude the issue path",
         )
         _tuple(self.reports, "reports", nonempty=True)
         for report in self.reports:
@@ -175,7 +183,9 @@ class Proposal:
 
 
 def _canonical(value: object) -> str:
-    return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return json.dumps(
+        value, ensure_ascii=True, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
 
 
 def decide(*, batch: Batch, proposal: Proposal) -> dict:
@@ -295,11 +305,7 @@ def late_decision(
             _require(batch.scope == active, "late source must equal the completed mandate")
         else:
             _require(len(batch.reports) == 1, "prior-revision late batch requires one notice")
-        seen = {
-            report.notice
-            for entry in history
-            for report in entry.batch.reports
-        }
+        seen = {report.notice for entry in history for report in entry.batch.reports}
         _require(
             not seen.intersection(report.notice for report in batch.reports),
             "late notice already appears in current history",
@@ -315,7 +321,15 @@ def late_decision(
         raise Hold("malformed late decision input") from exc
 
 
-def handover(*, prior: Mandate, new: Mandate, approval: str, affected: tuple[str, ...]) -> None:
+def handover(
+    *,
+    pending_late: tuple[str, ...],
+    prior: Mandate,
+    new: Mandate,
+    approval: str,
+    affected: tuple[str, ...],
+) -> None:
+    require_reconciled(pending_late=pending_late)
     _check(prior, Mandate)
     _check(new, Mandate)
     _text(approval, "approval")
@@ -331,8 +345,11 @@ def handover(*, prior: Mandate, new: Mandate, approval: str, affected: tuple[str
     )
 
 
-def continuation(*, active: Mandate, history: tuple["Evidence", ...]) -> Mandate | None:
+def continuation(
+    *, pending_late: tuple[str, ...], active: Mandate, history: tuple["Evidence", ...]
+) -> Mandate | None:
     """Derive open work from the full verified history of the approved revision."""
+    require_reconciled(pending_late=pending_late)
     remaining, held = check_history(active=active, history=history)
     _require(not held, "outstanding obligations await a new authorized mandate")
     return remaining
@@ -396,9 +413,15 @@ def check_history(*, active: Mandate, history: tuple[Evidence, ...]) -> tuple[Ma
 
 
 def commission(
-    *, active: Mandate, history: tuple[Evidence, ...], approved: Mandate | None, proposed: Mandate
+    *,
+    pending_late: tuple[str, ...],
+    active: Mandate,
+    history: tuple[Evidence, ...],
+    approved: Mandate | None,
+    proposed: Mandate,
 ) -> None:
     """Check distinct approved delivery only after the full research history completes."""
+    require_reconciled(pending_late=pending_late)
     remaining, held = check_history(active=active, history=history)
     _require(not held and remaining is None, "research remains open or held")
     _check(approved, Mandate)
@@ -412,9 +435,15 @@ def commission(
 
 
 def resume(
-    *, active: Mandate, history: tuple[Evidence, ...], approved: Mandate | None, proposed: Mandate
+    *,
+    pending_late: tuple[str, ...],
+    active: Mandate,
+    history: tuple[Evidence, ...],
+    approved: Mandate | None,
+    proposed: Mandate,
 ) -> None:
     """Check exact authorization to resume held work under fresh revision and authority."""
+    require_reconciled(pending_late=pending_late)
     remaining, held = check_history(active=active, history=history)
     _require(held and remaining is not None, "resume requires held open work")
     _check(approved, Mandate)
