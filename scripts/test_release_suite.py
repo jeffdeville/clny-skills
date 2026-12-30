@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import check_suite
 import release_suite as suite
 
 
@@ -210,3 +211,52 @@ class ReleaseTests(unittest.TestCase):
             suite.deliver(self.base, release, None, "fixture/repo")
         tree = suite.package_tree(head)
         self.assertEqual(suite.git("rev-parse", f"{tree}:plugins/clny/skills"), suite.git("rev-parse", f"{head}:skills"))
+
+
+class CandidateTests(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        root = Path(work.name)
+        self.folder = root / "evals/foreman"
+        self.folder.mkdir(parents=True)
+        override = patch.object(check_suite, "ROOT", root)
+        override.start()
+        self.addCleanup(override.stop)
+
+    def test_parallel_modules_run_once_and_propagate_failure(self):
+        for name, outcome in [("test_one", "pass"), ("testTwo", "self.fail()")]:
+            (self.folder / f"{name}.py").write_text(
+                "import unittest, os\n"
+                "class Example(unittest.TestCase):\n"
+                "    def test_example(self):\n"
+                "        self.assertNotIn('CLNY_PUBLISH_URL', os.environ)\n"
+                f"        with open('{name}', 'a') as f: f.write('ran')\n"
+                f"        {outcome}\n"
+            )
+        with patch.dict(os.environ, CLNY_PUBLISH_URL="fixture"), patch("sys.stderr") as report:
+            with self.assertRaises(subprocess.CalledProcessError):
+                check_suite.run_checks(check_suite.test_commands(self.folder, ci=False))
+        self.assertIn("testTwo.py", str(report.write.call_args_list))
+        for marker in ("test_one", "testTwo"):
+            self.assertEqual((self.folder.parents[1] / marker).read_text(), "ran")
+
+    def test_package_keeps_recursive_discovery(self):
+        (self.folder / "test_flat.py").touch()
+        package = self.folder / "nested"
+        package.mkdir()
+        (package / "__init__.py").touch()
+        self.assertEqual(list(check_suite.test_commands(self.folder, ci=True)),
+                         [("-m", "unittest", "discover", "-s", self.folder)])
+
+    def test_new_modules_run_locally_and_ci_includes_slow_modules(self):
+        slow = self.folder / "test_slow.py"
+        slow.touch()
+        (self.folder / "test_new.py").touch()
+        with patch.object(check_suite, "CI_ONLY", {slow}), patch.object(check_suite, "run") as run:
+            check_suite.run_checks(check_suite.test_commands(self.folder, ci=False))
+            self.assertEqual([c.args[-1] for c in run.call_args_list], ["test_new.py"])
+            run.reset_mock()
+            check_suite.run_checks(check_suite.test_commands(self.folder, ci=True))
+            self.assertCountEqual([c.args[-1] for c in run.call_args_list],
+                                  ["test_new.py", "test_slow.py"])

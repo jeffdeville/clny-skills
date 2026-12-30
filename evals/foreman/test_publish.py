@@ -65,7 +65,7 @@ class Publishing(unittest.TestCase):
         self.server.objects, self.server.refuse, self.server.hold = [], {}, Event()
         self.server.hold.set()
         self.server.received, self.server.drop = Event(), False
-        Thread(target=self.server.serve_forever, daemon=True).start()
+        Thread(target=self.server.serve_forever, args=(0.01,), daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
         home = tempfile.TemporaryDirectory()
