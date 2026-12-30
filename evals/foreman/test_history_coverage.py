@@ -139,3 +139,22 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(result["opportunities"]["eligible"]["missing_count"], 0)
         self.assertEqual(result["opportunities"]["eligible"]["observed_states"]["unused"], 1)
         self.assertEqual(result["opportunities"]["missing_observation_ids"], [ref(4), ref(5)])
+
+    def test_no_attempts_does_not_mean_cost_coverage(self):
+        project = example()
+        project["efforts"] = []
+        project["coverage"] = "complete"
+        project["observations"].extend([
+            dict(id=ref(3), state="unavailable", followup="closed"),
+            dict(id=ref(4), state="interrupted", followup="unknown"),
+            dict(id=ref(5), state="failed", followup="open")])
+        result, = self.invoke(project)
+        self.assertEqual(result["effort_counts"]["missing_charge_count"], 0)
+        self.assertEqual(result["missing_effort_ids"], [ref(i) for i in (1, 2, 4, 5)])
+        self.assertEqual(self.invoke(example())[0]["missing_effort_ids"], [])
+
+    def test_never_started_cannot_claim_an_attempt(self):
+        for state in ("unused", "bypassed", "unavailable"):
+            project = example()
+            project["observations"][0]["state"] = state
+            self.invoke(project, valid=False)

@@ -169,6 +169,12 @@ def report_project(project):
             else:
                 eligible_states[observation['state']] += 1
 
+    linked = {item for effort in rows['efforts'] for item in effort['contributors']}
+    require(all(observations[item]['state'] not in ('unused', 'unavailable', 'bypassed')
+                for item in linked))
+    missing_effort = sorted(item for item, observed in observations.items()
+                            if item not in linked
+                            and observed['state'] in ('used', 'failed', 'interrupted'))
     effort_counts = shared_counts(rows['efforts'], replays['efforts'])
     known_charges = [row['charge_micros'] for row in rows['efforts']
                      if row['charge_micros'] is not None]
@@ -204,6 +210,7 @@ def report_project(project):
         },
         'open_followup_ids': sorted(row['id'] for row in rows['observations']
                                     if row['followup'] == 'open'),
+        'missing_effort_ids': missing_effort,
         'effort_counts': effort_counts,
         'outcome_counts': outcome_counts,
         'groups': comparison_groups(rows),

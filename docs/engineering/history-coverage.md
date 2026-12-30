@@ -10,7 +10,7 @@ Use the [assignment report](assignment-report.md) inside each project to inspect
 
 The maintainer must confirm each project's permission for this purpose, audience, destination, fields and combinations, including the counts and gaps that might identify someone. Exclude anything unapproved before preparing the file. Recheck permission before reuse. Apply withdrawal, retention and deletion decisions to the input, output and copies. The command cannot enforce those decisions.
 
-Keep everything private, outside the checkout and published map directories. Assign new random references for this review. Keep the lookup table inside the originating project. Never copy the assignment report, its reproducible references, account names, prompts, transcripts or secrets into the comparison. A short identifier alone cannot protect a person or project. If you cannot verify who shared work or whether two observations describe one outcome, record the gap privately and omit disputed credit. Use the worksheet alone if stable references or permissions are missing.
+Keep everything private, outside the checkout and published map directories. Assign new random references for this review. Keep the lookup table inside the originating project. Never copy the assignment report, its reproducible references, account names, prompts, transcripts or secrets into the comparison. A short identifier alone cannot protect a person or project. If you cannot verify who shared work or whether two observations describe one outcome, record the gap privately and omit disputed credit. If stable references are missing, use only the [decision worksheet](#write-the-decision-with-the-owner) within the originating project and only where authorized. Exclude unapproved information from every cross-project worksheet.
 
 ## Try a missing review
 
@@ -38,9 +38,13 @@ Use one JSON object as above. Each project appears once. Supply `coverage` as co
 | List | Required fields in each row |
 | --- | --- |
 | inventory | `id` for one opportunity, references for `feature`, `version`, `task` and `conditions` (available tools, budget and permissions). Both `difficulty` and `risk` take low, medium, high or unknown. Set `eligible` to true, false or null for unknown. |
-| observations | Use the opportunity `id`. Set `state` to unused, unavailable, bypassed, interrupted, failed, used or unknown. Set `followup` to open, closed or unknown. A verified skip can be recorded as unused. Leave an absent observation absent. |
+| observations | Use the opportunity `id`. Set `state` to unused, unavailable, bypassed, interrupted, failed, used or unknown. Set `followup` to open, closed or unknown. Leave an absent observation absent. Keep the reason for a known skip as described below. |
 | efforts | One `id` per attempt, including retries. List the distinct observed opportunity IDs in `contributors`. Use references for actual `provider` and `model`, or null when unknown. Set `charge_micros` to the known nonnegative integer millionths of a US dollar or null. |
 | outcomes | One `id` per shared result. Supply `contributors` as above, references for the `decision` and `revision`, and an `effect` of beneficial, harmful, no_effect, reversed or unknown. Reserve no_effect for a measured result. |
+
+When an assignment never started, use `unavailable` for a blocked reviewer or disabled capability, `bypassed` for a known bypass and `unused` only for confirmed non-use of an available option with neither condition. Use `unknown` if the evidence is ambiguous. If work later started, use the latest supported state and retain each attempt. Keep the prior skip and its reason in the source history. An effort linked to a never-started state stops the report. A decision to skip may still have a documented outcome.
+
+Check `missing_effort_ids` for used, failed or interrupted observations with no attempt recorded. Resolve the gap locally. Missing-charge counts cover supplied attempts only. A missing attempt can hide a charge. Even a linked attempt cannot establish that every retry was recorded.
 
 Rows require exactly these fields. Repeated rows with the same ID and content, including contributor order, count once. Conflicts and missing links stop the report. Resolve corrections against the private source. Keep prior snapshots and decisions according to the retention policy. Use a new snapshot with the current result when later evidence overturns a decision.
 
