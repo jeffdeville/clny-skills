@@ -15,6 +15,20 @@ from scripts import review_roles as reader
 
 
 class ProjectSelection(unittest.TestCase):
+    def test_catalog_or_packaged_release_always_selects_installation_review(self):
+        root = Path(__file__).resolve().parents[2]
+        policy = reader.decode((root / reader.POLICY).read_bytes())
+        release = ["skills/clny-configure/SKILL.md", "skills/clny-configure/references/changelog.md",
+                   "marketplace/plugins/clny/.claude-plugin/plugin.json",
+                   "marketplace/plugins/clny/.codex-plugin/plugin.json"]
+        for paths in [[".claude-plugin/marketplace.json"],
+                      ["marketplace/.agents/plugins/marketplace.json"], release]:
+            with self.subTest(paths=paths):
+                selected, _, unassigned, _ = reader.brief.select_roles(policy, paths)
+                self.assertEqual(unassigned, [])
+                owner, = [r for r in selected if r["role"] == "Installation and release"]
+                self.assertTrue(all(p in owner["matched"] for p in paths if not p.endswith("SKILL.md")))
+
     def test_dispatch_rules_select_their_reviewer_and_travel_with_the_brief(self):
         root = Path(__file__).resolve().parents[2]
         policy = reader.decode((root / reader.POLICY).read_bytes())
@@ -126,6 +140,21 @@ class ReviewRoles(unittest.TestCase):
         for change in [dict(round=2), dict(number=13), dict(criteria="d"*64)]:
             self.scope = dict(original, **change)
             self.assertTrue(all(row["id"] is None for row in self.invoke(1)["roles"]))
+
+    def test_same_head_with_new_base_needs_new_evidence(self):
+        self.approve()
+        self.git("checkout", "-q", self.scope["base"])
+        Path("export").mkdir(exist_ok=True)
+        Path("export/metadata").write_text("columns")
+        next_base = self.commit()
+        self.git("checkout", "-q", self.scope["head"])
+        self.git("merge", "-q", "--no-edit", next_base)
+        self.scope["head"] = self.git("rev-parse", "HEAD")
+        self.checks = []
+        self.approve()
+        self.invoke(0)
+        self.scope["base"] = next_base
+        self.assertTrue(all(row["id"] is None for row in self.invoke(1)["roles"]))
 
     def test_wrong_publisher_and_duplicate_check_cannot_satisfy_a_role(self):
         self.approve()

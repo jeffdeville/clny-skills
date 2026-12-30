@@ -18,7 +18,11 @@
         "docs/engineering/github-reviews.md",
         "docs/engineering/specialist-briefs.md",
         "docs/engineering/review-comparison.md",
-        "docs/engineering/review-roles.md"
+        "docs/engineering/review-roles.md",
+        ".codex/hooks.json",
+        ".claude/settings.json",
+        "AGENTS.md",
+        "CLAUDE.md"
       ],
       "guides": [
         "docs/engineering/review-comparison.md",
@@ -38,7 +42,9 @@
         ".clny/",
         ".github/workflows/",
         "skills/",
-        "docs/engineering/"
+        "docs/",
+        "site/",
+        ".gitignore"
       ],
       "guides": [
         "evals/README.md",
@@ -57,12 +63,17 @@
         "skills/clny-configure/references/changelog.md",
         "scripts/release_suite.py",
         "README.md",
-        "CONTRIBUTING.md"
+        "CONTRIBUTING.md",
+        "marketplace/",
+        ".claude-plugin/",
+        "docs/adr/0001-release-distribution.md",
+        "docs/merger-migration.md"
       ],
       "guides": [
         "README.md",
         "CONTRIBUTING.md",
-        "docs/merger-migration.md"
+        "docs/merger-migration.md",
+        "docs/adr/0001-release-distribution.md"
       ]
     }
   ]
