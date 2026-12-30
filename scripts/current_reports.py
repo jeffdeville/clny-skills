@@ -84,6 +84,7 @@ class EarlierDecision:
     notices: tuple[str, ...]
     replaced: tuple[str, ...]
     revision: str
+    original_basis: str
     basis: str
     action: str
     reason: str
@@ -98,7 +99,7 @@ class EarlierDecision:
                 _text(notice)
             _require(len(group) == len(set(group)))
         _require(bool(self.notices) and set(self.replaced) <= set(self.notices))
-        for field in (self.revision, self.basis, self.action, self.reason, self.evidence, self.risks):
+        for field in (self.revision, self.original_basis, self.basis, self.action, self.reason, self.evidence, self.risks):
             _text(field)
 
 
@@ -287,6 +288,8 @@ def _check_history(context: dict, clearance: Clearance,
     for summary, batch in zip(clearance.previous, context["batches"]):
         _require(batch["status"] == "confirmed")
         _require(summary.batch == batch["id"] and summary.basis == batch["basis"])
+        original = (batch["corrections"] or [batch])[0]
+        _require(summary.original_basis == original["basis"])
         _require(summary.revision == batch["deciding_revision"])
         _require(summary.action == batch["decision"]["action"])
         _require(summary.notices == tuple(r["notice"] for r in batch["returns"]))

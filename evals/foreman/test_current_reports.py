@@ -30,6 +30,7 @@ class CurrentReports(unittest.TestCase):
         return tuple(EarlierDecision(
             batch=b["id"], notices=tuple(r["notice"] for r in b["returns"]),
             replaced=tuple(r["notice"] for r in b["returns"] if r["notice"] in replaced),
+            original_basis=(b["corrections"] or [b])[0]["basis"],
             revision=b["deciding_revision"], action=b["decision"]["action"], basis=b["basis"],
             reason="The comparison needed both cases", evidence="reviewed observation",
             risks="A quoted answer may have changed",
@@ -333,11 +334,14 @@ class CurrentReports(unittest.TestCase):
             self.send(replace(later, previous=()))
         with self.assertRaises(Hold):
             self.send(replace(later, previous=(replace(earlier, action=original.action),)))
+        with self.assertRaises(Hold):
+            self.send(replace(later, previous=(replace(earlier, original_basis="supervisor"),)))
         change = replace(later, previous=(replace(earlier, reason="revised summary"),))
         with self.assertRaises(Hold):
             self.send(later, authorized=lambda: change)
         self.assertEqual(self.send(later), "decided")
         summary, = self.briefs[-1].previous
+        self.assertEqual(summary.original_basis, "lead")
         self.assertEqual((summary.basis, summary.action), ("supervisor", "redirect"))
         self.assertEqual(summary.reason, "The comparison needed both cases")
         self.assertEqual(summary.notices, ("501-1",))
@@ -382,6 +386,9 @@ class CurrentReports(unittest.TestCase):
                               obligations="verify launch", follow_up="review cancellation")
         self.store.resolve(batch["id"], supervisor, current=lambda: SCOPE,
                            evidence="verified non-start", basis="supervisor")
+        self.store.supersede(batch["id"], version=1, expected=supervisor,
+                             replacement=replace(supervisor, reason="keep the outstanding blocker"),
+                             evidence="correction", current=lambda: SCOPE)
         self.confirm()
         self.store = ParentReturns(self.path, SCOPE)
         self.admission = Admission(self.directory, **self.config)
@@ -389,6 +396,10 @@ class CurrentReports(unittest.TestCase):
         self.assertEqual(self.send(again), "covered")
         self.assertEqual(self.store.history()[0]["basis"], "supervisor")
         self.assertEqual(self.calls, [])
+        self.assertEqual(self.send(self.prepare((502, ["finished"]))), "decided")
+        prior, = self.briefs[-1].previous
+        self.assertEqual((prior.original_basis, prior.basis), ("supervisor", "supervisor"))
+        self.assertEqual(len(self.calls), 1)
 
     def test_replacement_requires_one_matching_explanation_before_sibling_can_proceed(self):
         cleared = self.mixed()
@@ -463,4 +474,39 @@ class CurrentReports(unittest.TestCase):
             if worker.ident is not None:
                 worker.join(3)
         self.assertEqual(outside, ["unrelated-launch"])
+        self.assertEqual(len(self.calls), 1)
+
+    def test_exit_during_review_preserves_the_sibling_answer_without_repeating_the_call(self):
+        due = self.prepare((501, ["partial"]), (502, ["finished"]), settle=False)
+        old, sibling = due.launches
+        self.admission.settle(due.window.assignments[1].grant, native=sibling.native,
+                              outcome="finished", stopped=True, reconciled=True,
+                              evidence="sibling exit", cost="unknown")
+        self.control("replace", issue=501, revision="changed")
+        active = replace(old, active_evidence="confirmed live")
+        checked = replace(due, control_version=1, launches=(active, sibling),
+                          excluded=collect(window=due.window)[:1], exclusions=self.exclusion())
+        journal = []
+
+        def interrupted(fresh, brief):
+            journal.append(self.lead(fresh, brief))
+            self.admission.settle(due.window.assignments[0].grant, native=old.native,
+                                  outcome="cancelled", stopped=True, reconciled=True,
+                                  evidence="old worker exited", cost="unknown")
+            return journal[0]
+
+        with self.assertRaises(Hold):
+            self.send(checked, decide=interrupted)
+        self.store = ParentReturns(self.path, SCOPE)
+        batch, = self.store.history()
+        self.assertEqual(batch["status"], "reserved")
+        self.assertEqual(journal[0].notices, ("502-1",))
+        self.store.resolve(batch["id"], journal[0], current=lambda: SCOPE,
+                           evidence="verified saved answer", basis="recovered")
+        self.confirm()
+        stopped = replace(old, no_final_message="verified cancellation without a message")
+        after = replace(checked, launches=(stopped, sibling), history=history_ref(self.store),
+                        previous=self.history(), evidence="verified exit and reviewed answer")
+        self.assertEqual(self.send(after), "covered")
+        self.assertEqual(self.store.history()[0]["basis"], "recovered")
         self.assertEqual(len(self.calls), 1)
