@@ -328,6 +328,7 @@ def launch(
     grant: Grant,
     current: Callable[[], Grant | None],
     turn: Turn,
+    before_spawn: Callable[[], None] | None = None,
 ) -> Running:
     """Start at most one turn. Inspect the original admission store on any uncertain exit."""
     if grant.packet != turn.digest():
@@ -361,6 +362,8 @@ def launch(
 
     def spawn(approved: Grant, record: Path) -> str:
         nonlocal started
+        if before_spawn is not None:
+            before_spawn()
         for name in ("home", "temp", "project", "state"):
             (root / name).mkdir(mode=0o700)
         _write(

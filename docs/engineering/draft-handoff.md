@@ -30,6 +30,15 @@ The project supplies the plan and all five adapter methods. The [local examples]
 - `verified_receipts` checks the entire private runner inventory for this PR, including settled work. Verify each native identity and its exact request. Raise `Hold` on inaccessible or conflicting records, unknown dispatches or missing history. A callback return or App status cannot establish a launch.
 - `create_draft` and `request_review` each initiate at most one authorized action. Disable transport retries. Recheck authority at the point of dispatch. Use [admission](supervised-admission.md) for worker and issue reservations and the approved [Brood route](brood-launch.md) for each provider. Protect private inputs. Record attempts, costs and unknowns in the [assignment report](assignment-report.md).
 
+## When reviewers share an issue or worker
+
+By default the handoff claims each role before calling `request_review`. If the first review still occupies the issue, admission can refuse the next launch after its role was claimed. Waiting for each review to settle avoids this conflict among your own reviewers. An unrelated assignment can still take the worker.
+
+To reserve capacity first, pass the same trusted `supervised_dispatch=dispatch` to `handoff_draft` or `recheck_draft` on every call, including recovery. Bind this choice to the approved plan in the supervisor and refuse the default route in the adapter. The store does not record the choice.
+
+- The handoff verifies the draft, receipts and authority before calling `dispatch(request, claim)` in place of `request_review`. Bind the exact request to the approved grant and packet. For the [Codex launcher](brood-launch.md), pass `before_spawn=claim`. For another approved provider, call `claim()` first inside its [reserved spawn callback](supervised-admission.md). Call it once on the same thread before any launch effect. Keep verifying live local authority through launch, including correction permission. The supervisor must enforce this order. Never wait for a worker or contact GitHub inside spawn.
+- A busy refusal before reservation leaves the role available. Reconcile both stores and verify settlement before resuming the same plan. A crash after reservation can leave an unresolved attempt even before a role claim. A crash after claiming can leave both records unresolved. Neither permits an automatic retry. Report every verified launch through `verified_receipts`.
+
 ## When a reply disappears
 
 The project directory lock excludes cooperating handoffs without waiting. Separate SQLite commits record the creation claim and each role claim before crossing the boundary. No database transaction spans network work. Keep owner controls independent of the handoff lock. The adapter must serialize local withdrawal with dispatch and account for work already in flight. Remote changes can still arrive after a check.

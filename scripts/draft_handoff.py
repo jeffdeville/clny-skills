@@ -16,7 +16,8 @@ import stat
 from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Iterator, Protocol
+from threading import current_thread
+from typing import Callable, Iterator, Protocol
 
 from scripts.assignment_admission import Hold
 
@@ -197,6 +198,42 @@ class Adapter(Protocol):
     def request_review(self, request: Request) -> object:
         """Initiate at most one supervised review; return is not launch evidence."""
         ...
+
+
+SupervisedDispatch = Callable[[Request, Callable[[], None]], object]
+
+
+def _dispatch_claim(db: sqlite3.Connection, adapter: Adapter, request: Request,
+                    dispatch: SupervisedDispatch) -> None:
+    """Dispatch through a trusted provider that claims first inside reserved spawn.
+
+    The provider must serialize live local authority through launch, including
+    transition authority. This callable contract is not a provider sandbox.
+    Reservation uncertainty requires manual reconciliation in the provider.
+    """
+    owner = current_thread()
+    active = True
+    attempted = False
+    claimed = False
+    invalid = False
+    identity = request.identity
+
+    def claim() -> None:
+        nonlocal attempted, claimed, invalid
+        if current_thread() is not owner or not active or attempted or invalid:
+            invalid = True
+            raise Hold('Claim must occur once, synchronously during dispatch')
+        attempted = True
+        db.execute('INSERT INTO requests(identity) VALUES(?)', (identity,))
+        claimed = True
+
+    try:
+        _authorize(adapter, request.plan)
+        dispatch(request, claim)
+        if not claimed or invalid:
+            raise Hold('Supervised dispatch did not make exactly one valid claim')
+    finally:
+        active = False
 
 
 class RecheckAdapter(Adapter, Protocol):
@@ -515,7 +552,8 @@ def _promote(db: sqlite3.Connection, previous: Plan, plan: Plan,
 
 
 def recheck_draft(*, directory: Path, checkout: Path, previous: Plan,
-                  plan: Plan, evidence: str, adapter: RecheckAdapter) -> Handoff:
+                  plan: Plan, evidence: str, adapter: RecheckAdapter,
+                  supervised_dispatch: SupervisedDispatch | None = None) -> Handoff:
     """Promote or resume one authorized corrected round on the same pinned draft.
 
     Evidence is an immutable digest, not raw findings or authority. Historical
@@ -569,7 +607,7 @@ def recheck_draft(*, directory: Path, checkout: Path, previous: Plan,
             # Its receipt checks retain all predecessors through the wrapper;
             # its effect and completion authorization checks include transition
             # authority even on an otherwise completed restart.
-            return _request_reviews(db, plan, guarded, pr)
+            return _request_reviews(db, plan, guarded, pr, supervised_dispatch)
     except Hold:
         raise
     except Exception as error:
@@ -577,7 +615,8 @@ def recheck_draft(*, directory: Path, checkout: Path, previous: Plan,
 
 
 def handoff_draft(*, directory: Path, checkout: Path, plan: Plan,
-                  adapter: Adapter) -> Handoff:
+                  adapter: Adapter,
+                  supervised_dispatch: SupervisedDispatch | None = None) -> Handoff:
     """Open/recover one draft and request each frozen review role at most once.
 
     Hold means stop effects and reconcile, not permission to retry callbacks.
@@ -589,14 +628,15 @@ def handoff_draft(*, directory: Path, checkout: Path, plan: Plan,
             raise Hold('Expected immutable approved Plan')
         plan.__post_init__()
         with _store(directory, checkout, plan.project) as db:
-            return _handoff(db, plan, adapter)
+            return _handoff(db, plan, adapter, supervised_dispatch)
     except Hold:
         raise
     except Exception as error:
         raise Hold('Handoff failed or uncertain; reconcile without resending') from error
 
 
-def _handoff(db: sqlite3.Connection, plan: Plan, adapter: Adapter) -> Handoff:
+def _handoff(db: sqlite3.Connection, plan: Plan, adapter: Adapter,
+             supervised_dispatch: SupervisedDispatch | None = None) -> Handoff:
     encoded = _encode(asdict(plan))
     scope = (plan.repository, plan.branch)
     if (db.execute('SELECT version FROM scope').fetchone()[0] == 2
@@ -642,10 +682,11 @@ def _handoff(db: sqlite3.Connection, plan: Plan, adapter: Adapter) -> Handoff:
     elif draft is None or draft.number != pr:
         raise Hold('Pinned draft missing or replaced')
 
-    return _request_reviews(db, plan, adapter, pr)
+    return _request_reviews(db, plan, adapter, pr, supervised_dispatch)
 
 
-def _request_reviews(db: sqlite3.Connection, plan: Plan, adapter: Adapter, pr: int) -> Handoff:
+def _request_reviews(db: sqlite3.Connection, plan: Plan, adapter: Adapter, pr: int,
+                     supervised_dispatch: SupervisedDispatch | None = None) -> Handoff:
     for role in plan.roster:
         receipts = _check_draft(db, adapter, plan, pr)
         request = Request(pr=pr, plan=plan, role=role)
@@ -653,13 +694,16 @@ def _request_reviews(db: sqlite3.Connection, plan: Plan, adapter: Adapter, pr: i
             continue
         if db.execute('SELECT 1 FROM requests WHERE identity=?', (request.identity,)).fetchone():
             raise Hold('Review claim unresolved; no automatic resend')
-        db.execute('INSERT INTO requests(identity) VALUES(?)', (request.identity,))
-        # Includes other roles, so a conflicting receipt blocks the next effect.
-        receipts = _check_draft(db, adapter, plan, pr)
-        if request.identity in receipts:
-            raise Hold('Unexpected receipt appeared after claim; reconcile')
-        _authorize(adapter, plan)
-        adapter.request_review(request)
+        if supervised_dispatch is None:
+            db.execute('INSERT INTO requests(identity) VALUES(?)', (request.identity,))
+            # Includes other roles, so a conflicting receipt blocks the next effect.
+            receipts = _check_draft(db, adapter, plan, pr)
+            if request.identity in receipts:
+                raise Hold('Unexpected receipt appeared after claim; reconcile')
+            _authorize(adapter, plan)
+            adapter.request_review(request)
+        else:
+            _dispatch_claim(db, adapter, request, supervised_dispatch)
         receipts = _check_draft(db, adapter, plan, pr)
         if request.identity not in receipts:
             raise Hold('Callback return does not prove launch')

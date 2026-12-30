@@ -8,7 +8,7 @@ import tempfile
 import threading
 import unittest
 
-from scripts.assignment_admission import Hold
+from scripts.assignment_admission import Admission, Grant, Hold
 from scripts.draft_handoff import (
     Comparison, Draft, Observation, Plan, Receipt, Request, Role, handoff_draft, provision,
 )
@@ -86,6 +86,205 @@ class DraftFixture(unittest.TestCase):
     def run_handoff(self, plan=None):
         return handoff_draft(directory=self.directory, checkout=self.checkout,
                              plan=plan or self.plan, adapter=self.adapter)
+
+
+class ReservedDispatchTests(DraftFixture):
+    corrected_round = False
+
+    def setUp(self):
+        super().setUp()
+        self.identity = dict(project=self.plan.project, run='reviews', root=10)
+        self.admission_dir = self.directory.parent / 'admission'
+        self.admission_dir.mkdir(mode=0o700)
+        self.admission = Admission.create(self.admission_dir, **self.identity)
+        self.active_plan = self.plan
+        if self.corrected_round:
+            self.run_handoff()
+            self.adapter.receipts = [replace(r, settled=True) for r in self.adapter.receipts]
+            self.active_plan = replace(self.plan, round=2, adopt_pr=17,
+                comparison=replace(self.plan.comparison, head='1' * 40))
+            self.adapter.approved = self.active_plan
+            self.adapter.drafts = (replace(self.adapter.drafts[0],
+                comparison=self.active_plan.comparison),)
+            self.adapter.authorize_recheck = lambda a, b, e: (
+                (a, b, e) == (self.plan, self.active_plan, 'f' * 64))
+        self.baseline = len(self.adapter.launches)
+        self.saved = []
+        self.effects = []
+        self.shared_worker = False
+        self.serial = 0
+        self.ambiguous = False
+        self.adapter.request_review = self.forbidden
+
+    def forbidden(self, request):
+        self.fail('Original request_review used on supervised path')
+
+    def invoke(self, dispatch=None):
+        from scripts.draft_handoff import recheck_draft
+        args = dict(directory=self.directory, checkout=self.checkout,
+                    plan=self.active_plan, adapter=self.adapter,
+                    supervised_dispatch=dispatch or self.dispatch)
+        if self.corrected_round:
+            return recheck_draft(previous=self.plan, evidence='f' * 64, **args)
+        return handoff_draft(**args)
+
+    def dispatch(self, request, claim):
+        self.saved.append(claim)
+        self.serial += 1
+        index = self.active_plan.roster.index(request.role)
+        grant = Grant(
+            project=self.identity['project'], run=self.identity['run'],
+            path=((10, 'root'), (15 + (index if self.shared_worker else 0), 'scope')),
+            worker='same' if self.shared_worker else 'worker-' + str(index),
+            attempt='attempt-' + str(self.serial), packet=request.identity)
+
+        def current():
+            if self.adapter.authorize(request.plan) != request.plan:
+                return None
+            if self.corrected_round and not self.adapter.authorize_recheck(
+                    self.plan, request.plan, 'f' * 64):
+                return None
+            return grant
+
+        def spawn(approved, record):
+            claim()
+            if current() != approved:
+                raise Hold('Local authority withdrawn')
+            self.effects.append(request.identity)
+            native = 'reserved-' + str(len(self.effects))
+            if self.ambiguous:
+                raise OSError('Unknown outcome after effect')
+            self.adapter.receipts.append(Receipt(identity=request.identity, native=native))
+            return native
+
+        return self.admission.dispatch(grant, current=current, spawn=spawn)
+
+    def claims(self):
+        with closing(sqlite3.connect(self.database)) as db:
+            return dict(db.execute('SELECT identity,native FROM requests'))
+
+    def reopen(self):
+        self.admission = Admission(self.admission_dir, **self.identity)
+
+    def test_busy_worker_on_different_issues_resumes_after_settlement(self):
+        self.shared_worker = True
+        self.check_contention()
+
+    def test_busy_issue_with_different_workers_resumes_after_settlement(self):
+        self.check_contention()
+
+    def check_contention(self):
+        ids = [Request(pr=17, plan=self.active_plan, role=r).identity
+               for r in self.active_plan.roster]
+        with self.assertRaisesRegex(Hold, 'active'):
+            self.invoke()
+        self.assertEqual(self.effects, ids[:1])
+        self.assertEqual(len(self.claims()), self.baseline + 1)
+        self.assertNotIn(ids[1], self.claims())
+        self.reopen()
+        with self.assertRaisesRegex(Hold, 'active'):
+            self.invoke()
+        self.assertEqual(self.effects, ids[:1])
+        (row,) = self.admission.inspect()['attempts']
+        self.admission.settle(Grant.from_record(row['grant']), native=row['native'],
+            outcome='finished', cost='unknown', stopped=True, reconciled=True,
+            evidence='Local counted effect reconciled')
+        self.adapter.receipts = [replace(r, settled=True) for r in self.adapter.receipts]
+        self.reopen()
+        result = self.invoke()
+        self.assertEqual([r.identity for r in result.receipts], ids)
+        self.assertEqual(self.effects, ids)
+        self.assertEqual(len(self.claims()), self.baseline + 2)
+        self.reopen()
+        self.assertEqual(self.invoke(), result)
+        self.assertEqual(self.effects, ids)
+        self.assertEqual(len(self.admission.inspect()['attempts']), 2)
+        self.assertEqual(self.adapter.creates, 1)
+        self.assertEqual(len(self.adapter.launches), self.baseline)
+        for claim in self.saved:
+            with self.assertRaises(Hold):
+                claim()
+        self.assertEqual(len(self.claims()), self.baseline + 2)
+
+    def test_ambiguous_claim_is_never_cleared_or_resent(self):
+        self.ambiguous = True
+        with self.assertRaises(Hold):
+            self.invoke()
+        claims = self.claims()
+        self.assertEqual(len(claims), self.baseline + 1)
+        self.assertIsNone(claims[self.effects[0]])
+        self.reopen()
+        with self.assertRaisesRegex(Hold, 'Review claim unresolved'):
+            self.invoke()
+        self.assertEqual(self.claims(), claims)
+        self.assertEqual(len(self.effects), 1)
+        (row,) = self.admission.inspect()['attempts']
+        self.assertIsNone(row['outcome'])
+        self.assertIsNone(row['native'])
+        with self.assertRaises(Hold):
+            self.saved[0]()
+
+    def test_missing_claim_and_saved_claim_cannot_launch(self):
+        def save(request, claim):
+            self.saved.append(claim)
+        with self.assertRaises(Hold):
+            self.invoke(save)
+        with self.assertRaises(Hold):
+            self.saved[0]()
+        self.assertEqual(len(self.claims()), self.baseline)
+        self.assertEqual(self.effects, [])
+        self.assertEqual(self.admission.inspect()['attempts'], [])
+
+    def test_caught_duplicate_still_fails_closed(self):
+        def duplicate(request, claim):
+            claim()
+            with self.assertRaises(Hold):
+                claim()
+        with self.assertRaises(Hold):
+            self.invoke(duplicate)
+        self.assertEqual(len(self.claims()), self.baseline + 1)
+        with self.assertRaisesRegex(Hold, 'Review claim unresolved'):
+            self.invoke()
+        self.assertEqual(self.effects, [])
+
+    def test_wrong_thread_poisoned_claim_cannot_be_reused(self):
+        def dispatch(request, claim):
+            failures = []
+            def worker():
+                try:
+                    claim()
+                except Hold as error:
+                    failures.append(error)
+            thread = threading.Thread(target=worker)
+            thread.start()
+            thread.join(5)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(len(failures), 1)
+            with self.assertRaises(Hold):
+                claim()
+        with self.assertRaises(Hold):
+            self.invoke(dispatch)
+        self.assertEqual(len(self.claims()), self.baseline)
+        self.assertEqual(self.effects, [])
+
+    def test_live_authority_checked_after_inventory_before_dispatch(self):
+        original = self.adapter.verified_receipts
+        entered = []
+        def withdraw(plan, pr):
+            if self.corrected_round:
+                self.adapter.authorize_recheck = lambda *args: False
+            else:
+                self.adapter.approved = None
+            return original(plan, pr)
+        self.adapter.verified_receipts = withdraw
+        with self.assertRaises(Hold):
+            self.invoke(lambda request, claim: entered.append(request))
+        self.assertEqual(entered, [])
+        self.assertEqual(len(self.claims()), self.baseline)
+
+
+class ReservedRecheckDispatchTests(ReservedDispatchTests):
+    corrected_round = True
 
 
 class DraftHandoffTests(DraftFixture):
