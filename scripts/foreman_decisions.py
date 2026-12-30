@@ -1,6 +1,6 @@
 """Stateless supervisor checks; no execution, persistence, or authority grants."""
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import hashlib
 import json
 
@@ -100,7 +100,9 @@ class Report:
         for name in ("notice", "revision", "evidence", "outcome"):
             _text(getattr(self, name), name)
         _ids((self.child,), "child")
-        _require(self.outcome in ("finished", "failed", "stuck"), "invalid outcome")
+        _require(
+            self.outcome in ("finished", "failed", "stuck", "partial", "cancelled"), "invalid outcome"
+        )
         _text(self.blocker, "blocker")
 
 
@@ -137,9 +139,9 @@ class Batch:
             set(self.triggers) <= {"success", "blocker", "contrary", "resources"}, "invalid trigger"
         )
         _require(
-            not any(r.outcome in ("failed", "stuck") for r in self.reports)
+            not any(r.outcome in ("failed", "stuck", "cancelled") for r in self.reports)
             or "blocker" in self.triggers,
-            "failed or stuck return needs blocker trigger",
+            "failed, stuck or cancelled return needs blocker trigger",
         )
 
 
@@ -269,13 +271,39 @@ def handover(*, prior: Mandate, new: Mandate, approval: str, affected: tuple[str
     _text(approval, "approval")
     _strings(affected, "affected obligations", nonempty=True)
     _require(prior.role == new.role == "lead", "handover requires two leads")
-    for name in ("project", "run", "path", "outcome", "comparisons"):
-        _require(getattr(prior, name) == getattr(new, name), f"handover changed {name}")
+    _same_issue(prior, new)
     _require(prior.mode != new.mode, "handover must change mode")
-    _require(prior.revision != new.revision, "handover requires a fresh revision")
     _require(approval == new.authority, "approval must match new authority")
     _require(set(affected) <= set(prior.obligations), "unknown affected obligation")
     _require(
         set(prior.obligations) == set(new.obligations),
         "mode changes must preserve the exact set of open obligations",
     )
+
+
+def continuation(*, batch: Batch, record: dict, decision: dict) -> Mandate | None:
+    """Derive the next open work from the verified effective decision."""
+    remaining = recover(batch=batch, record=record, decision=decision)["remaining"]
+    return replace(batch.scope, obligations=tuple(remaining)) if remaining else None
+
+
+def commission(
+    *, batch: Batch, record: dict, decision: dict, approved: Mandate | None, proposed: Mandate
+) -> None:
+    """Check a distinct approved delivery after the last research obligation closes."""
+    _require(continuation(batch=batch, record=record, decision=decision) is None, "research still open")
+    _check(approved, Mandate)
+    _check(proposed, Mandate)
+    _require(proposed == approved, "proposed delivery differs from approved scope")
+    prior = batch.scope
+    _require(
+        prior.mode == "research" and proposed.mode == "implementation" and proposed.role == "lead",
+        "expected research followed by an implementation lead",
+    )
+    _same_issue(prior, proposed)
+
+
+def _same_issue(prior: Mandate, new: Mandate) -> None:
+    for name in ("project", "run", "path", "outcome", "comparisons"):
+        _require(getattr(prior, name) == getattr(new, name), f"handover changed {name}")
+    _require(prior.revision != new.revision, "handover requires a fresh revision")

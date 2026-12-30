@@ -9,6 +9,8 @@ from scripts.foreman_decisions import (
     Mandate,
     Proposal,
     Report,
+    continuation,
+    commission,
     decide,
     handover,
     project,
@@ -228,3 +230,58 @@ class LeadDecision(unittest.TestCase):
             approval="approved runner check",
             affected=remaining,
         )
+
+    def test_two_decisions_do_not_restore_closed_work(self):
+        first = record()
+        inputs = dict(batch=EXPECTED, record=first, decision=project(first))
+        current = continuation(**inputs)
+        self.assertEqual(current.obligations, ("runner observation",))
+        follow = replace(GAP, notice="runner check", evidence="observed wake after pause")
+        second = replace(EXPECTED, scope=current, reports=(follow,), triggers=("blocker",))
+        answer = replace(CHOICE, responses=(("runner check", "accept", "keep manual"),), closed=())
+        saved = decide(batch=second, proposal=answer)
+        self.assertEqual(saved["remaining"], ["runner observation"])
+        with self.assertRaises(Hold):
+            continuation(batch=EXPECTED, record=saved, decision=project(saved))
+        with self.assertRaises(Hold):
+            continuation(
+                batch=EXPECTED, record=first, decision=dict(inputs["decision"], reason="replaced")
+            )
+
+    def test_cancelled_and_partial_keep_their_exact_outcomes(self):
+        cancelled = replace(GAP, outcome="cancelled", blocker="authority revoked")
+        partial = replace(START, outcome="partial")
+        batch = replace(EXPECTED, reports=(partial, cancelled))
+        result = decide(batch=batch, proposal=replace(CHOICE, closed=()))
+        self.assertEqual([r["outcome"] for r in result["batch"]["reports"]], ["partial", "cancelled"])
+        with self.assertRaises(Hold):
+            replace(batch, triggers=("success",))
+
+    def test_completed_research_requires_separate_exact_delivery_approval(self):
+        complete = replace(
+            CHOICE, action="stop", closed=CHOICE.closed + (("runner observation", "wake confirmed"),)
+        )
+        saved = decide(batch=EXPECTED, proposal=complete)
+        source = dict(batch=EXPECTED, record=saved, decision=project(saved))
+        self.assertIsNone(continuation(**source))
+        delivery = replace(BUILD, obligations=("preserve notification",))
+        commission(**source, approved=delivery, proposed=delivery)
+        with self.assertRaises(Hold):
+            commission(**source, approved=None, proposed=delivery)
+        with self.assertRaises(Hold):
+            commission(
+                **source, approved=delivery, proposed=replace(delivery, obligations=("release",))
+            )
+        for bad in (dict(comparisons=()), dict(revision="r1"), dict(path=(1, 7)), dict(role="leaf")):
+            changed = replace(delivery, **bad)
+            with self.assertRaises(Hold):
+                commission(**source, approved=changed, proposed=changed)
+        partial = record()
+        with self.assertRaises(Hold):
+            commission(
+                batch=EXPECTED,
+                record=partial,
+                decision=project(partial),
+                approved=delivery,
+                proposed=delivery,
+            )
