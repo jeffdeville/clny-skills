@@ -86,24 +86,41 @@ class DraftHandoffTests(unittest.TestCase):
         return handoff_draft(directory=self.directory, checkout=self.checkout,
                              plan=plan or self.plan, adapter=self.adapter)
 
+    def assert_required_role_receipts(self, result, *, settled=False):
+        independent = Request(
+            pr=17, plan=self.plan,
+            role=Role(name='independent', provider='anthropic', purpose='independent'),
+        ).identity
+        recovery = Request(
+            pr=17, plan=self.plan,
+            role=Role(name='recovery', provider='openai', purpose='specialist'),
+        ).identity
+        self.assertEqual(result.pr, 17)
+        self.assertCountEqual(result.receipts, [
+            Receipt(identity=independent, native='worker-1', settled=settled),
+            Receipt(identity=recovery, native='worker-2', settled=settled),
+        ])
+        # Count actual callbacks per identity, not just the total launches.
+        self.assertCountEqual(self.adapter.launches, [independent, recovery])
+
     def test_happy_path_and_settled_retry_do_not_repeat_effects(self):
         result = self.run_handoff()
-        self.assertEqual(result.pr, 17)
-        self.assertEqual(len(result.receipts), 2)
+        self.assert_required_role_receipts(result)
+        self.assertEqual(self.adapter.creates, 1)
         self.adapter.receipts = [replace(r, settled=True) for r in self.adapter.receipts]
         recovered = self.run_handoff()
-        self.assertTrue(all(r.settled for r in recovered.receipts))
+        self.assert_required_role_receipts(recovered, settled=True)
         self.assertEqual(self.adapter.creates, 1)
-        self.assertEqual(len(self.adapter.launches), 2)
 
     def test_lost_create_reply_recovers_same_draft(self):
         self.adapter.lose_create = True
         with self.assertRaises(Hold):
             self.run_handoff()
         self.assertEqual(self.adapter.launches, [])
-        self.assertEqual(self.run_handoff().pr, 17)
         self.assertEqual(self.adapter.creates, 1)
-        self.assertEqual(len(self.adapter.launches), 2)
+        recovered = self.run_handoff()
+        self.assert_required_role_receipts(recovered)
+        self.assertEqual(self.adapter.creates, 1)
 
     def test_lost_create_then_absence_never_recreates(self):
         self.adapter.lose_create = True
@@ -120,10 +137,16 @@ class DraftHandoffTests(unittest.TestCase):
         self.adapter.lose_launch = True
         with self.assertRaises(Hold):
             self.run_handoff()
+        independent = Request(
+            pr=17, plan=self.plan,
+            role=Role(name='independent', provider='anthropic', purpose='independent'),
+        ).identity
+        self.assertEqual(self.adapter.launches, [independent])
+        self.assertEqual(self.adapter.creates, 1)
         self.adapter.lose_launch = False
-        self.run_handoff()
-        self.assertEqual(len(self.adapter.launches), 2)
-        self.assertEqual(len(set(self.adapter.launches)), 2)
+        recovered = self.run_handoff()
+        self.assert_required_role_receipts(recovered)
+        self.assertEqual(self.adapter.creates, 1)
 
     def test_successful_callback_without_receipt_does_not_prove_launch(self):
         self.adapter.omit_receipt = True
@@ -160,8 +183,11 @@ class DraftHandoffTests(unittest.TestCase):
         self.assertFalse(thread.is_alive())
         self.assertEqual(len(outcomes), 1)
         self.assertFalse(isinstance(outcomes[0], Exception))
+        self.assert_required_role_receipts(outcomes[0])
         self.assertEqual(self.adapter.creates, 1)
-        self.assertEqual(len(self.adapter.launches), 2)
+        recovered = self.run_handoff()
+        self.assert_required_role_receipts(recovered)
+        self.assertEqual(self.adapter.creates, 1)
 
     def test_authorization_revoked_after_claim_consumes_creation(self):
         original = self.adapter.observe
