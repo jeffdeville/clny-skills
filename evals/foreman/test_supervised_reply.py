@@ -378,6 +378,151 @@ class Reopen(LaunchFixture, unittest.TestCase):
         for task in (self.turn, *jobs):
             self.assertEqual((task.workspace / "codex/calls").read_text().splitlines(), [task.prompt])
 
+    def _last_preparation_change(self, *, after_lead=False, change="replace"):
+        from contextlib import contextmanager
+        from unittest.mock import patch
+        from scripts import current_reports, issue_handoff, supervised_reply
+        from scripts.brood_launch import launch
+
+        self.settle()
+        task = self.request("last-sibling")
+        grant = replace(
+            self.grant, worker="bob", attempt="two", packet=task.digest(),
+            path=((10, "root"), (16, "second")),
+        )
+        job = launch(
+            admission=self.admission, grant=grant, current=lambda: grant, turn=task,
+        )
+        self.assertEqual(job.process.wait(timeout=5), 0)
+        self.admission.settle(
+            grant, native=job.native, outcome="finished", cost="two minutes",
+            stopped=True, reconciled=True, evidence="separate result",
+        )
+        sibling = replace(
+            self.approval, grant=grant, native=job.native, pid=job.process.pid,
+            reply_digest=hashlib.sha256((job.record / "reply").read_bytes()).hexdigest(),
+            summary=json.dumps(dict(json.loads(self.approval.summary), issue=16)),
+        )
+        scope = Scope(
+            project=grant.project, run=grant.run, path=(10,),
+            mode="implementation", revision="root",
+        )
+        path = self.root / "last-preparation-parent"
+        store = ParentReturns.create(path, scope)
+        batch = FinishedBatch(
+            scope=scope,
+            replies=tuple(ApprovedReply(
+                approval=a, approved_fingerprint=a.fingerprint(),
+                no_outside_response=True,
+            ) for a in (self.approval, sibling)),
+            obligations=("verify control",), history=history_ref(store),
+            control_version=0, evidence="independent review",
+        )
+        permission = batch
+        responses = []
+        armed = False
+        fired = False
+        original_check = current_reports._check
+        original_prepare = supervised_reply.prepare
+
+        original_context = issue_handoff._context
+        original_db = store._db
+        in_lead = False
+
+        def entering_lead(**kwargs):
+            nonlocal in_lead
+            context = original_context(**kwargs)
+            in_lead = True
+            return context
+
+        def checked(admission, clearance):
+            nonlocal armed
+            result = original_check(admission, clearance)
+            # The last renewal prepares each sibling after the snapshot check.
+            if in_lead and bool(responses) is after_lead and not fired and change != "write":
+                armed = True
+            return result
+
+        @contextmanager
+        def transaction(*, write=False):
+            nonlocal permission, fired
+            with original_db(write=write) as db:
+                if change == "write" and responses and write and not fired:
+                    # Simulate withdrawal while waiting for the decision write lock.
+                    permission = None
+                    fired = True
+                yield db
+
+        def preparing(**kwargs):
+            nonlocal permission, armed, fired
+            if armed and kwargs["approval"].grant == grant:
+                armed = False
+                fired = True
+                if change == "replace":
+                    self.admission.control(
+                        action="replace", issue=15, revision="replaced", expected=0,
+                        requested="now", evidence="earlier sibling invalidated",
+                    )
+                elif change == "list":
+                    permission = replace(batch, replies=list(batch.replies))
+                elif change == "withdraw":
+                    permission = None
+                else:
+                    permission = replace(batch, replies=(
+                        replace(batch.replies[0], no_outside_response=1),
+                        batch.replies[1],
+                    ))
+            return original_prepare(**kwargs)
+
+        def lead(fresh, brief):
+            decision = Decision(
+                action="continue", reason="compare",
+                notices=tuple(item.notice for item in fresh),
+                obligations="verify control", follow_up="second case",
+            )
+            # Retain the private response without dispatching follow-up work.
+            responses.append(decision)
+            return decision
+
+        with (
+            patch.object(store, "_db", new=transaction),
+            patch.object(issue_handoff, "_context", new=entering_lead),
+            patch.object(current_reports, "_check", new=checked),
+            patch.object(supervised_reply, "prepare", new=preparing),
+        ):
+            self.assertRaises(
+                Hold, wake_finished, admission=self.admission, store=store,
+                read_approval=lambda: permission, decide=lead,
+            )
+        self.assertTrue(fired, "must reach the requested change during handoff")
+        self.assertEqual(len(responses), int(after_lead))
+        (reserved,) = ParentReturns(path, scope).history()
+        self.assertEqual(reserved["status"], "reserved")
+        self.assertIsNone(reserved.get("decision"))
+        for turn in (self.turn, task):
+            self.assertEqual(
+                (turn.workspace / "codex/calls").read_text().splitlines(),
+                [turn.prompt],
+            )
+
+    def test_last_preparation_replacement_blocks_lead(self):
+        self._last_preparation_change()
+
+    def test_last_preparation_replacement_blocks_persistence(self):
+        self._last_preparation_change(after_lead=True)
+
+    def test_last_preparation_independent_withdrawal(self):
+        self._last_preparation_change(change="withdraw")
+
+    def test_last_preparation_boolean_is_not_integer_approval(self):
+        self._last_preparation_change(change="boolean")
+
+    def test_last_preparation_requires_the_original_reply_tuple(self):
+        self._last_preparation_change(change="list")
+
+    def test_withdrawal_while_waiting_to_record_keeps_reservation(self):
+        self._last_preparation_change(after_lead=True, change="write")
+
     def test_finished_pause_during_lead_keeps_reservation(self):
         self.settle()
         scope = Scope(

@@ -69,6 +69,25 @@ class FinishedBatch:
     previous: tuple[EarlierDecision, ...] = ()
 
 
+def _direct_children(admission: Admission, scope: Scope, version: int) -> dict:
+    state = admission.inspect()
+    if (
+        type(version) is not int
+        or type(state["version"]) is not int
+        or state["version"] != version
+        or state["paused"] is not False
+    ):
+        raise ValueError
+    rows = {}
+    for row in state["attempts"]:
+        grant = Grant.from_record(row["grant"])
+        if len(grant.path) >= 2 and grant.path[-2][0] == scope.path[-1]:
+            if row["attempt"] != grant.attempt or grant.attempt in rows:
+                raise ValueError
+            rows[grant.attempt] = row
+    return rows
+
+
 def wake_finished(*, admission, store, read_approval, decide) -> str:
     """Reread independent local authority for every check on the exclusive route.
 
@@ -113,20 +132,12 @@ def wake_finished(*, admission, store, read_approval, decide) -> str:
                 ):
                     raise ValueError
 
+            determination = _hash(asdict(batch))
+
             # Include every direct child before considering outcome or staleness.
-            due = []
-            for row in admission.inspect()["attempts"]:
-                grant = Grant.from_record(row["grant"])
-                if len(grant.path) >= 2 and grant.path[-2][0] == scope.path[-1]:
-                    if row["attempt"] != grant.attempt:
-                        raise ValueError
-                    due.append(grant.attempt)
+            initial = _direct_children(admission, scope, batch.control_version)
             supplied = tuple(approval.grant.attempt for approval in approvals)
-            if (
-                len(set(due)) != len(due)
-                or len(set(supplied)) != len(supplied)
-                or set(due) != set(supplied)
-            ):
+            if len(set(supplied)) != len(supplied) or set(initial) != set(supplied):
                 raise ValueError
             handoffs = tuple(
                 prepare(
@@ -137,6 +148,19 @@ def wake_finished(*, admission, store, read_approval, decide) -> str:
                 )
                 for reply in batch.replies
             )
+            renewed = read_approval()
+            # Equality distinguishes records from dicts and tuples from lists.
+            # The original serialized value also distinguishes True from 1.
+            if (
+                type(renewed) is not FinishedBatch
+                or renewed != batch
+                or _hash(asdict(renewed)) != determination
+            ):
+                raise ValueError
+            # Last local cutoff after all approval and reply I/O, not atomicity.
+            # Bind only direct children; unrelated parent activity remains valid.
+            if _direct_children(admission, scope, batch.control_version) != initial:
+                raise ValueError
             return Clearance(
                 window=Window(
                     scope=scope, lineage=lineage, recipient=recipient,
