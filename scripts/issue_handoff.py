@@ -51,7 +51,9 @@ class Assignment:
         _number(self.attempt)
         _texts(self.notices, nonempty=True)
         _texts(self.prior_recipients)
-        _require(len(self.prior_recipients) < len(self.notices))
+        # A worker may stop before the inbox changes. Matching its entire
+        # history gives no authority to send an old notice to a new lead.
+        _require(len(self.prior_recipients) <= len(self.notices))
         _require(len(set(self.notices)) == len(self.notices))
 
 
