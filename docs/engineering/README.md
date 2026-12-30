@@ -61,6 +61,8 @@ On November 29, 2026, Jeff confirmed one responsibility at **proportionate** amb
 
 The scope map above adopts the repository's tracked guides at the revision under review, including the naming and behavior-verification guidance revised in 0.8.1. Native profile checks establish delivery in the tested configurations. Each feature still needs its own attributable evidence. A reviewer's own reads cannot establish which guidance the author consulted.
 
+[Build a local issue map](issue-map.md) from a complete public GitHub tree and privately reviewed explanations. Use the [map checks](../../evals/foreman/test_issue_map.py) when changing how the map handles edits, links and failed updates.
+
 [Check a long GitHub discussion](github-threads.md) before refreshing the work map, especially when evidence spans several pages or an earlier comment has changed.
 
 [Checking a supervised research round](research-rounds.md) explains how to compare competing issue branches within a shared allowance and verify which work overlapped.

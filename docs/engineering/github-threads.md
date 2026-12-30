@@ -16,6 +16,8 @@ On success the command prints issue and comment counts. It leaves the map unchan
 
 ## Refresh a reviewed map
 
+Use the [local map command](issue-map.md) for a complete issue tree with approved explanations. The lower-level example below is for maintainers building other views.
+
 In a trusted local supervisor, replace the first-page query with the following call. Supply every issue in the approved inventory, including closed work. Verify that the selected repository is public and within the project’s disclosure agreement before reading.
 
 ```python
