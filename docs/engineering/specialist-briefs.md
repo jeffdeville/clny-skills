@@ -10,7 +10,7 @@ Use a trusted copy of the command in a complete local Git checkout. Start in the
 
 ```sh
 umask 077
-work=$(mktemp -d)
+work=$(mktemp -d "${TMPDIR:-/tmp}/brief.XXXXXXXX")
 base=$(git rev-parse HEAD)
 map_blob=$(git rev-parse "$base:docs/engineering/README.md")
 cat > "$work/plan.json" <<EOF
@@ -38,13 +38,18 @@ Use a literal repository path for one file, a trailing slash for a subtree or `*
 
 ## Recheck the actual change
 
-Obtain the current target and proposed commit IDs from the PR and verify them in the local repository. Use a base included in the proposed history. If the branches have diverged, refresh the comparison before assigning the review. Reselect responsibilities, including downstream users. Remove the `planned` field entirely. The review command finds both sides of a move and includes deleted files.
+Obtain the current target and proposed commit IDs from the PR and verify them in the local repository. Use a base included in the proposed history. If the branches have diverged, refresh the comparison before assigning the review. The review command finds both sides of a move and includes deleted files.
+
+Before running the next block, check the current agreement and reselect responsibilities, including downstream users. Use a fresh copy of `plan.json` in a new private directory if anything changed. Set `work` to that directory. Keep the original request and report for comparison. The block drops the planned paths, creates a new subdirectory for each attempt and stops if preparation fails. Verify the two branch tips against the live PR before using this example.
 
 ```sh
-# Example for a verified local PR branch targeting origin/main.
+(
+set -eu
+umask 077
+attempt=$(mktemp -d "${work:?Set work to the private directory}/review.XXXXXXXX")
 base=$(git rev-parse origin/main)
 head=$(git rev-parse HEAD)
-uv run --no-project python - "$work/plan.json" "$work/review.json" <<'PY'
+uv run --no-project python - "$work/plan.json" "$attempt/review.json" <<'PY'
 import json, sys
 with open(sys.argv[1], encoding="utf-8") as source:
     request = json.load(source)
@@ -52,10 +57,11 @@ del request["planned"]
 with open(sys.argv[2], "x", encoding="utf-8") as output:
     json.dump(request, output)
 PY
-# Check the resulting selection and both IDs before continuing.
 result=0
-uv run --no-project python scripts/specialist_brief.py review "$base" "$head" "$work/review.json" > "$work/review-report.json" || result=$?
-printf 'Review preparation exit code %s\n' "$result"
+uv run --no-project python scripts/specialist_brief.py review "$base" "$head" "$attempt/review.json" > "$attempt/review-report.json" || result=$?
+printf 'Report folder %s. Review preparation exit code %s\n' "${attempt##*/}" "$result"
+exit "$result"
+)
 ```
 
 | Exit | What to do |
