@@ -1,4 +1,4 @@
-"""Read-only consistency checks; no execution, authorization, or persistence."""
+"""Check scoped research funding, shared budgets and observed overlap; the supervisor owns omissions, future holds and matching choice scopes to trigger authority."""
 
 from dataclasses import dataclass
 from itertools import combinations
@@ -34,6 +34,14 @@ def items(value: object, cls: type, label: str) -> None:
             need(text(item), f"{label} contains blank text")
         else:
             item.__post_init__()
+
+
+def _path(value: object, *, allow_empty: bool = False) -> None:
+    need(type(value) is tuple, "path must be a tuple")
+    need(allow_empty or bool(value), "path must be a nonempty tuple")
+    for entry in value:
+        need(type(entry) is tuple and len(entry) == 2, "invalid path entry")
+        need(positive(entry[0]) and text(entry[1]), "invalid path issue or revision")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -101,10 +109,7 @@ class Attempt:
 
     def __post_init__(self) -> None:
         texts(self, "token worker state")
-        need(type(self.path) is tuple and bool(self.path), "path must be a nonempty tuple")
-        for entry in self.path:
-            need(type(entry) is tuple and len(entry) == 2, "invalid path entry")
-            need(positive(entry[0]) and text(entry[1]), "invalid path issue or revision")
+        _path(self.path)
         need(
             self.state in ("requested", "reserved", "unknown", "not_started", "ran"),
             "invalid attempt state",
@@ -145,6 +150,7 @@ class Choice:
     combination: str
     reversal: str
     fund: tuple[str, ...]
+    scope: tuple[tuple[int, str], ...] = ()
 
     def __post_init__(self) -> None:
         texts(self, "key action reason rival combination reversal")
@@ -152,6 +158,7 @@ class Choice:
             self.action in ("continue", "redirect", "combine", "stop", "escalate"),
             "invalid choice action",
         )
+        _path(self.scope, allow_empty=True)
         items(self.fund, str, "fund")
         need(len(set(self.fund)) == len(self.fund), "duplicate funded token")
         need(
@@ -187,7 +194,7 @@ def _tree(study: Study):
     return paths, blocked, revisions, limits
 
 
-def _round(history, requests, triggers, choices):
+def _round(history, requests, triggers, choices, paths, revisions, root):
     prior: dict[str, Attempt] = {}
     for attempt in history:
         need(attempt.state != "requested", "a proposal is not history")
@@ -210,8 +217,25 @@ def _round(history, requests, triggers, choices):
     need(len(choice_keys) == len(choices), "duplicate choice key")
     need(trigger_keys == choice_keys, "each trigger needs exactly one choice; no extras")
     need(not requests or bool(triggers), "requests require a bound funding decision")
+    covered: set[str] = set()
     for choice in choices:
-        need(set(choice.fund) == requested, "each choice must fund the complete round request set")
+        scope = choice.scope or ((root, revisions[root]),)
+        ids = tuple(issue for issue, revision in scope)
+        need(ids[-1] in paths and ids == paths[ids[-1]], "choice scope violates current ancestry")
+        need(
+            all(revision == revisions[issue] for issue, revision in scope),
+            "choice scope has superseded revisions",
+        )
+        scoped = {
+            attempt.token for attempt in requests
+            if attempt.path[:len(scope)] == scope
+        }
+        need(
+            set(choice.fund) == scoped,
+            "each choice must fund exactly the requests at or below its scope",
+        )
+        covered.update(scoped)
+    need(covered == requested, "every request must be covered by a choice")
     return prior, requested
 
 
@@ -250,7 +274,7 @@ def assess(
     ):
         items(value, cls, label)
     paths, blocked, revisions, limits = _tree(study)
-    prior, requested = _round(history, requests, triggers, choices)
+    prior, requested = _round(history, requests, triggers, choices, paths, revisions, study.root)
     spent = dict.fromkeys(paths, 0)
     reserved = dict.fromkeys(paths, 0)
     proposed = dict.fromkeys(paths, 0)
