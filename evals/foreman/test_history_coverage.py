@@ -126,8 +126,8 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(earlier["outcome_counts"]["effects"]["beneficial"], 1)
         self.assertEqual(later["outcome_counts"]["effects"]["beneficial"], 0)
         self.assertEqual(later["outcome_counts"]["effects"]["reversed"], 1)
-        self.assertEqual([g["outcomes"] for g in later["groups"]], [[ref(30)], [ref(30)]])
-        self.assertEqual(later["outcome_counts"]["shared_count"], 1)
+        self.assertEqual([g["linked_outcome_ids"] for g in later["groups"]], [[ref(30)], [ref(30)]])
+        self.assertEqual(later["outcome_counts"]["multiple_observation_count"], 1)
         self.assertEqual(later["effort_counts"]["missing_charge_count"], 0)
 
     def test_unknown_inventory_and_explicitly_unused_are_distinct(self):
@@ -152,6 +152,62 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(result["effort_counts"]["missing_charge_count"], 0)
         self.assertEqual(result["missing_effort_ids"], [ref(i) for i in (1, 2, 4, 5)])
         self.assertEqual(self.invoke(example())[0]["missing_effort_ids"], [])
+
+    def test_harm_after_a_skip_preserves_the_skip_and_no_attempt(self):
+        for state in ("unused", "bypassed", "unavailable"):
+            with self.subTest(state=state):
+                project = example()
+                project["efforts"] = []
+                project["observations"][0]["state"] = state
+                project["outcomes"][0].update(contributors=[ref(1)], effect="harmful")
+                report, = self.invoke(project)
+                association, = report["outcome_associations"]
+                linked = association["observation_ids_by_reported_state"]
+                self.assertEqual(linked[state], [ref(1)])
+                self.assertEqual(linked["used"], [])
+                self.assertFalse(association["has_mixed_reported_states"])
+                self.assertEqual(report["outcome_counts"]["effects"]["harmful"], 1)
+                self.assertEqual(report["effort_counts"]["count"], 0)
+                self.assertEqual(report["observation_counts"]["without_linked_outcome_ids"],
+                                 [ref(2)])
+
+    def test_one_benefit_linked_to_use_and_nonuse_across_features(self):
+        project = example()
+        project["inventory"][1]["feature"] = ref(90)
+        project["observations"][1]["state"] = "unused"
+        project["efforts"] = [project["efforts"][1]]
+        report, = self.invoke(project)
+        association, = report["outcome_associations"]
+        linked = association["observation_ids_by_reported_state"]
+        self.assertEqual(linked["used"], [ref(1)])
+        self.assertEqual(linked["unused"], [ref(2)])
+        self.assertTrue(association["has_mixed_reported_states"])
+        self.assertEqual(association["outcome_id"], ref(30))
+        self.assertEqual(report["outcome_counts"]["effects"]["beneficial"], 1)
+        self.assertEqual(report["outcome_counts"]["observation_links"], 2)
+        self.assertNotIn("shared_count", report["outcome_counts"])
+        self.assertEqual([group["linked_outcome_ids"] for group in report["groups"]],
+                         [[ref(30)], [ref(30)]])
+
+    def test_missing_outcome_differs_from_unknown_and_measured_no_effect(self):
+        project = example()
+        project["observations"].extend([
+            dict(id=ref(3), state="unknown", followup="open"),
+            dict(id=ref(4), state="failed", followup="closed"),
+            dict(id=ref(5), state="interrupted", followup="unknown")])
+        outcome = project["outcomes"][0]
+        outcome.update(effect="no_effect", contributors=[ref(1)])
+        project["outcomes"].append(dict(outcome, id=ref(36), effect="unknown",
+                                        contributors=[ref(3), ref(4), ref(5)]))
+        report, = self.invoke(project)
+        self.assertEqual(report["observation_counts"]["without_linked_outcome_ids"],
+                         [ref(2)])
+        effects = report["outcome_counts"]["effects"]
+        self.assertEqual((effects["no_effect"], effects["unknown"]), (1, 1))
+        linked = report["outcome_associations"][1]["observation_ids_by_reported_state"]
+        self.assertEqual(linked["unknown"], [ref(3)])
+        self.assertEqual(linked["failed"], [ref(4)])
+        self.assertEqual(linked["interrupted"], [ref(5)])
 
     def test_never_started_cannot_claim_an_attempt(self):
         for state in ("unused", "bypassed", "unavailable"):

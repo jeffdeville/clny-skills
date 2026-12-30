@@ -115,13 +115,13 @@ def comparison_groups(rows):
         key = tuple(item[name] for name in dimensions)
         membership[item['id']] = key
         group = groups.setdefault(key, dict(zip(dimensions, key), opportunities=[],
-                                             eligible=[], outcomes=[], attempts={}))
+                                             eligible=[], linked_outcome_ids=[], attempts={}))
         group['opportunities'].append(item['id'])
         if item['eligible'] is True:
             group['eligible'].append(item['id'])
     for outcome in rows['outcomes']:
         for key in {membership[ref] for ref in outcome['contributors']}:
-            groups[key]['outcomes'].append(outcome['id'])
+            groups[key]['linked_outcome_ids'].append(outcome['id'])
     for effort in rows['efforts']:
         model = (effort['provider'], effort['model'])
         for key in {membership[ref] for ref in effort['contributors']}:
@@ -134,6 +134,41 @@ def comparison_groups(rows):
         ]
         result.append(group)
     return result
+
+
+def summarize_outcomes(outcomes, replayed, observations):
+    """Keep each decision result once, with links to the reported states."""
+    outcome_links = sum(len(row['contributors']) for row in outcomes)
+    outcome_counts = {
+        'count': len(outcomes),
+        'multiple_observation_count': sum(
+            len(row['contributors']) > 1 for row in outcomes),
+        'observation_links': outcome_links,
+        'additional_observation_links': outcome_links - len(outcomes),
+        'replays_collapsed': replayed,
+    }
+    effect_counts = dict.fromkeys(EFFECTS, 0)
+    outcome_associations = []
+    linked_outcome_observations = set()
+    for row in outcomes:
+        effect_counts[row['effect']] += 1
+        by_state = {state: [] for state in STATES}
+        for ref in row['contributors']:
+            by_state[observations[ref]['state']].append(ref)
+            linked_outcome_observations.add(ref)
+        # Report snapshot states only: even 'used' may follow an earlier skip.
+        # Links establish neither timing nor credit for features or providers.
+        outcome_associations.append({
+            'outcome_id': row['id'],
+            'decision': row['decision'],
+            'revision': row['revision'],
+            'effect': row['effect'],
+            'observation_ids_by_reported_state': by_state,
+            'has_mixed_reported_states': sum(bool(ids) for ids in by_state.values()) > 1,
+        })
+    outcome_counts['effects'] = effect_counts
+    missing = sorted(set(observations) - linked_outcome_observations)
+    return outcome_counts, outcome_associations, missing
 
 
 def report_project(project):
@@ -183,11 +218,8 @@ def report_project(project):
         'known_charge_count': len(known_charges),
         'missing_charge_count': len(rows['efforts']) - len(known_charges),
     })
-    outcome_counts = shared_counts(rows['outcomes'], replays['outcomes'])
-    effect_counts = dict.fromkeys(EFFECTS, 0)
-    for row in rows['outcomes']:
-        effect_counts[row['effect']] += 1
-    outcome_counts['effects'] = effect_counts
+    outcome_counts, outcome_associations, missing_outcomes = summarize_outcomes(
+        rows['outcomes'], replays['outcomes'], observations)
 
     return {
         'project': project['project'],
@@ -207,12 +239,14 @@ def report_project(project):
         'observation_counts': {
             'count': len(observations),
             'replays_collapsed': replays['observations'],
+            'without_linked_outcome_ids': missing_outcomes,
         },
         'open_followup_ids': sorted(row['id'] for row in rows['observations']
                                     if row['followup'] == 'open'),
         'missing_effort_ids': missing_effort,
         'effort_counts': effort_counts,
         'outcome_counts': outcome_counts,
+        'outcome_associations': outcome_associations,
         'groups': comparison_groups(rows),
         **rows,
     }

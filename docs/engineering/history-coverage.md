@@ -46,7 +46,7 @@ Use one JSON object as above. Each project appears once. Supply `coverage` as co
 | inventory | `id` for one opportunity, references for `feature`, `version`, `task` and `conditions` (available tools, budget and permissions). Both `difficulty` and `risk` take low, medium, high or unknown. Set `eligible` to true, false or null for unknown. |
 | observations | Use the opportunity `id`. Set `state` to unused, unavailable, bypassed, interrupted, failed, used or unknown. Set `followup` to open, closed or unknown. Leave an absent observation absent. Keep the reason for a known skip as described below. |
 | efforts | One `id` per attempt, including retries. List the distinct observed opportunity IDs in `contributors`. Use references for actual `provider` and `model`, or null when unknown. Set `charge_micros` to the known nonnegative integer millionths of a US dollar or null. |
-| outcomes | One `id` per shared result. Supply `contributors` as above, references for the `decision` and `revision`, and an `effect` of beneficial, harmful, no_effect, reversed or unknown. Reserve no_effect for a measured result. |
+| outcomes | One `id` per shared result. In `contributors`, list the related observation IDs. These links record an association. Include references for the `decision` and `revision`, and an `effect` of beneficial, harmful, no_effect, reversed or unknown. Reserve no_effect for a measured result. |
 
 When an assignment never started, use `unavailable` for a blocked reviewer or disabled capability, `bypassed` for a known bypass and `unused` only for confirmed non-use of an available option with neither condition. Use `unknown` if the evidence is ambiguous. If work later started, use the latest supported state and retain each attempt. Keep the prior skip and its reason in the source history. An effort linked to a never-started state stops the report. A decision to skip may still have a documented outcome.
 
@@ -58,9 +58,17 @@ When reviewers disagree about one result, keep one outcome with effect `unknown`
 
 Read each project's counts before its groups. Groups separate feature, version, task, difficulty, risk and operating conditions. Attempts within them distinguish provider and model. A retry can change providers without increasing the eligible count. Shared references can appear in more than one group. Count the project totals once. They include all supplied efforts and outcomes, even for work whose eligibility was uncertain. An unknown charge stays missing. A sum of known charges alone cannot show total cost.
 
+## Who helped with this result?
+
+Suppose a team skipped a review and a defect escaped. The outcome is harmful. The observation says `bypassed`. Counting that harm against the reviewer would reverse the lesson. Even if the reviewer ran later and the snapshot now says `used`, the earlier decision still matters.
+
+Look up the result in `outcome_associations`. Match its decision and revision to the original evidence. The list under each reported state shows which observations were linked when the snapshot was prepared. A mixed result can include both a skipped check and one that ran. Each group's `linked_outcome_ids` points to the same result. The project counts it once. The `multiple_observation_count` tells you how many results have several links. It cannot establish who contributed.
+
+Check `observation_counts.without_linked_outcome_ids` for observations with no result. An explicit `no_effect` requires a measurement. An `unknown` result can mean the evidence is incomplete or reviewers disagree. Record which applies in the worksheet. Use beneficial or harmful only after verifying the result.
+
 ## Write the decision with the owner
 
-1. Trace a finding to the observation, decision, revision and verified result in each project. Identify disagreement, coverage gaps, missing effort, skipped triggers and open follow-up. Distinguish time measured from estimates. Count shared findings once and credit all contributors.
+1. Trace a finding to the observation, decision, revision and verified result in each project. Identify disagreement, coverage gaps, missing effort, skipped triggers and open follow-up. Distinguish time measured from estimates. Record owner effort, rework and any later reversal. Count a shared finding once. Credit a feature or provider only when the original evidence shows what that participant did for that decision. Keep unresolved credit explicit, especially after retries.
 2. State the strongest reason to keep the feature, its cost and another plausible explanation. Consider the risk of losing a rare safeguard. Compare similar conditions. If the only change of provider also changed the project, explain why you cannot isolate the provider's contribution.
 3. Recommend keeping, narrowing, repairing, investigating or testing removal. Name the missing observation when evidence is weak. For a removal candidate describe a bounded comparison with and without it, a user outcome, acceptable risk, stop condition, restoration plan and owner. Keep required protections active. Record the eventual decision and any later rework. A recommendation grants no authority to start a trial.
 
