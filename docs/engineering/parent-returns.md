@@ -10,6 +10,8 @@ This is a library for supervised work in a checkout. It does not change Brood or
 
 Use `completed` for the time the report was completed. A partial report leaves work open. Give the next result a new notice and ordinal in the same attempt. A cancellation report records what was cancelled and why. Neither report proves a process stopped or authorizes a retry. Reconcile conflicting outcomes against the assignment and runner before acting. A later report after a change of authority still belongs to the original assignment.
 
+If a late report arrives between reservation and admission, the original lead lacks that evidence. The store leaves the call marked `not_started` even if the late report has already been confirmed. Reconcile the affected decision with the complete history. Once a call is admitted, new reports cannot prevent it. Recheck the current history, owner controls and active authority before acting on any response.
+
 Use this check when the lead first considers the results, including queued ones, and before paying for another automatic response. A transcript alone cannot establish what triggered a turn. Stock Brood at [3b9c2f7](https://github.com/dextermiguel/brood/blob/3b9c2f7f818fe00e18b3a68e18c2c120fdfc582a/server/lib/brood/server/conversation.ex#L1564-L1598) records inbox IDs separately. If the trigger, journal or source is uncertain, stop and investigate. Route ordinary user requests and tool continuations separately.
 
 ## Use one private file for the lifetime of the parent

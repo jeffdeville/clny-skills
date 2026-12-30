@@ -350,8 +350,8 @@ class ParentReturns:
             self._authority(current)
             admitted = db.execute(
                 "UPDATE batches SET non_start=NULL WHERE id=? AND non_start IS NOT NULL "
-                "AND decision IS NULL",
-                (bid,),
+                "AND decision IS NULL AND NOT EXISTS (SELECT 1 FROM batches WHERE id>?)",
+                (bid, bid),
             ).rowcount
             if admitted != 1:
                 raise Hold("reservation changed")

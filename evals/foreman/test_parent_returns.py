@@ -525,3 +525,29 @@ class ParentTest(unittest.TestCase):
         self.assertEqual(self.restart().history(), [])
         with closing(sqlite3.connect(self.path)) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM receipts").fetchone()[0], 0)
+
+    def test_late_cancellation_between_reservation_and_admission_stops_the_call(self):
+        new = replace(SCOPE, revision="b")
+        current = lambda: new
+        self.store.handover(new, current=current, evidence="Owner change", obligations="Open")
+        store = ParentReturns(self.path, new)
+        cancellation = replace(FIRST, outcome="cancelled")
+        decision = replace(combine((cancellation,), {}), action="escalate")
+        checks = []
+
+        def observe():
+            checks.append(True)
+            if len(checks) == 3:
+                other = ParentReturns(self.path, new)
+                bid = other.accept_late(
+                    cancellation, decision, current=current, evidence="Late cancellation"
+                )
+                other.confirm(bid, decision, current=current, tracker="tracker/late")
+            return new
+
+        with self.assertRaises(Hold):
+            store.wake((replace(SECOND, revision="b"),), current=observe, decide=self.unexpected)
+        pending, late = store.history()
+        self.assertEqual(pending["status"], "not_started")
+        self.assertEqual(late["decision"]["action"], "escalate")
+        self.assertEqual(late["status"], "confirmed")
