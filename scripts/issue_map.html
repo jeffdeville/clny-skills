@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Colony · Issue map</title>
+<style>
+:root{font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172e36;background:#f6f7f5;--line:#dce3df;--muted:#53666a;--accent:#056858;--mint:#e2f1ea}
+*{box-sizing:border-box}body,h1,h2,p{margin:0}button,a{font:inherit}button{background:none;color:inherit;border:0;padding:0;cursor:pointer}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:3px}
+:focus-visible{outline:3px solid #cd691e;outline-offset:2px}
+header,.bar,.row,.brand,.group{display:flex;align-items:center;gap:12px}
+header,.bar{justify-content:space-between}header{padding:18px 4vw;border-bottom:1px solid var(--line);background:white}
+.brand{font-weight:750;font-size:21px;letter-spacing:-.7px}.brand span{font-size:15px;font-weight:500;letter-spacing:0;color:var(--muted);border-left:1px solid var(--line);padding-left:14px}
+small,.quiet,footer{color:var(--muted);font-size:13px}header small{font-variant-numeric:tabular-nums}
+main{margin:28px auto;max-width:1480px;width:92%;display:grid;grid-template-columns:minmax(310px,36%) 1fr;align-items:start;gap:24px}
+nav,article{background:white;border:1px solid var(--line);border-radius:16px;min-width:0}
+nav{position:sticky;top:18px;max-height:calc(100vh - 36px);overflow:auto;padding:0 12px 14px}
+nav .bar{position:sticky;top:0;z-index:1;background:white;padding:18px 8px 14px;border-bottom:1px solid var(--line);margin-bottom:8px}
+h2{font-size:16px;font-weight:650;letter-spacing:-.25px}
+#all{font-size:13px;color:var(--accent);font-weight:600}
+.row{gap:3px;margin:3px 0;padding:4px 8px 4px 3px;border-radius:9px;align-items:start}
+.row:hover{background:#f4f6f4}.row.selected{background:var(--mint);color:#034c40}
+.row button{min-height:34px}.toggle,.space{width:27px;flex-shrink:0;font-size:18px}
+.pick{flex:1;text-align:left;font-size:14px;line-height:1.4;padding:5px 0 7px;overflow-wrap:anywhere}
+.selected .pick{font-weight:650}
+.caption{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:4px;font-size:12px;font-weight:500;color:var(--muted)}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;line-height:1.4;padding:3px 9px;border-radius:14px;color:#455563;background:#eef1f5}
+.status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.status.active{background:#e1efff;color:#154e8e}.status.done{background:#d5f3e2;color:#125039}
+.status.paused{background:#fff0d2;color:#7d4808}.status.blocked{background:#ffe6e4;color:#942e2b}
+.status.merged{background:#efe7ff;color:#563d8a}
+.issue-number{color:var(--muted);font-size:.9em;white-space:nowrap;font-weight:500}
+.progress{display:flex;align-items:baseline;gap:6px 10px;flex-wrap:wrap;margin:14px 0 8px}
+.reading{display:flex;gap:8px 16px;flex-wrap:wrap;margin-top:14px;font-size:14px;font-weight:600}
+.reading a{padding:4px 0}
+.guide{padding:3px 8px 10px;margin:0;font-size:13px}
+.guide p{margin-top:9px}.guide span{margin-right:6px}
+ul{list-style:none;margin:0;padding:0}ul ul{border-left:1px solid var(--line);margin-left:16px;padding-left:4px}
+ul ul ul ul ul{margin-left:5px}
+article{padding:clamp(22px,3.2vw,50px);overflow-wrap:anywhere}
+article .bar{flex-wrap:wrap;gap:8px}
+.label,.pill{font-size:11px;letter-spacing:1.1px;text-transform:uppercase;font-weight:700}
+.pill{padding:5px 10px;border-radius:40px;color:var(--accent);background:var(--mint)}
+.crumb{color:var(--accent);font-weight:650;font-size:14px}
+h1{font-size:clamp(26px,2.6vw,40px);line-height:1.15;letter-spacing:-1.1px;margin:18px 0 12px;max-width:28em}
+article p{margin:6px 0 0;max-width:66ch}
+section{margin-top:24px}section .label{color:var(--muted)}
+.focus{background:#edf5f1;border-left:3px solid #30816d;padding:16px 20px;border-radius:0 10px 10px 0}
+.focus .label{color:#076252}.focus p{font-size:18px;font-weight:530}
+.alert{background:#fff4e6;color:#793809;border-radius:9px;padding:12px 15px;font-size:14px;margin-top:17px}
+.alert button{font-weight:650;text-decoration:underline;text-underline-offset:3px;padding:3px 6px}
+.note{border-top:1px solid var(--line);padding-top:18px;font-size:14px}
+.note p{margin-bottom:9px}.note a{margin-right:8px}
+.note details a{display:block;padding:5px 0}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600;color:var(--accent)}
+footer{width:92%;max-width:1480px;margin:20px auto 36px}
+@media(max-width:820px){main{grid-template-columns:1fr;gap:14px;margin-top:14px}nav{position:relative;top:0;max-height:38vh}header{flex-wrap:wrap;gap:4px;padding:12px 4vw}header small{font-size:12px}article{padding:20px}h1{font-size:27px}.focus p{font-size:16px}.pick{font-size:14px}ul ul{margin-left:9px;padding-left:0}}
+#stamp{text-align:right;line-height:1.65}#age[data-state=old]{color:#982f2a}
+.title{display:block;min-width:0}.pick{min-width:0}.caption{margin:6px 0 0}
+.group,.crumb,.reading a{min-width:0;overflow-wrap:anywhere}.group{flex-wrap:wrap}
+.crumb{text-align:left}
+ul ul ul ul ul ul{border:0;margin-left:0;padding-left:0}
+@media(max-width:820px){#stamp{text-align:left}.row button{min-height:44px}.toggle,.space{width:30px}}
+</style>
+<header><div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path stroke="#146558" stroke-width="3" fill="none" d="M7 6v13q0 6 6 6h11M7 9q0 6 6 6h9"/><circle cx="7" cy="6" r="5" fill="#146558"/><circle cx="23" cy="15" r="5" fill="#db7439"/><circle cx="25" cy="25" r="5" fill="#146558"/></svg>Colony<span>Issue map</span></div><small id="stamp">GitHub checked <!--observed--><br>Refresh due <!--deadline--> <br><strong id="age"></strong></small></header>
+<noscript>Enable JavaScript to navigate this local map. Check the refresh deadline before relying on it.</noscript>
+<main>
+<nav aria-label="Issue tree"><div class="bar"><h2 id="count">Issues</h2><button id="all">Expand all</button></div><details class="guide"><summary>What each status means</summary></details><div id="tree"></div></nav>
+<article id="detail" aria-live="polite" tabindex="-1"></article>
+</main>
+<footer>Local GitHub snapshot · Reviewers supply summaries, roles and links. Check linked changes and test results separately. Closing an issue alone does not establish an outcome.</footer>
+<script>
+"use strict";
+const view = /*SNAPSHOT*/null;
+const rows = view.records, root = view.root, ids = Object.keys(rows);
+const $ = id => document.getElementById(id);
+const key = JSON.stringify(["issue-map",location.pathname,view.repository,root]);
+const active = id => Object.hasOwn(rows, id) && rows[id].path.length > 0;
+const number = id => "#" + rows[id].url.split("/").pop();
+const when = date => date ? date.slice(0,16).replace("T"," ") + " UTC" : "Unknown";
+function element(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+function externalLink(label,url) {
+  const a = element("a",label);
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  return a;
+}
+function readingLinks(items) {
+  const links = element("div",null,"reading");
+  for (const item of items) links.append(externalLink(item.label+" ↗",item.url));
+  return links;
+}
+const stages = {
+  "In progress":["In progress","active","Work has begun. The result is still open."],
+  "Complete":["Done","done","The reviewer verified this task’s own outcome. Wider delivery is separate."],
+  "Integrated":["Prototype","merged","The change is on the integration branch. Release is separate."],
+  "Reported":["Findings available","active","The team reported results. Acceptance is still open."],
+  "Readiness withheld":["Not ready","blocked","A required check failed. Unattended use must wait."],
+  "Failed check":["Check failed","blocked","A required check failed."],
+  "On hold":["Paused by owner","paused","The owner put this work on hold."],
+  "Waiting":["Waiting to start","","The task is planned and awaits a start decision."],
+  "Deferred":["Deferred","paused","Work will resume when the stated condition is met."],
+  "Stopped":["Trial stopped","paused","No more trials are scheduled. The findings stand."],
+  "Decision":["Decision needed","paused","The next step needs a decision from the owner."],
+  "Historical":["Earlier result","","This describes an earlier test."],
+  "Review":["Needs review","blocked","Check the source before relying on the earlier result."],
+  "Unverified":["Unverified","","There is no verified finding for this issue."]
+};
+function status(r) {
+  if (r.attention) return stages.Review;
+
+  const stage = r.review?.stage;
+  return Object.hasOwn(stages,stage) ? stages[stage] : stages.Unverified;
+}
+function badge([label,tone,meaning]) {
+  const chip = element("span",label,"status "+tone);
+  chip.title = meaning;
+  return chip;
+}
+function button(label, action, cls) {
+  const b = element("button",label,cls);
+  b.onclick = action;
+  return b;
+}
+function section(label, text, cls) {
+  const s = element("section",null,cls);
+  s.append(element("h2",label,"label"),element("p",text));
+  return s;
+}
+let memory = {};
+try { memory = JSON.parse(sessionStorage.getItem(key)) || {}; } catch {}
+const expanded = new Set(Array.isArray(memory.open) ? memory.open.filter(active) : [root]);
+const picks = new Map();
+let selected = root, focused = root;
+function save() {
+  try { sessionStorage.setItem(key,JSON.stringify({open:[...expanded],selected,focused})); } catch {}
+}
+function choose(id, focus=true, restore=null) {
+  selected = active(id) ? id : root;
+  focused = active(restore) ? restore : selected;
+  for (const parent of rows[selected].path.slice(0,-1)) expanded.add(parent);
+  for (const parent of rows[focused].path.slice(0,-1)) expanded.add(parent);
+  try { history.replaceState(null,"","#"+selected); } catch {}
+  paint(focus);
+}
+function toggle(id) {
+  if (expanded.has(id)) {
+    expanded.delete(id);
+    if (rows[selected].path.includes(id)) selected = id;
+  } else expanded.add(id);
+  choose(id);
+}
+function drawBranch(id) {
+  const r = rows[id], branch = r.children.length > 0, open = expanded.has(id);
+  const li = element("li"), line = element("div",null,"row" + (selected === id ? " selected" : ""));
+  const toggleButton = branch ? button(open ? "⌄" : "›",()=>toggle(id),"toggle") : element("span",null,"space");
+  if (branch) {
+    toggleButton.setAttribute("aria-expanded",open);
+    toggleButton.setAttribute("aria-label",(open ? "Collapse " : "Expand ") + (r.title || "Issue")+" ("+number(id)+")");
+  }
+  const pick = button(null,()=>choose(id),"pick");
+  pick.onfocus = () => { focused=id; save(); };
+  if (selected === id) pick.setAttribute("aria-current","true");
+  const caption = element("span",null,"caption");
+  caption.append(badge(status(r)));
+  if (branch) caption.append(element("span",r.children.length+" sub-issue"+(r.children.length===1 ? "" : "s")));
+  const title = element("span",r.title || "Review this issue","title");
+  title.append(element("span"," ("+number(id)+")","issue-number"));
+  pick.append(title,caption);
+  pick.onkeydown = e => {
+    const visible = [...picks.keys()], index = visible.indexOf(id);
+    const move = {ArrowUp:visible[index-1],ArrowDown:visible[index+1],Home:visible[0],End:visible.at(-1)};
+    if (Object.hasOwn(move,e.key)) picks.get(move[e.key])?.focus();
+    else if (e.key==="ArrowRight" && branch) {
+      if (open) picks.get(r.children[0])?.focus();
+      else toggle(id);
+    } else if (e.key==="ArrowLeft") {
+      if (branch && open) toggle(id);
+      else picks.get(r.path.at(-2))?.focus();
+    } else return;
+    e.preventDefault();
+  };
+  picks.set(id,pick);
+  line.append(toggleButton,pick);
+  li.append(line);
+  if (branch && open) {
+    const ul = element("ul");
+    for (const child of r.children) ul.append(drawBranch(child));
+    li.append(ul);
+  }
+  return li;
+}
+function detail(id) {
+  const r = rows[id], report = r.review, pane = $("detail");
+  const bar = element("div",null,"bar");
+  const crumb = element("div",null,"group");
+  for (const parent of r.path.slice(0,-1)) {
+      const label = (rows[parent].title || "Parent")+" ("+number(parent)+")";
+      const nav = button((parent===root?"Goal":"Parent")+" ("+number(parent)+") ›",()=>choose(parent),"crumb");
+      nav.title=label;
+      nav.setAttribute("aria-label",label);
+      crumb.append(nav);
+    }
+  crumb.append(externalLink("Issue ("+number(id)+") ↗",r.url));
+  crumb.style.flexWrap = "wrap";
+  bar.append(crumb,element("span",r.state==="CLOSED" ? "Closed on GitHub" : "Open on GitHub","pill"));
+  pane.replaceChildren(bar,element("h1",r.title || "Source needs review"));
+  const progress = element("div",null,"progress");
+  progress.append(badge(status(r)),element("small",status(r)[2]));
+  pane.append(progress);
+  const meta = [view.repository,"Updated "+when(r.updated),
+                r.descendants ? r.closed+" of "+r.descendants+" sub-issues closed" : null];
+  pane.append(element("small",meta.filter(Boolean).join("  ·  ")));
+  if (report) {
+    pane.append(section("What changed",report.finding));
+    const sources=readingLinks(report.reading);
+    sources.setAttribute("role","group");
+    sources.setAttribute("aria-label","Reviewed sources");
+    pane.append(sources);
+    if (report.example) pane.append(section("Example",report.example));
+    if (report.decision) pane.append(section("Decision as reviewed",report.decision));
+    pane.append(section("Limits and contrary evidence",report.limit));
+    pane.append(section("Next · "+report.role,report.next,"focus"));
+
+  } else {
+    pane.append(section("Review needed",r.attention,"alert"));
+    for (const child of r.children) {
+      if (rows[child].attention)
+        pane.append(button("Check child ("+number(child)+")",()=>choose(child),"crumb"));
+    }
+  }
+  const sources = element("section",null,"note");
+  sources.append(externalLink("Read the GitHub issue ("+number(id)+") ↗",r.url));
+  const jump = element("a","Link to this view");
+  jump.href = "#"+id;
+  sources.append(jump);
+  pane.append(sources);
+}
+function paint(focus) {
+  picks.clear();
+  const ul = element("ul");
+  ul.append(drawBranch(root));
+  $("tree").replaceChildren(ul);
+  $("all").textContent = ids.every(id=>!active(id)||!rows[id].children.length||expanded.has(id)) ? "Collapse all" : "Expand all";
+  detail(selected);
+  const pick = picks.get(focused) || picks.get(selected);
+  if (focus) pick.focus({preventScroll:true});
+  const nav = document.querySelector("nav");
+  const top = pick.getBoundingClientRect().top - nav.getBoundingClientRect().top;
+  if (top < 55 || top + pick.offsetHeight > nav.clientHeight) nav.scrollTop += top-65;
+  save();
+}
+function freshness() {
+  const now=Date.now(), future=now<Date.parse(view.observed), overdue=now>=Date.parse(view.deadline);
+  $("age").textContent = future ? "Check device clock" : overdue ? "Refresh overdue. Check GitHub." : "Within 15 min";
+  $("age").dataset.state = future || overdue ? "old" : "recent";
+}
+freshness();
+setInterval(freshness,15000);
+window.addEventListener("pageshow",freshness);
+document.addEventListener("visibilitychange",freshness);
+$("count").textContent = "Issue tree  ·  "+ids.filter(active).length;
+for (const entry of new Set(ids.filter(active).map(id=>status(rows[id])))) {
+  const line=element("p");
+  line.append(badge(entry),document.createTextNode(entry[2]));
+  document.querySelector(".guide").append(line);
+}
+if (active(root)) {
+  $("all").onclick = () => {
+    if ($("all").textContent==="Collapse all") { expanded.clear(); choose(root); }
+    else { ids.filter(active).forEach(id=>expanded.add(id)); paint(false); }
+  };
+  window.onhashchange = ()=>choose(location.hash.slice(1));
+  const target = location.hash.slice(1);
+  const restore = target && target !== memory.selected ? null : memory.focused;
+  choose(target || memory.selected || root,Boolean(target || memory.selected),restore);
+} else {
+  $("all").hidden = true;
+  $("detail").append(element("h1","Root unavailable"),element("p","Check access and refresh the source before drawing conclusions."));
+}
+</script>
+</html>

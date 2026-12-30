@@ -1,0 +1,60 @@
+# Follow a GitHub project from a local file
+
+An owner changes a decision near the beginning of a 52-comment discussion. The last page still looks familiar. On the next successful refresh the map hides the old conclusion and marks the issue and dependent conclusions for review. A sibling with independent evidence can stay visible. If GitHub cannot supply the whole discussion, the command keeps the previous page and its original deadline.
+
+This [command](../../scripts/issue_map.py) builds one [offline HTML page](../../scripts/issue_map.html) from public issues in one repository. It works without a Foreman. It reads GitHub and replaces a local file. It never updates a ticket, starts an agent or uploads the page.
+
+## Prepare the review
+
+Use an authenticated GitHub CLI and uv from the repository root. Choose a public project within your disclosure agreement. Work in a trusted private directory with a single writer and a dedicated output file. The example assumes a parentless root 10 with children 11 and 12 and no other descendants. Substitute your repository, root and **every** descendant, including closed work.
+
+```sh
+umask 077
+uv run --no-project python -m scripts.issue_map inspect owner/repo 10 11 12 > observation.json
+```
+
+Use a fresh filename for each observation. Shell redirection overwrites an existing file even if the read fails. Keep the previous review separately. The [discussion reader](github-threads.md) checks the complete inventory twice. The map also checks that GitHub lists each child under exactly its own parent and that every path leads to this root.
+
+After a successful read, copy the observation to a new private review file. Each issue has two fingerprints and a blank `summary`. The source fingerprint covers the full thread and its relationships. The scope fingerprint covers that issue, its ancestors and its descendants. Neither indicates approval. A trusted reviewer must read the actual sources, verify that another inspection still matches, and approve each piece of display text and each destination. Never copy fresh fingerprints onto old prose to remove a warning.
+
+Replace an issue’s null summary with an object like this. Use the cited issue’s exact `scope` from that same inspection for each issue link. The strings below illustrate the format.
+
+```json
+{
+  "title": "Recover an interrupted import",
+  "stage": "In progress",
+  "finding": "A restart now skips files the importer has already saved.",
+  "example": "After a restart, three saved files stayed in place and the fourth finished.",
+  "decision": "The project lead chose to keep completed files after the retry test.",
+  "limit": "The test used local files. A remote upload might still finish twice.",
+  "role": "Import lead",
+  "next": "Verify one interrupted remote upload before enabling retries.",
+  "reading": [
+    {"label": "Lead decision", "url": "https://github.com/owner/repo/issues/11#issuecomment-123", "scope": "paste the scope for issue 11 here"},
+    {"label": "Import change", "url": "https://github.com/owner/repo/pull/25"}
+  ]
+}
+```
+
+- Use `role` for whoever acts next. Name the decision-maker separately. Preserve alternatives, objections, manual help and any change of scope. Say what a test simulated. State when evidence is missing. Only `example` and `decision` are optional inside a summary. Leave the whole summary null until reviewed.
+- Choose a reviewed stage from [the status key](../../scripts/issue_map.html). For example, `Complete` means the task’s own outcome was checked. `Integrated` identifies a prototype on a testing branch. Closing an issue alone establishes neither. Use `On hold` for an owner pause with a link to the decision.
+- Include at least one labelled link. Cite all other issues the conclusion depends on, including a sibling whose work influenced the decision. Comment IDs must occur in that thread. Issue links can also point at a heading. Same-repository PRs, commits, job links and files at a full commit SHA need only a label and URL. Reviewers must check those destinations, heading anchors, authorship, test results and release state manually. Recheck them on refresh. GitHub thread fingerprints cannot detect a changed PR or a change that exists only on a project board.
+- Treat the entire review as sensitive. The page contains issue numbers, hierarchy, states, times, destinations and approved summaries, even when collapsed. It omits raw discussion text and unapproved titles. It cannot detect a secret a reviewer puts in an approved field.
+
+## Refresh and read
+
+```sh
+uv run --no-project python -m scripts.issue_map refresh review.json map.html
+```
+
+Open `map.html` locally with JavaScript enabled. Use the disclosure buttons to open branches. Select a title for the evidence and next owner. Arrow keys move within the list and open or close branches. The link to the current issue uses its number in this file. The viewer uses session storage when available to remember expansion and focus. A hosted viewer may restrict storage and file links.
+
+A successful refresh replaces the page and prints how many issues need review. A changed source, new comment or changed relationship can hide multiple summaries. Check each affected conclusion separately, including rollups and cross-references. Reviewing only the changed child leaves the old parent conclusion hidden. If a child was added or removed, inspect the revised inventory before refreshing.
+
+On failure, check the exit status and keep the last successful file. An old file cannot know why it was not replaced. It shows the last GitHub check and a 15-minute refresh deadline, then warns readers to check GitHub. This deadline is a reminder. Schedule updates and verify publication separately.
+
+## Why this approach
+
+The [testing viewer](https://github.com/jeffdeville/clny-skills/blob/32069c1829c9324cfaa98f4047efb5f68693c3fa/evals/brood/viewer.md) supplied navigation and status explanations. Its fixed inventory, first-page query and comment headings could omit evidence or expose unapproved text. This version trades extra review after routine activity for clear limits on what appears. Reconsider that tradeoff if a reviewer can reliably identify amendments without reviewing the whole discussion.
+
+Run `uv run --no-project python -m unittest evals.foreman.test_issue_map evals.foreman.test_github_threads`. Separately check mobile and desktop navigation, a direct link after reload, and the deadline after returning to the page. Ask a new reader to find what shipped, contrary evidence, the decision and the next owner. Record their time and mistakes separately from browser checks.
