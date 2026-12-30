@@ -29,7 +29,7 @@ print(json.dumps(dict(nonce=nonce, model=request['model'], effort=request['effor
 """
 
 
-class SupervisedLaunch(unittest.TestCase):
+class LaunchFixture:
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -79,6 +79,8 @@ class SupervisedLaunch(unittest.TestCase):
             turn=task,
         )
 
+
+class SupervisedLaunch(LaunchFixture, unittest.TestCase):
     def assert_held_on_restart(self):
         reopened = Admission(self.store, **self.identity)
         (row,) = reopened.inspect()["attempts"]
@@ -186,6 +188,20 @@ class SupervisedLaunch(unittest.TestCase):
             running.native,
         )
         self.assert_held_on_restart()
+        from scripts.brood_launch import inspect_reply
+
+        grant = Grant.from_record(self.admission.inspect()["attempts"][0]["grant"])
+        self.admission.settle(
+            grant,
+            native=running.native,
+            outcome="finished",
+            cost="unknown",
+            stopped=True,
+            reconciled=True,
+            evidence="observed outside admission",
+        )
+        with self.assertRaises(Hold):
+            inspect_reply(admission=self.admission, grant=grant, native=running.native)
 
     def test_missing_executable_leaves_reservation_for_investigation(self):
         self.program.unlink()

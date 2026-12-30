@@ -1,0 +1,271 @@
+"""Lose the process handle, then the lead response, across actual store reopens."""
+
+from dataclasses import replace
+import hashlib
+import json
+import os
+import unittest
+
+from evals.foreman.test_brood_launch import LaunchFixture
+from scripts.assignment_admission import Admission, Hold as LaunchHold
+from scripts.brood_launch import MAX_REPLY, inspect_reply
+from scripts.child_delivery import Delivery
+from scripts.current_reports import (
+    Clearance,
+    EarlierDecision,
+    history_ref,
+    wake_with_exits,
+)
+from scripts.issue_handoff import Window
+from scripts.parent_returns import Decision, Hold, ParentReturns, Scope
+from scripts.supervised_reply import Approval, prepare
+
+
+class Reopen(LaunchFixture, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        running = self.start(self.turn.prompt)
+        self.assertEqual(running.process.wait(timeout=5), 0)
+        self.record = running.record
+        self.reply = self.record / "reply"
+        self.native = running.native
+        self.approval = Approval(
+            grant=self.grant,
+            native=self.native,
+            pid=running.process.pid,
+            reply_digest=hashlib.sha256(self.reply.read_bytes()).hexdigest(),
+            attempt=7,
+            recipient="lead",
+            cost="two minutes",
+            completed="unknown",
+            summary=json.dumps(
+                dict(
+                    issue=15,
+                    action="continue",
+                    reason="missing control",
+                    evidence="one case",
+                    contrary="conflicting report",
+                    remaining="second case",
+                    reversal="control disagrees",
+                    next_step="compare",
+                )
+            ),
+        )
+        self.pin = self.approval.fingerprint()
+        self.admission = Admission(self.store, **self.identity)
+
+    def read(self):
+        return inspect_reply(
+            admission=self.admission, grant=self.grant, native=self.native
+        )
+
+    def settle(self):
+        self.admission.settle(
+            self.grant,
+            native=self.native,
+            outcome="finished",
+            cost="two minutes",
+            stopped=True,
+            reconciled=True,
+            evidence="process and effects checked",
+        )
+
+    def prepare(self, *, outside_clear=True):
+        return prepare(
+            admission=self.admission,
+            approval=self.approval,
+            approved_fingerprint=self.pin,
+            no_outside_response=outside_clear,
+        )
+
+    def test_inspection_is_private_and_cannot_settle(self):
+        before = self.admission.inspect()
+        found = self.read()
+        self.assertEqual(found.answer["text"], "candidate")
+        self.assertNotIn("candidate", repr(found))
+        self.assertIsNone(found.answer["verified_usage"])
+        self.assertIsNone(found.exit_code)
+        self.assertRaises(Hold, self.prepare)
+        self.assertEqual(before, self.admission.inspect())
+        with self.assertRaises(LaunchHold):
+            inspect_reply(
+                admission=self.admission,
+                grant=replace(self.grant, packet="changed"),
+                native=self.native,
+            )
+        with self.assertRaises(LaunchHold):
+            inspect_reply(admission=self.admission, grant=self.grant, native="other")
+
+    def test_incomplete_duplicate_oversize_or_redirected_files(self):
+        for name in ("launch.json", "process.json", "reply"):
+            path = self.record / name
+            original = path.read_bytes()
+            first = original.split(b",")[0].split(b"}")[0]
+            for raw in (b"", original[:-3], first + b"," + original[1:]):
+                path.write_bytes(raw)
+                self.assertRaises(LaunchHold, self.read)
+            path.write_bytes(original)
+            self.read()
+        self.reply.write_bytes(b" " * MAX_REPLY + self.reply.read_bytes())
+        self.assertRaises(LaunchHold, self.read)
+        self.reply.unlink()
+        self.assertRaises(LaunchHold, self.read)
+        self.reply.symlink_to(self.record / "process.json")
+        self.assertRaises(LaunchHold, self.read)
+        self.reply.unlink()
+        os.mkfifo(self.reply)
+        self.assertRaises(LaunchHold, self.read)
+
+    def test_authorization_pins_and_prior_manual_response(self):
+        self.settle()
+        for outside_clear in (None, False, 1):
+            self.assertRaises(Hold, self.prepare, outside_clear=outside_clear)
+        original = self.approval
+        for change in (
+            dict(recipient="other"),
+            dict(attempt=8),
+            dict(summary=original.summary + " "),
+            dict(cost="free"),
+            dict(completed="today"),
+        ):
+            self.approval = replace(original, **change)
+            self.assertRaises(Hold, self.prepare)
+        self.approval = original
+        notice = self.prepare().delivery.notice
+        with self.assertRaises(Hold):
+            Delivery.from_enqueued(
+                recipient="lead",
+                event=dict(
+                    event="inbox.enqueued",
+                    inbox=dict(id=notice, sender="original", text="body"),
+                ),
+            )
+        self.admission.control(
+            action="pause", expected=0, requested="now", evidence="stop"
+        )
+        self.read()
+        self.assertRaises(Hold, self.prepare)
+        self.admission.control(
+            action="release", expected=1, requested="later", evidence="resume"
+        )
+        self.assertRaises(Hold, self.prepare)
+
+    def test_one_lead_call_after_losing_acknowledgement(self):
+        self.settle()
+        scope = Scope(
+            project=self.grant.project,
+            run=self.grant.run,
+            path=(10,),
+            mode="implementation",
+            revision="root",
+        )
+        path = self.root / "parent"
+        store = ParentReturns.create(path, scope)
+        history = history_ref(store)
+        previous = ()
+        responses = []
+
+        def current():
+            handoff = self.prepare()
+            return Clearance(
+                window=Window(
+                    scope=scope,
+                    lineage=self.grant.path[:-1],
+                    recipient="lead",
+                    assignments=(handoff.assignment,),
+                    reports=(handoff.report,),
+                    deliveries=(handoff.delivery,),
+                    obligations=("verify control",),
+                ),
+                launches=(handoff.launch,),
+                excluded=(),
+                evidence=self.pin,
+                history=history,
+                previous=previous,
+                control_version=0,
+            )
+
+        def lead(fresh, brief):
+            (item,) = fresh
+            responses.append(
+                (
+                    item,
+                    Decision(
+                        action="continue",
+                        reason="compare",
+                        notices=(item.notice,),
+                        obligations="verify control",
+                        follow_up="second case",
+                    ),
+                )
+            )
+            raise RuntimeError("acknowledgement lost")
+
+        def wake():
+            return wake_with_exits(
+                admission=self.admission,
+                store=store,
+                clearance=current(),
+                authorized=current,
+                decide=lead,
+            )
+
+        self.assertRaises(Hold, wake)
+        store = ParentReturns(path, scope)
+        self.assertRaises(Hold, wake)
+        ((item, decision),) = responses
+        self.assertIn("Supervisor summary", item.evidence)
+        self.assertIn(self.approval.reply_digest, item.evidence)
+        self.assertNotIn("candidate", repr(item))
+        self.assertEqual(
+            (item.cost, item.completed, item.contrary),
+            ("two minutes", "unknown", "conflicting report"),
+        )
+        (batch,) = store.history()
+        self.assertEqual(batch["status"], "reserved")
+        store.resolve(
+            batch["id"],
+            decision,
+            current=lambda: scope,
+            evidence="saved response",
+            basis="recovered",
+        )
+        self.assertRaises(Hold, wake)
+        store.confirm(
+            batch["id"],
+            decision,
+            current=lambda: scope,
+            tracker="checked tracker readback",
+        )
+        history = history_ref(store)
+        previous = (
+            EarlierDecision(
+                batch=batch["id"],
+                notices=decision.notices,
+                replaced=(),
+                revision=scope.revision,
+                original_basis="recovered",
+                basis="recovered",
+                action=decision.action,
+                reason=decision.reason,
+                evidence="readback",
+                risks="missing control",
+            ),
+        )
+        self.assertEqual(wake(), "covered")
+        self.approval = replace(
+            self.approval,
+            summary=self.approval.summary.replace("one case", "both cases"),
+        )
+        self.pin = self.approval.fingerprint()
+        self.assertEqual(self.prepare().delivery.notice, item.notice)
+        self.assertRaises(Hold, wake)
+        self.reply.write_bytes(
+            self.reply.read_bytes().replace(b"candidate", b"swapped")
+        )
+        self.assertRaises(Hold, wake)
+        self.assertEqual(len(responses), 1)
+        self.assertEqual(
+            (self.turn.workspace / "codex/calls").read_text().splitlines(),
+            [self.turn.prompt],
+        )
