@@ -283,34 +283,110 @@ def handover(*, prior: Mandate, new: Mandate, approval: str, affected: tuple[str
     )
 
 
-def continuation(*, active_revision: str, batch: Batch, record: dict, decision: dict) -> Mandate | None:
-    """Derive the next open work from the verified effective decision."""
-    _text(active_revision, "current revision")
-    _check(batch, Batch)
-    _require(batch.scope.revision == active_revision, "recover the latest approved mandate first")
-    status = recover(batch=batch, record=record, decision=decision)
-    remaining = status["remaining"]
-    if remaining and status["action"] in ("stop", "escalate"):
-        raise Hold("outstanding obligations await a new authorized decision")
-    return replace(batch.scope, obligations=tuple(remaining)) if remaining else None
+def continuation(*, active: Mandate, history: tuple["Evidence", ...]) -> Mandate | None:
+    """Derive open work from the full verified history of the approved revision."""
+    remaining, held = check_history(active=active, history=history)
+    _require(not held, "outstanding obligations await a new authorized mandate")
+    return remaining
+
+
+@dataclass(frozen=True, kw_only=True)
+class Evidence:
+    batch: Batch
+    record: dict
+    decision: dict
+    superseded: tuple["Evidence", ...] = ()
+
+
+def check_history(*, active: Mandate, history: tuple[Evidence, ...]) -> tuple[Mandate | None, bool]:
+    """Validate trusted ordered history before saving or recovering; never grant authority.
+
+    The supervisor supplies the independently verified initial mandate and complete
+    history, including corrections oldest first. Invalid evidence raises Hold.
+    """
+    try:
+        _check(active, Mandate)
+        _tuple(history, "history", nonempty=True)
+        remaining = active
+        held = False
+        notices = set()
+        for entry in history:
+            _require(type(entry) is Evidence, "expected Evidence")
+            _require(remaining is not None, "cannot append after completion")
+            _tuple(entry.superseded, "superseded evidence")
+            _check(entry.batch, Batch)
+            _require(entry.batch.scope == remaining, "batch differs from expected mandate")
+            batch_notices = {report.notice for report in entry.batch.reports}
+            _require(not notices.intersection(batch_notices), "notice repeated across batches")
+            prior_remaining = None
+            batch_held = held
+            for version in entry.superseded + (entry,):
+                _require(type(version) is Evidence, "expected correction Evidence")
+                _tuple(version.superseded, "superseded evidence")
+                if version is not entry:
+                    _require(not version.superseded, "nested corrections are not allowed")
+                else:
+                    _require(
+                        not any(old is entry for old in entry.superseded),
+                        "correction cannot supersede itself",
+                    )
+                _require(version.batch == entry.batch, "correction changed the batch")
+                status = recover(
+                    batch=version.batch, record=version.record, decision=version.decision
+                )
+                obligations = tuple(status["remaining"])
+                if prior_remaining is not None:
+                    _require(obligations == prior_remaining, "correction changed remaining work")
+                if held:
+                    _require(
+                        status["action"] in ("stop", "escalate"),
+                        "a correction or late report cannot lift a hold",
+                    )
+                if batch_held:
+                    _require(
+                        not version.record["proposal"]["closed"],
+                        "late reports cannot close held obligations",
+                    )
+                if obligations and status["action"] in ("stop", "escalate"):
+                    held = True
+                prior_remaining = obligations
+            remaining = replace(remaining, obligations=obligations) if obligations else None
+            notices.update(batch_notices)
+        return remaining, held
+    except (TypeError, ValueError, KeyError, AttributeError, RecursionError, OverflowError) as exc:
+        raise Hold("malformed history input") from exc
 
 
 def commission(
-    *, batch: Batch, record: dict, decision: dict, approved: Mandate | None, proposed: Mandate
+    *, active: Mandate, history: tuple[Evidence, ...], approved: Mandate | None, proposed: Mandate
 ) -> None:
-    """Check a distinct approved delivery after the last research obligation closes."""
-    _require(
-        not recover(batch=batch, record=record, decision=decision)["remaining"], "research still open"
-    )
+    """Check distinct approved delivery only after the full research history completes."""
+    remaining, held = check_history(active=active, history=history)
+    _require(not held and remaining is None, "research remains open or held")
     _check(approved, Mandate)
     _check(proposed, Mandate)
     _require(proposed == approved, "proposed delivery differs from approved scope")
-    prior = batch.scope
     _require(
-        prior.mode == "research" and proposed.mode == "implementation" and proposed.role == "lead",
+        active.mode == "research" and proposed.mode == "implementation" and proposed.role == "lead",
         "expected research followed by an implementation lead",
     )
-    _same_issue(prior, proposed)
+    _same_issue(active, proposed)
+
+
+def resume(
+    *, active: Mandate, history: tuple[Evidence, ...], approved: Mandate | None, proposed: Mandate
+) -> None:
+    """Check exact authorization to resume held work under fresh revision and authority."""
+    remaining, held = check_history(active=active, history=history)
+    _require(held and remaining is not None, "resume requires held open work")
+    _check(approved, Mandate)
+    _check(proposed, Mandate)
+    _require(proposed == approved, "proposed resumption differs from approved scope")
+    _same_issue(remaining, proposed)
+    _require(
+        proposed == replace(remaining, revision=proposed.revision, authority=proposed.authority),
+        "resumption must preserve the exact remaining mandate",
+    )
 
 
 def _same_issue(prior: Mandate, new: Mandate) -> None:
