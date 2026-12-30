@@ -43,6 +43,14 @@ Replace an issueâ€™s null summary with an object like this. Use the cited issueâ
 - Include at least one labelled link. Cite all other issues the conclusion depends on, including a sibling whose work influenced the decision. Comment IDs must occur in that thread. Issue links can also point at a heading. Same-repository PRs, commits, job links and files at a full commit SHA need only a label and URL. Reviewers must check those destinations, heading anchors, authorship, test results and release state manually. Recheck them on refresh. GitHub thread fingerprints cannot detect a changed PR or a change that exists only on a project board.
 - Treat the entire review as sensitive. The page contains issue numbers, hierarchy, states, times, destinations and approved summaries, even when collapsed. It omits raw discussion text and unapproved titles. It cannot detect a secret a reviewer puts in an approved field.
 
+### Keep a task recognizable during review
+
+Each private issue entry may include `"review_task": {"title": "Recover an interrupted import", "reviewer": "Import review lead"}` beside `summary`. The object accepts `title`, `reviewer`, or both and requires at least one field. Every supplied value must be a nonblank string. Empty objects and extra fields are rejected. For an independently known reviewer with no approved task label, use `"review_task": {"reviewer": "Import review lead"}`. The task uses its issue number and displays the supplied reviewer. Validation applies even when the summary is current. Existing files need no changes.
+
+Approve this neutral label and standing reviewer responsibility separately for display while the summary is withheld, including a null summary. Never infer them from raw GitHub fields or an old summary. Carry them forward only for the same project, root and issue. Remove or update them when the task or responsibility changes. They make no live assignment or permission claim.
+
+Attention views use the approved label in navigation and the heading, show the review reason and badge, and display the independently supplied reviewer or `Next reviewer unknown`. Without a label, the issue number identifies the task. Current summaries keep their existing display and omit this separate metadata. Withheld summary content stays out of the entire HTML payload. Include these independently approved fields in the disclosure review.
+
 ## Choose an exact status
 
 | Review value | Reader sees |

@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -168,3 +169,109 @@ class SpecialistBrief(unittest.TestCase):
         for guide in ["../parent", "/absolute", "guide//file", "./file"]:
             self.request["roles"] = [specialist("Storage", "*", guide)]
             self.invoke("plan", self.base, status=2)
+
+    def authorize(self, head, *, extra=(), attention=False):
+        report = self.invoke("review", self.base, head, status=int(attention))
+        patch = subprocess.check_output(
+            ["git", "diff", "--no-color", "--no-ext-diff", "--no-textconv",
+             "--full-index", "--binary", self.base + "..." + head], cwd=self.repo)
+        return {"ref": report["ref"], "audience": "reviewers",
+                "paths": sorted(set(report["paths"]) | set(report["sources"]) | set(extra)),
+                "diff_sha256": hashlib.sha256(patch).hexdigest()}
+
+    def materials(self, head, approval, *, status=0):
+        request = self.repo.parent / "review.json"
+        manifest = self.repo.parent / "approved.json"
+        request.write_text(json.dumps(self.request))
+        manifest.write_text(json.dumps(approval))
+        result = subprocess.run(
+            [sys.executable, "-I", COMMAND, "materials", self.base, head, request, manifest],
+            cwd=self.repo, capture_output=True)
+        self.assertEqual(result.returncode, status, result.stderr)
+        if status:
+            self.assertEqual(result.stdout, b"")
+            self.assertNotIn(b"private-owner-note", result.stderr)
+            return
+        return json.loads(result.stdout)
+
+    def test_materials_restore_the_unchanged_helper_and_approved_caller_only(self):
+        self.write("caller", "require settled replies\r\n")
+        self.write("unrelated", "private-owner-note")
+        common = "def reconcile():\n    check_settled()\n" + "\n" * 12
+        self.write("export/send", common + "send()\n")
+        self.base = self.commit()
+        self.write("export/send", common + "reconcile()\nsend()\n")
+        head = self.commit()
+        self.request["roles"][0]["reason"] = "private-owner-note"
+        approval = self.authorize(head, extra=["caller"])
+        self.write("caller", "private-owner-note")
+        self.write("export/send", "private-owner-note")
+        result = self.materials(head, approval)
+        self.assertNotIn("private-owner-note", json.dumps(result))
+        self.assertNotIn("check_settled", result["diff"])
+        self.assertEqual(hashlib.sha256(result["diff"].encode()).hexdigest(), approval["diff_sha256"])
+        for key in ("audience", "ref", "diff_sha256"):
+            self.assertEqual(result[key], approval[key])
+        self.assertEqual((result["base"], result["head"]), (self.base, head))
+        self.assertEqual(sorted(result["files"]), approval["paths"])
+        for revision in ("base", "head"):
+            for name in approval["paths"]:
+                item = result["files"][name][revision]
+                expected = subprocess.check_output(
+                    ["git", "show", result[revision] + ":" + name], cwd=self.repo)
+                self.assertEqual(result["blobs"][item["oid"]].encode(), expected)
+        changed = self.materials(head, {**approval, "audience": "other reviewer"})
+        self.assertNotEqual(changed["sources_sha256"], result["sources_sha256"])
+        approval["paths"].remove("caller")
+        narrow = self.materials(head, approval)
+        self.assertNotEqual(narrow["sources_sha256"], result["sources_sha256"])
+        self.assertNotIn("require settled replies", json.dumps(narrow))
+
+    def test_move_and_changed_guide_keep_each_side_and_require_current_acknowledgment(self):
+        self.request["roles"] = [specialist("Exports and guides", "*")]
+        self.write("guide.md", "Updated")
+        self.write("export/new", "one")
+        self.git("rm", "-q", "export/old name.txt")
+        head = self.commit()
+        approval = self.authorize(head, attention=True)
+        data = self.materials(head, approval)
+        self.assertIsNone(data["files"]["export/new"]["base"])
+        self.assertIsNone(data["files"]["export/old name.txt"]["head"])
+        self.assertEqual(data["files"]["guide.md"]["base"]["oid"],
+                         self.git("rev-parse", self.base + ":guide.md"))
+        self.assertEqual(data["blobs"][data["files"]["guide.md"]["head"]["oid"]], "Updated")
+        self.request["agreement"] = "revised"
+        self.materials(head, approval, status=2)
+
+    def test_refuse_missing_authority_or_wrong_comparison_before_emitting_any_source(self):
+        self.write("export/new", "private-owner-note")
+        head = self.commit()
+        approval = self.authorize(head)
+        for field, value in [("ref", "0"*64), ("audience", " "), ("diff_sha256", "1"*64)]:
+            self.materials(head, {**approval, field: value}, status=2)
+        for path in approval["paths"]:
+            subset = [name for name in approval["paths"] if name != path]
+            self.materials(head, {**approval, "paths": subset}, status=2)
+        for path in ["*", "../private-owner-note", "missing", "export", "guide.md"]:
+            self.materials(head, {**approval, "paths": approval["paths"] + [path]}, status=2)
+
+    def test_attention_cannot_override_stale_map_or_uncovered_change(self):
+        self.write("export/new", "one")
+        head = self.commit()
+        self.request["map_blob"] = self.git("rev-parse", "HEAD:guide.md")
+        self.materials(head, self.authorize(head, attention=True), status=2)
+        self.request["map_blob"] = self.git("rev-parse", "HEAD:map.md")
+        self.write("other", "private-owner-note")
+        changed = self.commit()
+        self.materials(changed, self.authorize(changed, attention=True), status=2)
+
+    def test_reject_non_regular_and_unsupported_sources(self):
+        path = self.repo / "export/invalid"
+        path.symlink_to("../guide.md")
+        head = self.commit()
+        self.materials(head, self.authorize(head), status=2)
+        path.unlink()
+        for content in (b"a\x00b", b"\xff"):
+            path.write_bytes(content)
+            head = self.commit()
+            self.materials(head, self.authorize(head), status=2)

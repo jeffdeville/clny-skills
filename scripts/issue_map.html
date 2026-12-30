@@ -181,8 +181,8 @@ function drawBranch(id) {
   const caption = element("span",null,"caption");
   caption.append(badge(status(r)));
   if (branch) caption.append(element("span",r.children.length+" sub-issue"+(r.children.length===1 ? "" : "s")));
-  const title = element("span",r.title || "Review this issue","title");
-  title.append(element("span"," ("+number(id)+")","issue-number"));
+  const title = element("span",r.title || number(id),"title")
+  if (r.title) title.append(element("span"," ("+number(id)+")","issue-number"))
   pick.append(title,caption);
   pick.onkeydown = e => {
     const visible = [...picks.keys()], index = visible.indexOf(id);
@@ -221,7 +221,7 @@ function detail(id) {
   crumb.append(externalLink("GitHub ("+number(id)+") ↗",r.url));
   crumb.style.flexWrap = "wrap";
   bar.append(crumb,element("span",r.state==="CLOSED" ? "Closed on GitHub" : "Open on GitHub","pill"));
-  pane.replaceChildren(bar,element("h1",r.title || "Source needs review"));
+  pane.replaceChildren(bar,element("h1",r.title || number(id)))
   const progress = element("div",null,"progress");
   progress.append(badge(status(r)),element("small",status(r)[2]));
   pane.append(progress);
@@ -240,7 +240,8 @@ function detail(id) {
     pane.append(section("Next · "+report.role,report.next,"focus"));
 
   } else {
-    pane.append(section("Review needed",r.attention,"alert"));
+    pane.append(section("Review needed",r.attention,"alert"))
+    pane.append(section("Next reviewer",r.reviewer || "Next reviewer unknown","focus"))
     for (const child of r.children) {
       if (rows[child].attention)
         pane.append(button("Check child ("+number(child)+")",()=>choose(child),"crumb"));

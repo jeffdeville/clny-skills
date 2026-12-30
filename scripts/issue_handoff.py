@@ -233,7 +233,7 @@ def wake(*, store: ParentReturns, window: Window,
 
 def _wake(*, store: ParentReturns, window: Window,
           authorized: Callable[[], Window | None], decide: LeadDecide,
-          observations: tuple[Return, ...] = ()) -> str:
+          observations: tuple[Return, ...] = (), recheck_before_save: bool = False) -> str:
     """Internal route for observations verified by current_reports, never inbox data."""
     try:
         _require(type(observations) is tuple)
@@ -270,6 +270,9 @@ def _wake(*, store: ParentReturns, window: Window,
 
         current()
         _require_confirmed(store, previous, returns)
-        return store.wake(returns + observations, current=current, decide=lead)
+        return store.wake(
+            returns + observations, current=current, decide=lead,
+            recheck_before_save=recheck_before_save,
+        )
     except Exception:
         raise Hold("parent wake held; reconcile before further action") from None

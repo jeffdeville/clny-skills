@@ -585,7 +585,7 @@ def _wake_current(*, with_exits: bool, admission: Admission, store: ParentReturn
 
         outcome = issue_handoff._wake(
             store=store, window=projected, authorized=refresh, decide=lead,
-            observations=observations,
+            observations=observations, recheck_before_save=True,
         )
         _require(outcome in ("decided", "covered"))
         final = store.context()
