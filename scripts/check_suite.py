@@ -13,16 +13,16 @@ SKILLS = ROOT / "skills"
 CONFIGURE = SKILLS / "clny-configure"
 
 
-# Defer the slow multi-process journeys and optional host fixtures. New modules
+# Defer the slow multi-process journeys. New modules
 # run locally by default. Full CI discovery never consults this list.
 FOREMAN = ROOT / "evals/foreman"
 CI_ONLY = {
     FOREMAN / f"test_{name}.py" for name in (
-        "brood_driver", "integration", "investigations", "mobile", "mobile_service",
+        "integration", "investigations", "mobile",
         "publish", "recovery", "review_roles", "specialist_brief", "strategies",
         "tracking", "work_map",
     )
-} | {CONFIGURE / "evals/test_boundary_surface.py"}
+}
 
 
 def run(*args):

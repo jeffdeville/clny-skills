@@ -213,6 +213,17 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(suite.git("rev-parse", f"{tree}:plugins/clny/skills"), suite.git("rev-parse", f"{head}:skills"))
 
 
+class LocalCoverageTests(unittest.TestCase):
+    def test_local_discovery_keeps_platform_and_optional_checks(self):
+        with patch.object(check_suite, "run_checks") as checks, \
+                patch("sys.argv", ["check_suite"]), patch("builtins.print"):
+            check_suite.main()
+        names = [args[-1] for args in checks.call_args.args[0]]
+        for name in ("test_boundary_surface.py", "test_brood_driver.py", "test_mobile_service.py"):
+            self.assertEqual(names.count(name), 1, name)
+        self.assertNotIn("test_integration.py", names)
+
+
 class CandidateTests(unittest.TestCase):
     def setUp(self):
         work = tempfile.TemporaryDirectory()
