@@ -224,7 +224,7 @@ class SupervisedDispatch(unittest.TestCase):
         self.assertIsNone(row["outcome"])
         self.assertIsNone(row["native"])
 
-    def test_recovery_needs_original_store_and_project(self):
+    def test_recovery_needs_existing_store_and_matching_project(self):
         with self.assertRaises(Hold):
             Admission.create(self.directory, **ROOT)
         with self.assertRaises(Hold):
@@ -254,3 +254,28 @@ class SupervisedDispatch(unittest.TestCase):
         self.assertEqual(
             len([e for e in self.reopen().inspect()["events"] if e["kind"] == "settled"]), 1
         )
+
+    def test_changed_ancestor_must_wait_for_replacement(self):
+        self.dispatch(CHILD)
+        other = replace(SIBLING, path=((1, "root"), (2, "v2"), (4, "other")))
+        with self.assertRaises(Hold):
+            self.dispatch(other)
+        self.control(0, "replace", issue=2, revision="v2")
+        self.dispatch(other)
+        self.settle(CHILD)
+        first, second = self.store.inspect()["attempts"]
+        self.assertTrue(first["stale"])
+        self.assertFalse(second["stale"])
+        self.assertEqual(self.count(), 2)
+
+    def test_root_revision_cannot_drift_after_release(self):
+        self.dispatch(CHILD)
+        self.settle(CHILD)
+        self.control(0, "pause")
+        self.control(1, "release")
+        with self.assertRaises(Hold):
+            self.dispatch(replace(SIBLING, path=((1, "new"), (4, "other"))))
+        self.dispatch(SIBLING)
+        result = self.store.inspect()
+        self.assertTrue(result["attempts"][0]["stale"])
+        self.assertFalse(next(e for e in result["events"] if e["kind"] == "settled")["stale"])

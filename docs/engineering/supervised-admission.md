@@ -13,16 +13,18 @@ This is a Python library for a trusted local supervisor. It does not listen to G
 
 ## If the reply disappears
 
-Read `inspect()` after restart. A missing native identity can mean either a crash before launch or a crash after launch. Never replay a consumed attempt. Check independent runner records and verify that the original caller can no longer launch, the worker has stopped and all effects and charges have been reconciled. If uncertain, leave the reservation in place. Timeouts cannot settle it.
+Read `inspect()` after restart. A missing native identity can mean either a crash before launch or a crash after launch. Never replay a consumed attempt. Check independent runner records and verify that the original caller can no longer launch, the worker has stopped and all effects and charges have been reconciled. If uncertain, leave the reservation in place. Timeouts cannot settle it. A busy database can interrupt a second check after reservation but before launch. Treat that case as uncertain until you can prove the callback never ran.
 
-Call `settle` with the exact assignment, verified outcome, evidence and cost. Mark unavailable measurements as unknown. Only a verified non-start can omit the native identity. Use a fresh authorized attempt for any later retry. The library records the supervisor's assertions. It cannot verify them.
+Call `settle` with the exact assignment, verified native identity, outcome (`finished`, `failed`, `cancelled` or `not_started`), evidence and cost. Supply `stopped=True` and `reconciled=True` only after verification. Mark unavailable measurements as unknown. Only a verified non-start can omit the native identity. Use a fresh authorized attempt for any later retry. The library records the supervisor's assertions. It cannot verify them.
 
 ## If the owner changes direction
 
-Submit `control` with the version from `inspect()`, the request time and evidence of authority. Confirm the committed event before reporting success. A conflict or busy database requires checking current state again. Report request time, supervisor observation and runner observation separately.
+Use `control(expected=version, action=action, requested=utc_time, evidence=authority)` with the version from `inspect()` and action `pause`, `release` or `replace`. Confirm the committed event before reporting success. A conflict or busy database requires checking current state again. Report request time, supervisor observation and runner observation separately.
 
 - A root pause blocks new starts here until an authorized release. Even a pause followed by release invalidates earlier reservations for launch. An already started Brood process may still begin inference. Check the runner separately for that and for actual cancellation.
-- Replacing a branch requires a fresh revision. The old branch and descendants become stale. A sibling can continue. Keep accounting for late results and settle their reservations before reassigning their slots.
-- Check current permission again before using any result. A stale flag records local control history. An unflagged answer can still be obsolete if the tracker changed elsewhere.
+- The first reservation fixes each issue revision on its path. Before starting work under a changed branch, pass its `issue` and fresh `revision` to `replace`. A root revision change requires a new run after reconciling and retiring the old one. The old branch and descendants become stale. A sibling can continue. Keep accounting for late results and settle their reservations before reassigning their slots.
+- Check current permission again before using any result. Use the settled event to identify work that was already stale when accounted for. The current stale flag can change even for work completed earlier. Record later price updates separately against the attempt. An unflagged answer can still be obsolete if the tracker changed elsewhere.
+
+Use a new store for new work with this draft. A store from the earlier draft lacks revision pins. Reconcile it with the original code before retiring it.
 
 Run `uv run --no-project python -m unittest evals.foreman.test_assignment_admission` from the repository root. These checks use local processes and disposable effects. They do not establish unattended Brood recovery.

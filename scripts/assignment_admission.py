@@ -1,4 +1,4 @@
-"""Local admission evidence, not downstream authority.
+"""Reserve one issue and worker before starting a supervised process.
 
 A supervised adapter authenticates mandates, independently verifies current grants,
 issues globally unique attempt tokens bound to packet/worker, and reconciles effects.
@@ -74,7 +74,7 @@ class Grant:
 SCHEMA = (
     "CREATE TABLE scope(project TEXT, run TEXT, root INTEGER, version INTEGER, "
     "paused INTEGER, generation INTEGER)",
-    "CREATE TABLE overrides(issue INTEGER PRIMARY KEY, revision TEXT NOT NULL)",
+    "CREATE TABLE pins(issue INTEGER PRIMARY KEY, revision TEXT NOT NULL)",
     "CREATE TABLE seen(issue INTEGER, revision TEXT, PRIMARY KEY(issue,revision))",
     "CREATE TABLE events(seq INTEGER PRIMARY KEY, observed TEXT, facts TEXT)",
     "CREATE TABLE attempts(attempt TEXT PRIMARY KEY, grant_json TEXT NOT NULL, "
@@ -134,8 +134,8 @@ class Admission:
 
     def __init__(self, directory: Path, *, project: str, run: str, root: int):
         self._configure(directory, project, run, root)
-        with self._transaction():
-            pass
+        with self._transaction() as db:
+            db.execute("SELECT issue, revision FROM pins LIMIT 0")
 
     @contextmanager
     def _transaction(self, *, identity: bool = True) -> Iterator[sqlite3.Connection]:
@@ -186,8 +186,8 @@ class Admission:
 
     def _stale(self, db: sqlite3.Connection, path: list | tuple, generation: int) -> bool:
         epoch = db.execute("SELECT generation FROM scope").fetchone()[0]
-        overrides = dict(db.execute("SELECT issue,revision FROM overrides").fetchall())
-        return epoch != generation or any(i in overrides and overrides[i] != r for i, r in path)
+        pins = dict(db.execute("SELECT issue,revision FROM pins").fetchall())
+        return epoch != generation or any(i in pins and pins[i] != r for i, r in path)
 
     def _check(
         self,
@@ -241,7 +241,7 @@ class Admission:
                 ).fetchone():
                     raise Hold("Revision has already been used")
                 db.execute("INSERT INTO seen VALUES(?,?)", (issue, revision))
-                db.execute("INSERT OR REPLACE INTO overrides VALUES(?,?)", (issue, revision))
+                db.execute("INSERT OR REPLACE INTO pins VALUES(?,?)", (issue, revision))
             else:
                 raise Hold("Unknown control action")
             version = expected + 1
@@ -284,6 +284,7 @@ class Admission:
                     now(),
                 ),
             )
+            db.executemany("INSERT OR IGNORE INTO pins VALUES(?,?)", grant.path)
             db.executemany("INSERT OR IGNORE INTO seen VALUES(?,?)", grant.path)
             self._event(db, kind="reserved", attempt=grant.attempt)
         # Reservation is now durable, even if any following operation fails.
