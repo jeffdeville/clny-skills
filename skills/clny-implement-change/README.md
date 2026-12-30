@@ -26,7 +26,8 @@ flowchart TD
     I -->|Pending| J[Keep draft and name next owner]
     I -->|Confirmed or unnecessary| D
     D -->|Slice passed and parent outcome remains| N[Keep parent open and hand off to next owner]
-    D --> E[Whole-feature review before first main merge for large initiatives]
+    D --> Check[Reconcile named tests and follow-up at closeout]
+    Check --> E[Whole-feature review before first main merge for large initiatives]
     M -->|Substantial rework discovered| R[Start or resume an independent investigation]
     A -->|Substantial rework discovered| R
     D -->|Substantial rework discovered| R
