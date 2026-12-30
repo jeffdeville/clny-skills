@@ -29,6 +29,16 @@ class ProjectSelection(unittest.TestCase):
                 self.assertIn(guide, documents)
                 self.assertEqual(unassigned, [])
 
+    def test_review_history_selects_integrity_and_assignment_guidance(self):
+        root = Path(__file__).resolve().parents[2]
+        policy = reader.decode((root / reader.POLICY).read_bytes())
+        guide = "docs/engineering/assignment-report.md"
+        for path in ("scripts/review_history.py", guide):
+            with self.subTest(path=path):
+                selected, _, _, _ = reader.brief.select_roles(policy, [path])
+                integrity, = [role for role in selected if role["role"] == "Review integrity"]
+                self.assertIn(guide, integrity["guides"])
+
     def test_project_policy_pins_the_actual_repository_map(self):
         root = Path(__file__).resolve().parents[2]
         policy = reader.decode((root / reader.POLICY).read_bytes())

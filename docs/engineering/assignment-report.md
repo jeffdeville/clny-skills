@@ -58,3 +58,32 @@ Read `history` in start order. It keeps each attempt’s statuses and decisions,
 A verified assignment can have a **refuted** result. Read both fields. Earlier attempts still contribute to counts and usage. For each measurement, `known` sums recorded values and `missing` counts attempts without that value, including unanswered starts. Zero known charges with missing measurements leaves total cost unknown.
 
 This command does not start workers, authenticate providers, grant merge permission or estimate the benefit of a feature. Keep the receipts for those decisions separately.
+
+## How many reviews did a PR take?
+
+Three passing checks can cover seven launches. Two reviewers may request one correction. To check this across PRs, keep a private snapshot of the required roles, verified launches and correction links alongside the assignment history. Run the [review history reader](../../scripts/review_history.py) from a trusted repository root.
+
+```sh
+uv run --no-project python -m scripts.review_history /path/to/private/reviews.json
+```
+
+Use trusted local inputs only. The reader opens the specified [admission stores](supervised-admission.md) with their normal transaction locks. It leaves application records unchanged. Take a consistent snapshot while supervisors are idle. Keep inputs, outputs and reproducible lookup hashes private. The [executable examples](../../evals/foreman/test_review_history.py) include a complete store and a two-PR report.
+
+Build one JSON object with `v` set to 1 and arrays `histories` and `stores`. Empty arrays are valid except for histories, rounds, roles and correction contributors.
+
+1. Before dispatch, record a history with `project` (repository), `pr` (number), `rounds`, `external` and `corrections`. Use `review_history.frozen_round(review_roles.roster(scope))` with the [approved scope](review-roles.md). For older records supply `scope`, the exact `roles` names and `origin` set to `historical`. Keep the original comparison and round. A name identifies one duty across rounds.
+2. Include each review-only store with absolute `directory`, `project`, `run`, `root` and `bindings`. Each binding links the exact approved `grant` record to `pr`, `round`, `role` and `annotation`. For independent runner evidence, including starts already recorded in a store, use `external` entries with `run`, `attempt`, `native`, `round`, `role` and `annotation`. Each native ID must identify one attempt across the snapshot. Never infer a start from a GitHub check.
+3. Supply each annotation from verified records. Use `reply` (observed or missing), `verdict` (pass, changes_requested, incomplete or unknown), `publication` (published, unpublished or unknown), `stale` (boolean or null) and `charge_micros` (nonnegative integer or null). A missing reply requires an unknown verdict. For evidence repairs, include `materials` with positive `version` and immutable bundle `ref` within that round.
+4. Give a correction one stable `id`, all `contributors` and later `rechecks` as pairs of `run` and `attempt`, the `target` round number, `revision` (target head or null) and `evidence` (corrected materials or null). Unchanged code needs evidence. A same-round contributor needs an earlier materials version. A recheck must match the repair. Repeating the correction with additional rechecks preserves earlier links.
+
+For both origins, include every additional reviewer by exact name in the frozen roles. Use each name once, ignoring case. Additional reviewers cover all paths with `["*"]`. The `Independent provider` duty is reserved and required for policy rounds. Keep historical duties as originally assigned. The reader checks the supplied roster without looking up earlier project policies. A duty without a launch counts as missing.
+
+The `comparison` reference groups reviews by repository, PR number, target, base commit, head commit and criteria. Repeating the review or adding a reviewer keeps that reference stable. Each round still has its own reference and duties. Conflicting records for the same round stop the report.
+
+Earlier draft reports included the round and extra reviewers in the comparison reference. Keep those reports intact. To compare across versions, run this reader on the original snapshots and save the new output separately. Matching references alone cannot verify patch bytes, reviewer materials or approval.
+
+Use `launches` for confirmed starts. An independently verified external start can corroborate a store attempt only when project, run, attempt, non-null native ID, bound PR, round, role and validated annotation all agree, including materials and charge. It counts once. Read `external_verified`, `store_state` and `store_stale` separately. A corroborated uncertain reservation remains in `uncertain_reservations` even though it counts as a launch. Settlement alone never proves launch.
+
+Conflicting identities, targets, annotations or native reuse stop the report on exit 2 without partial output. A match requires a bound store record with a native ID and no confirmed nonstart. Repeated inputs cannot override conflicting evidence. Reconcile these cases manually against the original private receipts.
+
+Check `unmatched`, uncertain reservations, missing bindings, roles without launches, missing replies and unpublished results separately. Cost coverage includes each launched or uncertain attempt once, including unmatched attempts. Known charges are summed and known zero is preserved. A null charge or a missing annotation increases `unknown_charges` by one and leaves total cost unknown. Bindings without a store record and confirmed nonstarts are counted separately. This report cannot detect an omitted store, authenticate a supervisor’s annotations or authorize another launch or a merge. Keep inputs, reports and reconciliation receipts private.
