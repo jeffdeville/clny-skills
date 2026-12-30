@@ -64,6 +64,8 @@ The scope map above adopts the repository's tracked guides at the revision under
 
 [Checking a supervised research round](research-rounds.md) explains how to compare competing issue branches within a shared allowance and verify which work overlapped.
 
+[Check gaps in project history](history-coverage.md) before drawing conclusions from recorded assignments.
+
 ## Work carried forward
 
 The [project board](https://github.com/users/jeffdeville/projects/9) tracks owner review of [the merger PR](https://github.com/jeffdeville/clny-skills/pull/7) and the following verification and adoption work. Each issue names the evidence or decision needed to close it.
