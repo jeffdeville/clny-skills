@@ -147,6 +147,7 @@ class ParentReturns:
                     payload TEXT NOT NULL, batch INTEGER NOT NULL REFERENCES batches(id),
                     UNIQUE(child, attempt, ordinal))""")
                 connection.execute("CREATE INDEX by_batch ON receipts(batch)")
+                connection.execute("PRAGMA user_version=1")
         finally:
             connection.close()
         return cls(path, scope)
@@ -172,6 +173,8 @@ class ParentReturns:
             connection.execute("PRAGMA synchronous=FULL")
             with connection:
                 connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+                if connection.execute("PRAGMA user_version").fetchone() != (1,):
+                    raise Hold("incompatible parent decision store")
                 row = connection.execute(
                     "SELECT scope FROM mandates ORDER BY rowid DESC LIMIT 1"
                 ).fetchone()

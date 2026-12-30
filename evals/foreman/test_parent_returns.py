@@ -1,6 +1,8 @@
 """Exercise a supervised lead across reopened stores, repeated deliveries and pauses."""
 
 import json
+import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from dataclasses import asdict, replace
@@ -372,3 +374,12 @@ class ParentTest(unittest.TestCase):
         self.assertEqual(final["corrections"][0]["decision"]["reason"], original.reason)
         self.assertEqual(final["decision"]["reason"], public.reason)
         self.assertEqual(len(final["corrections"]), 3)
+
+    def test_reject_unversioned_draft_before_reserving_or_calling(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("PRAGMA user_version=0")
+            with self.assertRaises(Hold):
+                self.restart()
+            with self.assertRaises(Hold):
+                self.store.wake((FIRST,), current=self.current, decide=self.unexpected)
+            self.assertEqual(db.execute("SELECT count(*) FROM batches").fetchone(), (0,))
