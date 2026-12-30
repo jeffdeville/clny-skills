@@ -3,11 +3,13 @@
 from dataclasses import replace
 from pathlib import Path
 import tempfile
+import threading
+import time
 import unittest
 
 from evals.foreman.test_issue_handoff import SCOPE, reports_due
 from scripts.assignment_admission import Admission
-from scripts.current_reports import Clearance, EarlierDecision, Launch, history_ref, wake_current
+from scripts.current_reports import Clearance, EarlierDecision, Exclusion, Launch, history_ref, wake_current
 from scripts.issue_handoff import collect
 from scripts.parent_returns import Decision, Hold, ParentReturns
 
@@ -54,10 +56,16 @@ class CurrentReports(unittest.TestCase):
         self.admission.control(expected=self.admission.inspect()["version"], action=action,
                                requested="today", evidence="fixture instructions", **kwargs)
 
+    @staticmethod
+    def exclusion(*notices):
+        return (Exclusion(child=501, attempt=2, notices=notices or ("501-1",),
+                          reason="work suspended", disposition="verified record",
+                          replacement="second comparison still due"),)
+
     def mixed(self):
         original = self.prepare((501, ["finished"]), (502, ["finished"]))
         self.control("replace", issue=501, revision="updated")
-        return replace(original, control_version=1, excluded=collect(window=original.window)[:1])
+        return replace(original, control_version=1, exclusions=self.exclusion(), excluded=collect(window=original.window)[:1])
 
     def lead(self, fresh, brief):
         self.briefs.append(brief)
@@ -82,6 +90,9 @@ class CurrentReports(unittest.TestCase):
         self.assertEqual(self.calls, [(collect(window=cleared.window)[1:], SCOPE, ("verify launch",))])
         self.assertEqual(self.store.history()[0]["decision"]["notices"], ["502-1"])
         self.assertEqual(cleared.excluded[0].cost, "unknown")
+        missing, = self.briefs[0].exclusions
+        self.assertEqual((missing.child, missing.replacement), (501, "second comparison still due"))
+        self.assertNotIn(cleared.excluded[0].evidence, repr(missing))
         self.confirm()
         self.store = ParentReturns(self.path, SCOPE)
         self.admission = Admission(self.directory, **self.config)
@@ -105,7 +116,7 @@ class CurrentReports(unittest.TestCase):
     def test_pause_and_release_do_not_restore_old_permission(self):
         before = self.prepare((501, ["finished"]))
         self.control("pause")
-        accounted = replace(before, control_version=1, excluded=collect(window=before.window))
+        accounted = replace(before, control_version=1, exclusions=self.exclusion(), excluded=collect(window=before.window))
         with self.assertRaises(Hold):
             self.send(accounted)
         self.control("release")
@@ -190,14 +201,14 @@ class CurrentReports(unittest.TestCase):
                           reports=(replace(w.reports[0], notice="alias"),),
                           deliveries=(replace(w.deliveries[0], notice="alias"),))
         with self.assertRaises(Hold):
-            self.send(replace(approval, control_version=1, previous=self.history("501-1"), window=altered, excluded=collect(window=altered),
+            self.send(replace(approval, control_version=1, previous=self.history("501-1"), window=altered, exclusions=self.exclusion("alias"), excluded=collect(window=altered),
                               history=history_ref(self.store)))
         self.assertEqual(len(self.calls), 1)
 
     def test_new_decision_invalidates_prior_clearance_for_excluded_only_work(self):
         old = self.prepare((501, ["finished"]))
         self.control("replace", issue=501, revision="edited")
-        cleared = replace(old, control_version=1, excluded=collect(window=old.window))
+        cleared = replace(old, control_version=1, exclusions=self.exclusion(), excluded=collect(window=old.window))
         self.assertEqual(self.send(self.prepare((502, ["finished"]))), "decided")
         self.confirm()
         with self.assertRaises(Hold):
@@ -226,7 +237,7 @@ class CurrentReports(unittest.TestCase):
                            deliveries=(replace(w.deliveries[0], recipient="first lead"),)
                            + w.deliveries[1:])
         with self.assertRaises(Hold):
-            self.send(replace(cleared, window=snapshot, control_version=1,
+            self.send(replace(cleared, window=snapshot, control_version=1, exclusions=self.exclusion("501-1", "501-2"),
                               excluded=collect(window=snapshot)[:2]))
         self.assertEqual(self.calls, [])
 
@@ -235,7 +246,7 @@ class CurrentReports(unittest.TestCase):
         self.control("replace", issue=501, revision="edited")
         self.store = ParentReturns.create(self.directory / "other", replace(SCOPE, revision="other"))
         with self.assertRaises(Hold):
-            self.send(replace(cleared, history=history_ref(self.store), control_version=1,
+            self.send(replace(cleared, history=history_ref(self.store), control_version=1, exclusions=self.exclusion(),
                               excluded=collect(window=cleared.window)))
         self.assertEqual(self.store.history(), [])
 
@@ -246,7 +257,7 @@ class CurrentReports(unittest.TestCase):
         self.control("replace", issue=501, revision="edited")
         sibling = self.prepare((502, ["finished"]))
         combined = reports_due((501, ["finished"]), (502, ["finished"]))
-        approval = replace(sibling, window=combined, previous=self.history("501-1"), launches=original.launches + sibling.launches,
+        approval = replace(sibling, window=combined, exclusions=self.exclusion(), previous=self.history("501-1"), launches=original.launches + sibling.launches,
                            excluded=collect(window=original.window))
         prior = self.store.history()[0]
         with self.assertRaises(Hold):
@@ -284,7 +295,7 @@ class CurrentReports(unittest.TestCase):
         cleared = self.silent_end("partial", "cancelled")
         self.control("replace", issue=501, revision="new question")
         partial, sibling = collect(window=cleared.window)
-        approval = replace(cleared, control_version=1, excluded=(partial,))
+        approval = replace(cleared, control_version=1, exclusions=self.exclusion(), excluded=(partial,))
         unverified = replace(approval.launches[0], no_final_message=None)
         with self.assertRaises(Hold):
             self.send(replace(approval, launches=(unverified, approval.launches[1])))
@@ -334,12 +345,10 @@ class CurrentReports(unittest.TestCase):
         self.assertEqual(len(self.calls), 2)
 
     def test_covered_progress_does_not_call_the_lead_again_for_a_silent_cancellation(self):
-        from scripts.issue_handoff import wake
-
         active = self.prepare((501, ["partial"]), settle=False)
         progress = active.window
-        self.assertEqual(wake(store=self.store, window=progress, authorized=lambda: progress,
-                              decide=lambda fresh, prior: self.lead(fresh, prior)), "decided")
+        live = replace(active.launches[0], active_evidence="verified working")
+        self.assertEqual(self.send(replace(active, launches=(live,))), "decided")
         self.confirm()
         launch = active.launches[0]
         self.admission.settle(progress.assignments[0].grant, native=launch.native, stopped=True,
@@ -349,3 +358,109 @@ class CurrentReports(unittest.TestCase):
         self.assertEqual(self.send(checked), "covered")
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(self.store.history()[0]["returns"][0]["outcome"], "partial")
+
+    def test_confirmed_supervisor_response_is_covered_even_if_the_lead_never_started(self):
+        initial = self.prepare((501, ["partial"]), settle=False)
+        launch = initial.launches[0]
+        self.admission.settle(initial.window.assignments[0].grant, native=launch.native,
+                              stopped=True, reconciled=True, outcome="cancelled",
+                              evidence="confirmed exit", cost="unknown")
+        checked = replace(initial, launches=(replace(launch, no_final_message="verified"),))
+
+        # The first five refreshes include the two checks inside and before
+        # reservation. Simulate withdrawal on the next read, before admission.
+        approvals = iter([checked] * 10)
+
+        def until_reserved():
+            return next(approvals, None)
+
+        with self.assertRaises(Hold):
+            self.send(checked, authorized=until_reserved)
+        batch, = self.store.history()
+        self.assertEqual(batch["status"], "not_started")
+        supervisor = Decision(action="continue", reason="preserve open work", notices=("501-1",),
+                              obligations="verify launch", follow_up="review cancellation")
+        self.store.resolve(batch["id"], supervisor, current=lambda: SCOPE,
+                           evidence="verified non-start", basis="supervisor")
+        self.confirm()
+        self.store = ParentReturns(self.path, SCOPE)
+        self.admission = Admission(self.directory, **self.config)
+        again = replace(checked, previous=self.history(), history=history_ref(self.store))
+        self.assertEqual(self.send(again), "covered")
+        self.assertEqual(self.store.history()[0]["basis"], "supervisor")
+        self.assertEqual(self.calls, [])
+
+    def test_replacement_requires_one_matching_explanation_before_sibling_can_proceed(self):
+        cleared = self.mixed()
+        for exclusions in ((), cleared.exclusions * 2,
+                           (replace(cleared.exclusions[0], child=502),)):
+            with self.assertRaises(Hold):
+                self.send(replace(cleared, exclusions=exclusions))
+        self.assertEqual(self.calls, [])
+
+    def test_live_blocker_then_completion_after_restart_only_presents_the_new_notice(self):
+        pending = self.prepare((501, ["stuck"]), settle=False)
+        with self.assertRaises(Hold):
+            self.send(pending)
+        launch = pending.launches[0]
+        live = replace(launch, active_evidence="verified active worker")
+        self.assertEqual(self.send(replace(pending, launches=(live,))), "decided")
+        self.assertEqual(self.briefs[0].active, ("501-1",))
+        self.assertEqual(self.briefs[0].settlements, ())
+        self.confirm()
+        self.store = ParentReturns(self.path, SCOPE)
+        self.admission = Admission(self.directory, **self.config)
+        self.admission.settle(pending.window.assignments[0].grant, native=launch.native,
+                              outcome="finished", cost="unknown", evidence="verified worker exit",
+                              stopped=True, reconciled=True)
+        completed = replace(pending, window=reports_due((501, ["stuck", "finished"])),
+                            previous=self.history(), history=history_ref(self.store))
+        self.assertEqual(self.send(completed), "decided")
+        self.assertEqual([[r.ordinal for r in call[0]] for call in self.calls], [[1], [2]])
+        self.assertEqual(self.briefs[-1].active, ())
+
+    def test_replaced_worker_still_running_does_not_lose_its_slot_or_block_a_sibling(self):
+        ongoing = self.prepare((501, ["partial"]), (502, ["finished"]), settle=False)
+        old, other = ongoing.launches
+        self.admission.settle(ongoing.window.assignments[1].grant, native=other.native,
+                              outcome="finished", cost="unknown", evidence="exit",
+                              stopped=True, reconciled=True)
+        self.control("replace", issue=501, revision="new instructions")
+        checked = replace(ongoing, launches=(replace(old, active_evidence="verified live"), other),
+                          exclusions=self.exclusion(), excluded=collect(window=ongoing.window)[:1],
+                          control_version=1)
+        self.assertEqual(self.send(checked), "decided")
+        self.assertEqual(self.briefs[0].active, ("501-1",))
+        self.assertEqual(self.calls[0][0][0].child, 502)
+        self.assertEqual(len(self.calls[0][0]), 1)
+        self.assertIsNone(self.admission.inspect()["attempts"][0]["settled"])
+
+    def test_short_unrelated_launch_during_decision_does_not_lose_the_answer(self):
+        cleared = self.mixed()
+        entered = threading.Event()
+        outside = []
+
+        def start(grant, directory):
+            entered.set()
+            # Cross the normal 200 ms writer timeout during the post-call inspection.
+            time.sleep(0.38)
+            return "unrelated-launch"
+
+        def submit():
+            grant = reports_due((811, ["finished"])).assignments[0].grant
+            outside.append(self.admission.dispatch(grant, current=lambda: grant, spawn=start))
+
+        worker = threading.Thread(target=submit)
+
+        def decide(fresh, brief):
+            worker.start()
+            self.assertTrue(entered.wait(2))
+            return self.lead(fresh, brief)
+
+        try:
+            self.assertEqual(self.send(cleared, decide=decide), "decided")
+        finally:
+            if worker.ident is not None:
+                worker.join(3)
+        self.assertEqual(outside, ["unrelated-launch"])
+        self.assertEqual(len(self.calls), 1)

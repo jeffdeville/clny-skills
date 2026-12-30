@@ -64,12 +64,16 @@ class Launch:
     sender: str
     native: str
     no_final_message: str | None = None
+    active_evidence: str | None = None
 
     def __post_init__(self) -> None:
         for value in (self.attempt, self.sender, self.native):
             _text(value)
         if self.no_final_message is not None:
             _text(self.no_final_message)
+        if self.active_evidence is not None:
+            _text(self.active_evidence)
+            _require(self.no_final_message is None)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -99,6 +103,25 @@ class EarlierDecision:
 
 
 @dataclass(frozen=True, kw_only=True)
+class Exclusion:
+    """Approved explanation of unavailable work, never the obsolete answer."""
+
+    child: int
+    attempt: int
+    notices: tuple[str, ...]
+    reason: str
+    disposition: str
+    replacement: str
+
+    def __post_init__(self) -> None:
+        for number in (self.child, self.attempt):
+            _require(type(number) is int and number > 0)
+        _require(type(self.notices) is tuple and bool(self.notices))
+        for value in (*self.notices, self.reason, self.disposition, self.replacement):
+            _text(value)
+
+
+@dataclass(frozen=True, kw_only=True)
 class Settlement:
     last_notice: str
     outcome: str
@@ -111,6 +134,8 @@ class LeadBrief:
     previous: tuple[EarlierDecision, ...]
     handovers: tuple[str, ...]
     settlements: tuple[Settlement, ...]
+    active: tuple[str, ...]
+    exclusions: tuple[Exclusion, ...]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -125,11 +150,16 @@ class Clearance:
     control_version: int
     previous: tuple[EarlierDecision, ...] = ()
     handovers: tuple[str, ...] = ()
+    exclusions: tuple[Exclusion, ...] = ()
 
     def __post_init__(self) -> None:
         _require(type(self.window) is issue_handoff.Window)
         _require(type(self.launches) is tuple and bool(self.launches))
         _require(type(self.excluded) is tuple)
+        _require(type(self.exclusions) is tuple)
+        for entry in self.exclusions:
+            _require(type(entry) is Exclusion)
+            entry.__post_init__()
         for launch in self.launches:
             _require(type(launch) is Launch)
             launch.__post_init__()
@@ -145,6 +175,30 @@ class Clearance:
         for handover in self.handovers:
             _text(handover)
         _require(type(self.control_version) is int and self.control_version >= 0)
+
+
+def _check_outcome(row: dict, launch: Launch, last: str,
+                   started: dict | None, event: dict | None) -> None:
+    if launch.active_evidence is not None:
+        _require(started is not None and started["native"] == launch.native)
+        _text(row["launched"])
+        _require(last in ("partial", "stuck") and event is None)
+        _require(all(row[k] is None for k in ("settled", "outcome", "cost", "evidence")))
+        return
+
+    _require(event is not None)
+    _require(row["outcome"] in ("finished", "failed", "cancelled"))
+    for field in ("settled", "evidence", "cost"):
+        _text(row[field])
+    if last in ("partial", "stuck"):
+        # A missing receipt cannot establish that the worker sent nothing.
+        _require(launch.no_final_message is not None)
+        _require(row["outcome"] in ("failed", "cancelled"))
+    else:
+        _require(launch.no_final_message is None and last == row["outcome"])
+    _require(event.get("stopped") is True and event.get("reconciled") is True)
+    _require(all(event.get(key) == row[key]
+                 for key in ("native", "outcome", "cost", "evidence")))
 
 
 def _inspect(admission: Admission, clearance: Clearance,
@@ -175,11 +229,12 @@ def _inspect(admission: Admission, clearance: Clearance,
     _require(set(launches) == {a.grant.attempt for a in window.assignments})
     by_notice = {item.notice: item for item in reports}
     stale_notices = set()
-    settlements = {}
+    events = {}
     for event in snapshot["events"]:
-        if event["kind"] == "settled" and event["attempt"] in launches:
-            _require(event["attempt"] not in settlements)
-            settlements[event["attempt"]] = event
+        if event["kind"] in ("launched", "settled") and event["attempt"] in launches:
+            key = event["kind"], event["attempt"]
+            _require(key not in events)
+            events[key] = event
     for row in rows.values():
         if row["native"] in natives:
             _require(row["attempt"] in launches)
@@ -195,25 +250,17 @@ def _inspect(admission: Admission, clearance: Clearance,
         _require(row["native"] == launch.native)
         _require(row["issue"] == grant.path[-1][0] and row["worker"] == grant.worker)
         _require(type(row["stale"]) is bool)
-        _require(row["outcome"] in ("finished", "failed", "cancelled"))
-        for field in ("settled", "evidence", "cost"):
-            _text(row[field])
         last = by_notice[assignment.notices[-1]].outcome
-        if last in ("partial", "stuck"):
-            # A missing receipt cannot establish that the worker sent nothing.
-            _require(launch.no_final_message is not None)
-            _require(row["outcome"] in ("failed", "cancelled"))
-        else:
-            _require(launch.no_final_message is None and last == row["outcome"])
-        event = settlements[grant.attempt]
-        _require(event.get("stopped") is True and event.get("reconciled") is True)
-        _require(all(event.get(key) == row[key]
-                     for key in ("native", "outcome", "cost", "evidence")))
+        _check_outcome(row, launch, last, events.get(("launched", grant.attempt)),
+                       events.get(("settled", grant.attempt)))
         # Current staleness may differ from staleness at settlement.
         if row["stale"]:
             stale_notices.update(assignment.notices)
     excluded = tuple(item for item in reports if item.notice in stale_notices)
     _require(clearance.excluded == excluded)
+    expected = [(a.grant.path[-1][0], a.attempt, a.notices) for a in window.assignments
+                if a.notices[-1] in stale_notices]
+    _require([(e.child, e.attempt, e.notices) for e in clearance.exclusions] == expected)
     # Another worker can settle while this lead decides. Only the controls
     # and the due attempts can invalidate the approved admission snapshot.
     return {attempt: rows[attempt] for attempt in launches}
@@ -312,6 +359,9 @@ def wake_current(*, admission: Admission, store: ParentReturns,
             _require(_dump(asdict(live)) == determination)
             _require(live_reports == reports)
             _require(_dump(snapshot) == admission_binding)
+            # A short wait behind another dispatch can age an earlier approval.
+            renewed = authorized()
+            _require(type(renewed) is Clearance and _dump(asdict(renewed)) == determination)
             return _project(live)
 
         def unchanged_history() -> None:
@@ -328,10 +378,14 @@ def wake_current(*, admission: Admission, store: ParentReturns,
                 Settlement(last_notice=a.notices[-1],
                            outcome=admission_snapshot[a.grant.attempt]["outcome"])
                 for a in projected.assignments
+                if admission_snapshot[a.grant.attempt]["settled"] is not None
             )
+            active = tuple(a.notices[-1] for a in window.assignments
+                           if admission_snapshot[a.grant.attempt]["settled"] is None)
             brief = LeadBrief(scope=window.scope, obligations=window.obligations,
                               previous=clearance.previous, handovers=clearance.handovers,
-                              settlements=settlements)
+                              settlements=settlements, active=active,
+                              exclusions=clearance.exclusions)
             result = decide(fresh, brief)
             refresh()
             _require(type(result) is Decision)
