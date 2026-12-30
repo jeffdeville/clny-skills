@@ -100,7 +100,7 @@ class SpecialistBrief(unittest.TestCase):
         self.assertEqual(["billing.csv"], brief["unassigned"])
 
     def test_stale_map_pin_requires_reselection_even_if_all_paths_match(self):
-        self.request.update(planned=["export/a"], map_blob="a" * 40)
+        self.request.update(planned=["export/a"], map_blob=self.git("rev-parse", "HEAD:guide.md"))
         self.assertTrue(self.invoke("plan", self.base, status=1)["attention"])
 
     def test_unavailable_guide_tree_and_symlink_cannot_supply_guidance(self):
