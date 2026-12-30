@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from pathlib import Path
+import sqlite3
 import tempfile
 import threading
 import time
@@ -9,7 +10,9 @@ import unittest
 
 from evals.foreman.test_issue_handoff import SCOPE, reports_due
 from scripts.assignment_admission import Admission
-from scripts.current_reports import Clearance, EarlierDecision, Exclusion, Launch, history_ref, wake_current
+from scripts.current_reports import (
+    Clearance, EarlierDecision, Exclusion, ExitSummary, Launch, history_ref, wake_current, wake_with_exits,
+)
 from scripts.issue_handoff import collect
 from scripts.parent_returns import Decision, Hold, ParentReturns
 
@@ -698,3 +701,203 @@ class CurrentReports(unittest.TestCase):
         self.assertEqual([s.child for s in self.briefs[0].settlements], [502])
         self.assertEqual(original.outcome, last)
         self.assertEqual(self.admission.inspect()["attempts"][0]["outcome"], exit_status)
+
+    @staticmethod
+    def exit_summary(last_notice):
+        return ExitSummary(last_notice=last_notice, evidence="receipt in issue 501",
+                           contrary="weak sample", cost="unknown", blocker="worker stopped",
+                           remaining="check the missing invoice", proposed="ask accounting")
+
+    def stopped_after_progress(self, *outcomes, exit_outcome="cancelled"):
+        active = self.prepare((501, list(outcomes)), settle=False)
+        launch, = active.launches
+        live = replace(launch, active_evidence="supervisor saw a running worker")
+        self.assertEqual(self.send(replace(active, launches=(live,))), "decided")
+        self.confirm()
+        self.admission.settle(active.window.assignments[0].grant, native=launch.native,
+                              stopped=True, reconciled=True, outcome=exit_outcome,
+                              cost="private price", evidence="private receipt")
+        stopped = replace(launch, no_final_message="private journal check",
+                          exit_unanswered="private review of prior effects",
+                          exit_summary=self.exit_summary(active.window.assignments[0].notices[-1]))
+        return replace(active, launches=(stopped,), previous=self.history(), history=history_ref(self.store))
+
+    def check_exits(self, approval, *, decide=None, authorized=None):
+        return wake_with_exits(admission=self.admission, store=self.store, clearance=approval,
+                               authorized=authorized or (lambda: approval), decide=decide or self.lead)
+
+    def test_confirmed_progress_then_silent_stop_gets_one_new_decision_after_restart(self):
+        stopped = self.stopped_after_progress("partial")
+        original, = self.store.history()
+        self.store = ParentReturns(self.path, SCOPE)
+        self.admission = Admission(self.directory, **self.config)
+        self.assertEqual(self.check_exits(stopped), "decided")
+        before, response = self.store.history()
+        self.assertEqual(before, original)
+        self.assertEqual(response["status"], "decided")
+        observation, = self.calls[-1][0]
+        self.assertTrue(observation.is_exit)
+        self.assertEqual((observation.child, observation.attempt, observation.outcome), (501, 2, "cancelled"))
+        self.assertNotEqual(observation.notice, "501-1")
+        settlement, = self.briefs[-1].settlements
+        self.assertEqual(settlement.summary, self.exit_summary("501-1"))
+        self.assertNotIn("receipt present", repr((observation, self.briefs[-1])))
+        self.assertEqual(response["decision"]["notices"], [observation.notice])
+        public = repr((observation, self.briefs[-1]))
+        for secret in ("private price", "private receipt", "private review", "private journal"):
+            self.assertNotIn(secret, public)
+        with self.assertRaises(Hold):
+            self.check_exits(stopped)
+        self.confirm()
+        self.store = ParentReturns(self.path, SCOPE)
+        self.admission = Admission(self.directory, **self.config)
+        replay = replace(stopped, previous=self.history(), history=history_ref(self.store))
+        self.assertEqual(self.check_exits(replay), "covered")
+        self.assertEqual(len(self.calls), 2)
+
+    def test_fresh_lead_gets_the_approved_account_once_even_when_launch_order_differs(self):
+        stopped = self.stopped_after_progress("partial", "stuck")
+        sibling = self.prepare((502, ["finished"]))
+        both = replace(sibling, launches=sibling.launches + stopped.launches,
+                       window=reports_due((501, ["partial", "stuck"]), (502, ["finished"])))
+
+        def respond(fresh, brief):
+            observation, = (item for item in fresh if item.is_exit)
+            settled, = (s for s in brief.settlements if s.exit_notice == observation.notice)
+            account = settled.summary
+            return replace(self.lead(fresh, brief), reason=account.contrary,
+                           obligations=account.remaining, follow_up=account.proposed)
+
+        self.assertEqual(self.check_exits(both, decide=respond), "decided")
+        self.confirm()
+        decision = self.store.history()[-1]["decision"]
+        self.assertEqual((decision["reason"], decision["obligations"], decision["follow_up"]),
+                         ("weak sample", "check the missing invoice", "ask accounting"))
+        later = self.prepare((503, ["finished"]))
+        again = replace(later, launches=stopped.launches + later.launches,
+                        window=reports_due((501, ["partial", "stuck"]), (503, ["finished"])))
+        self.assertEqual(self.check_exits(again), "decided")
+        self.assertTrue(all(s.summary is None for s in self.briefs[-1].settlements))
+
+    def test_missing_crossed_or_withdrawn_exit_evidence_holds_before_the_call(self):
+        stopped = self.stopped_after_progress("partial", "stuck")
+        launch, = stopped.launches
+        for summary in (None, self.exit_summary("501-1")):
+            with self.assertRaises(Hold):
+                self.check_exits(replace(stopped, launches=(replace(launch, exit_summary=summary),)))
+        revised = replace(launch, exit_summary=replace(launch.exit_summary, cost="revised"))
+        with self.assertRaises(Hold):
+            self.check_exits(stopped, authorized=lambda: replace(stopped, launches=(revised,)))
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(len(self.store.history()), 1)
+
+    def test_an_exit_with_an_uncertain_response_is_never_retried(self):
+        stopped = self.stopped_after_progress("stuck", exit_outcome="failed")
+        def lost(fresh, brief):
+            self.lead(fresh, brief)
+            raise RuntimeError("response lost")
+
+        with self.assertRaises(Hold):
+            self.check_exits(stopped, decide=lost)
+        self.store = ParentReturns(self.path, SCOPE)
+        self.assertEqual(self.store.history()[-1]["status"], "reserved")
+        with self.assertRaises(Hold):
+            self.check_exits(stopped)
+        self.assertEqual(len(self.calls), 2)
+
+    def test_sibling_and_unanswered_exit_share_one_decision_after_prior_progress(self):
+        stopped = self.stopped_after_progress("stuck", exit_outcome="failed")
+        sibling = self.prepare((502, ["finished"]))
+        both = replace(sibling, launches=stopped.launches + sibling.launches,
+                       window=reports_due((501, ["stuck"]), (502, ["finished"])))
+        self.assertEqual(self.check_exits(both), "decided")
+        worker, exit_record = self.calls[-1][0]
+        self.assertEqual((worker.notice, exit_record.child, exit_record.outcome), ("502-1", 501, "failed"))
+        self.assertEqual(self.briefs[-1].settlements[0].exit_notice, exit_record.notice)
+        self.assertEqual(self.store.history()[-1]["decision"]["notices"], ["502-1", exit_record.notice])
+        self.confirm()
+        self.control("replace", issue=501, revision="changed")
+        another = self.prepare((503, ["finished"]))
+        replaced = replace(another, launches=stopped.launches + another.launches,
+                           window=reports_due((501, ["stuck"]), (503, ["finished"])),
+                           excluded=collect(window=stopped.window), exclusions=self.exclusion(),
+                           previous=self.history("501-1"))
+        with self.assertRaises(Hold):
+            self.check_exits(replaced)
+        current = replace(replaced, previous=self.history("501-1", exit_record.notice))
+        late = reports_due((501, ["stuck", "failed"]), (503, ["finished"]))
+        new_claim = replace(current.launches[0], no_final_message=None, exit_unanswered=None)
+        conflict = replace(current, window=late, launches=(new_claim, current.launches[1]),
+                           excluded=collect(window=late)[:2], exclusions=self.exclusion("501-1", "501-2"))
+        for route in (self.send, self.check_exits):
+            with self.assertRaises(Hold):
+                route(conflict)
+        self.assertEqual(self.check_exits(current), "decided")
+        self.assertEqual([r.notice for r in self.calls[-1][0]], ["503-1"])
+
+    def test_previous_sibling_might_have_answered_exit_so_no_call_without_reconciliation(self):
+        stopped = self.stopped_after_progress("partial")
+        sibling = self.prepare((502, ["finished"]))
+        unknown = replace(stopped.launches[0], exit_unanswered=None)
+        both = replace(sibling, launches=(unknown,) + sibling.launches,
+                       window=reports_due((501, ["partial"]), (502, ["finished"])))
+        self.assertEqual(self.send(both), "decided")
+        self.confirm()
+        with self.assertRaises(Hold):
+            self.check_exits(replace(both, previous=self.history(), history=history_ref(self.store)))
+        self.assertEqual(len(self.calls), 2)
+
+    def test_omitted_progress_and_a_pause_each_hold_the_exit(self):
+        stopped = self.stopped_after_progress("partial", "stuck")
+        shorter = replace(stopped, window=reports_due((501, ["partial"])))
+        with self.assertRaises(Hold):
+            self.check_exits(shorter)
+        self.control("pause")
+        with self.assertRaises(Hold):
+            self.check_exits(stopped)
+        self.assertEqual(len(self.store.history()), 1)
+
+    def test_confirmation_covers_exit_even_without_another_unanswered_attestation(self):
+        stopped = self.stopped_after_progress("partial")
+        self.check_exits(stopped)
+        self.confirm()
+        launch = replace(stopped.launches[0], exit_unanswered=None, no_final_message="second verification",
+                         exit_summary=None)
+        again = replace(stopped, launches=(launch,), previous=self.history(), history=history_ref(self.store))
+        self.assertEqual(self.check_exits(again), "covered")
+        later = collect(window=reports_due((501, ["partial", "cancelled"])))[-1]
+        with self.assertRaises(Hold):
+            self.store.wake((later,), current=lambda: SCOPE, decide=self.lead)
+        changed = replace(SCOPE, revision="next")
+        self.store.handover(changed, current=lambda: changed, evidence="change", obligations="retain work")
+        with self.assertRaises(Hold):
+            ParentReturns(self.path, changed).accept_late(
+                later, Decision(action="stop", reason="too late", notices=(later.notice,),
+                                obligations="retain", follow_up="verify"),
+                current=lambda: changed, evidence="late reply")
+        self.assertEqual(len(self.calls), 2)
+
+    def test_exit_and_new_progress_commit_together_and_later_progress_keeps_version_four(self):
+        original = self.prepare((501, ["stuck"]), settle=False)
+        launch = replace(original.launches[0], no_final_message="reconciled",
+                         exit_unanswered="no prior response", exit_summary=self.exit_summary("501-1"))
+        self.admission.settle(original.window.assignments[0].grant, native=launch.native,
+                              outcome="failed", cost="unknown", evidence="verified", stopped=True,
+                              reconciled=True)
+        stopped = replace(original, launches=(launch,))
+        with sqlite3.connect(self.path) as db:
+            db.execute("""CREATE TRIGGER fail_exit BEFORE INSERT ON receipts WHEN NEW.ordinal=0
+                          BEGIN SELECT RAISE(ABORT, 'interrupted'); END""")
+            with self.assertRaises(Hold):
+                self.check_exits(stopped)
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (2,))
+            self.assertEqual(self.store.history(), [])
+            db.execute("DROP TRIGGER fail_exit")
+        self.assertEqual(self.check_exits(stopped), "decided")
+        self.assertEqual([r.is_exit for r in self.calls[0][0]], [False, True])
+        self.confirm()
+        partial = self.prepare((502, ["partial"]), settle=False)
+        live = replace(partial.launches[0], active_evidence="still working")
+        self.assertEqual(self.check_exits(replace(partial, launches=(live,))), "decided")
+        with sqlite3.connect(self.path) as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (4,))

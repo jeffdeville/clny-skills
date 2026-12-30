@@ -228,7 +228,16 @@ LeadDecide = Callable[[tuple[Return, ...], LeadContext], Decision]
 def wake(*, store: ParentReturns, window: Window,
          authorized: Callable[[], Window | None], decide: LeadDecide) -> str:
     """Use the sole history owner; any uncertainty requires reconciliation, not retry."""
+    return _wake(store=store, window=window, authorized=authorized, decide=decide)
+
+
+def _wake(*, store: ParentReturns, window: Window,
+          authorized: Callable[[], Window | None], decide: LeadDecide,
+          observations: tuple[Return, ...] = ()) -> str:
+    """Internal route for observations verified by current_reports, never inbox data."""
     try:
+        _require(type(observations) is tuple)
+        _require(all(type(r) is Return and r.is_exit for r in observations))
         _require(type(store) is ParentReturns)
         _require(callable(authorized) and callable(decide))
         returns = collect(window=window)
@@ -261,6 +270,6 @@ def wake(*, store: ParentReturns, window: Window,
 
         current()
         _require_confirmed(store, previous, returns)
-        return store.wake(returns, current=current, decide=lead)
+        return store.wake(returns + observations, current=current, decide=lead)
     except Exception:
         raise Hold("parent wake held; reconcile before further action") from None
