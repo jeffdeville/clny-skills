@@ -4,6 +4,8 @@ If an agent loses the reply to a launch, another attempt could run the same job 
 
 This is a Python library for a trusted local supervisor. It does not listen to GitHub, run a scheduler or grant permission to apply an answer. See the [executable examples](../../evals/foreman/test_assignment_admission.py).
 
+For a tool-free Codex assignment, [start one supervised Brood turn](brood-launch.md) with the project’s own permission check.
+
 ## Before starting a process
 
 1. Establish one cooperating supervisor population for all overlapping issues and workers. Use one private local POSIX directory with a canonical absolute path, mode 0700, outside the repository and worker access. Call `Admission.create` once with the repository, run and root issue. Reopen that exact store with `Admission`. A missing, copied or damaged store requires investigation. A second store cannot see the first one's reservations. Same-user processes and the filesystem must be trusted.
