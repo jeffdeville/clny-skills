@@ -1,0 +1,51 @@
+name: GitHub review activity
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review, review_requested, review_request_removed, edited]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number to refresh
+        required: true
+        type: string
+
+# Advisory summary only. Never grant this workflow write permissions.
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  observe:
+    if: >-
+      github.event.repository.private == false &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       github.event.pull_request.base.ref == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Load the reader from main
+        uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - name: Show native requests, reviews and conversations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+        shell: bash
+        run: |
+          if [[ ! -f scripts/github_reviews.py ]]; then
+            echo "The reader is absent on main. No activity collected." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          result=0
+          python3 -m scripts.github_reviews \
+            "$GITHUB_REPOSITORY" "$PR_NUMBER" >> "$GITHUB_STEP_SUMMARY" || result=$?
+          if [[ "$result" == 1 ]]; then
+            echo "No reliable observation. Refresh after checking repository access." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$result"
