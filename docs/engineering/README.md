@@ -15,6 +15,8 @@ CLNY ships portable workflow skills and selectable guidance for projects using C
 
 Use the tracked guide paths below from either client. For this self-hosting repository the guide revision travels with the reviewed source commit. Editors read the affected rows before editing. Reviewers select the rows again from the changed responsibilities. A sample inside a bundled Elixir, Swift or business guide is distribution content: its presence alone does not enroll this repository in that practice.
 
+[Recover a draft PR and its review requests](draft-handoff.md) when a supervised publication or launch reply is missing.
+
 [Choose specialists for a plan or pull request](specialist-briefs.md) and check which files or guide changes need a second look.
 
 | Area | What it owns and which guidance to use | Evidence |
