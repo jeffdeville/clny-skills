@@ -165,11 +165,16 @@ class Clearance:
     previous: tuple[EarlierDecision, ...] = ()
     handovers: tuple[str, ...] = ()
     exclusions: tuple[Exclusion, ...] = ()
+    # Ordered IDs of excluded former-inbox messages verified never acted on.
+    # The private evidence reference covers this determination as well.
+    unused_prior: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         _require(type(self.window) is issue_handoff.Window)
         _require(type(self.launches) is tuple and bool(self.launches))
-        _require(type(self.excluded) is tuple)
+        _require(type(self.excluded) is tuple and type(self.unused_prior) is tuple)
+        for notice in self.unused_prior:
+            _text(notice)
         _require(type(self.exclusions) is tuple)
         for entry in self.exclusions:
             _require(type(entry) is Exclusion)
@@ -319,6 +324,7 @@ def _check_history(context: dict, clearance: Clearance,
             sources[source] = record
     previous = {notice for a in window.assignments
                 for notice in a.notices[:len(a.prior_recipients)]}
+    unused = []
     for item in reports:
         record = asdict(item)
         source = (item.child, item.attempt, item.ordinal)
@@ -326,8 +332,12 @@ def _check_history(context: dict, clearance: Clearance,
             _require(notices[item.notice] == record)
         if source in sources:
             _require(sources[source] == record)
-        if item.notice in previous:
-            _require(notices.get(item.notice) == record)
+        if item.notice in previous and item.notice not in notices:
+            # No reservation exists. A disposition in the supervisor journal
+            # can cover a never-used obsolete report, never a current one.
+            _require(item.notice in excluded)
+            unused.append(item.notice)
+    _require(tuple(unused) == clearance.unused_prior)
 
 
 def _project(clearance: Clearance) -> issue_handoff.Window | None:

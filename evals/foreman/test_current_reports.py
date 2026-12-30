@@ -234,16 +234,63 @@ class CurrentReports(unittest.TestCase):
 
     def test_no_unconfirmed_progress_can_hide_in_an_excluded_prefix(self):
         cleared = self.prepare((501, ["partial", "cancelled"]), (502, ["finished"]))
-        self.control("replace", issue=501, revision="edited")
         w = cleared.window
         previous = replace(w.assignments[0], prior_recipients=("first lead",))
         snapshot = replace(w, assignments=(previous, w.assignments[1]),
                            deliveries=(replace(w.deliveries[0], recipient="first lead"),)
                            + w.deliveries[1:])
         with self.assertRaises(Hold):
-            self.send(replace(cleared, window=snapshot, control_version=1, exclusions=self.exclusion("501-1", "501-2"),
-                              excluded=collect(window=snapshot)[:2]))
+            self.send(replace(cleared, window=snapshot, unused_prior=("501-1",)))
+        self.control("replace", issue=501, revision="edited")
+        reports = collect(window=snapshot)
+        old = replace(cleared, window=snapshot, control_version=1,
+                      exclusions=self.exclusion("501-1", "501-2"), excluded=reports[:2])
+        for ids in ((), ("501-2",), ("501-1", "502-1"), ("501-1", "501-1")):
+            with self.subTest(ids=ids), self.assertRaises(Hold):
+                self.send(replace(old, unused_prior=ids))
+        checked = replace(old, unused_prior=("501-1",), evidence="both journals verified no use")
+        with self.assertRaises(Hold):
+            self.send(checked, authorized=lambda: old)
         self.assertEqual(self.calls, [])
+        self.assertEqual(self.send(checked), "decided")
+        self.assertEqual(self.calls[0][0], reports[2:])
+        self.assertEqual(self.briefs[0].exclusions, old.exclusions)
+        self.assertNotIn(checked.evidence, repr(self.briefs[0]))
+        self.confirm()
+        self.store = ParentReturns(self.path, SCOPE)
+        again = replace(checked, previous=self.history(), history=history_ref(self.store))
+        self.assertEqual(self.send(again), "covered")
+        self.assertEqual(len(self.calls), 1)
+
+    def test_unused_prior_cannot_clear_an_interrupted_call(self):
+        progress = self.prepare((501, ["partial"]), settle=False)
+        grant = progress.window.assignments[0].grant
+        launch, = progress.launches
+        active = replace(progress, launches=(replace(launch, active_evidence="working"),))
+        sibling = self.prepare((502, ["finished"]))
+
+        def interrupted(fresh, brief):
+            self.lead(fresh, brief)
+            raise RuntimeError("reply lost")
+
+        with self.assertRaises(Hold):
+            self.send(active, decide=interrupted)
+        self.assertEqual(self.store.history()[0]["status"], "reserved")
+        self.admission.settle(grant, native=launch.native, outcome="cancelled", stopped=True,
+                              reconciled=True, cost="unknown", evidence="verified exit")
+        w = reports_due((501, ["partial", "cancelled"]), (502, ["finished"]))
+        earlier = replace(w.assignments[0], prior_recipients=("first lead",))
+        due = replace(w, assignments=(earlier, w.assignments[1]),
+                      deliveries=(replace(w.deliveries[0], recipient="first lead"),)
+                      + w.deliveries[1:])
+        pending = replace(sibling, window=due, launches=(launch,) + sibling.launches,
+                          history=history_ref(self.store), unused_prior=("501-1",))
+        self.control("replace", issue=501, revision="edited")
+        with self.assertRaises(Hold):
+            self.send(replace(pending, control_version=1, excluded=collect(window=due)[:2],
+                              exclusions=self.exclusion("501-1", "501-2")))
+        self.assertEqual(self.store.history()[0]["status"], "reserved")
+        self.assertEqual(len(self.calls), 1)
 
     def test_all_excluded_still_requires_the_correct_parent_scope(self):
         cleared = self.prepare((501, ["finished"]))
