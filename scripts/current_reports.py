@@ -65,6 +65,7 @@ class Launch:
     native: str
     no_final_message: str | None = None
     active_evidence: str | None = None
+    reconciled_difference: str | None = None
 
     def __post_init__(self) -> None:
         for value in (self.attempt, self.sender, self.native):
@@ -74,6 +75,9 @@ class Launch:
         if self.active_evidence is not None:
             _text(self.active_evidence)
             _require(self.no_final_message is None)
+        if self.reconciled_difference is not None:
+            _text(self.reconciled_difference)
+            _require(self.no_final_message is None and self.active_evidence is None)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -200,7 +204,11 @@ def _check_outcome(row: dict, launch: Launch, last: str,
     _require(row["outcome"] in ("finished", "failed", "cancelled"))
     for field in ("settled", "evidence", "cost"):
         _text(row[field])
-    if last in ("partial", "stuck"):
+    if launch.reconciled_difference is not None:
+        # For an independently reconciled exclusion only. Never convert
+        # a worker report to match the later state of its process.
+        _require(row["stale"] and last != row["outcome"])
+    elif last in ("partial", "stuck"):
         # A missing receipt cannot establish that the worker sent nothing.
         _require(launch.no_final_message is not None)
         _require(row["outcome"] in ("failed", "cancelled"))

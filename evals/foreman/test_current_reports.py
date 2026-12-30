@@ -224,6 +224,9 @@ class CurrentReports(unittest.TestCase):
         wrong = replace(w, assignments=(replace(w.assignments[0], grant=changed),),
                         reports=(replace(w.reports[0], expected=replace(w.reports[0].expected,
                                                                       grant=changed)),))
+        claimed = replace(cleared.launches[0], reconciled_difference="different exit")
+        with self.assertRaises(Hold):
+            self.send(replace(cleared, window=other, launches=(claimed,)))
         for window in (other, wrong):
             with self.subTest(window=window), self.assertRaises(Hold):
                 self.send(replace(cleared, window=window))
@@ -539,3 +542,28 @@ class CurrentReports(unittest.TestCase):
         self.assertEqual((finished.child, finished.attempt), (502, 2))
         active, = self.briefs[0].active
         self.assertEqual((active.child, active.attempt, active.last_notice), (501, 2, "opaque-id"))
+
+    def test_cancelled_after_answer_requires_explicit_reconciliation_for_exclusion(self):
+        self.check_replaced_exit("finished", "cancelled")
+
+    def test_successful_exit_after_only_progress_cannot_create_a_finished_answer(self):
+        self.check_replaced_exit("partial", "finished")
+
+    def check_replaced_exit(self, last, exit_status):
+        due = self.prepare((501, [last]), (502, ["finished"]), settle=False)
+        self.control("replace", issue=501, revision="new instructions")
+        for assignment, launch, outcome in zip(
+            due.window.assignments, due.launches, (exit_status, "finished")
+        ):
+            self.admission.settle(assignment.grant, native=launch.native, outcome=outcome,
+                                  stopped=True, reconciled=True, cost="unknown", evidence="exit")
+        original, sibling = collect(window=due.window)
+        approved = replace(due, control_version=1, excluded=(original,), exclusions=self.exclusion())
+        with self.assertRaises(Hold):
+            self.send(approved)
+        recorded = replace(due.launches[0], reconciled_difference="verified exit and report")
+        self.assertEqual(self.send(replace(approved, launches=(recorded, due.launches[1]))), "decided")
+        self.assertEqual(self.calls[0][0], (sibling,))
+        self.assertEqual([s.child for s in self.briefs[0].settlements], [502])
+        self.assertEqual(original.outcome, last)
+        self.assertEqual(self.admission.inspect()["attempts"][0]["outcome"], exit_status)
