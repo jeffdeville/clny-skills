@@ -380,13 +380,12 @@ def _project(clearance: Clearance) -> issue_handoff.Window | None:
 def _exit_observations(clearance: Clearance, snapshot: dict,
                        reports: tuple[Return, ...]) -> tuple[Return, ...]:
     """Project immutable settlement facts without exposing private evidence or cost."""
-    excluded = {r.notice for r in clearance.excluded}
     launches = {launch.attempt: launch for launch in clearance.launches}
     by_notice = {r.notice: r for r in reports}
     observations = []
     for assignment in clearance.window.assignments:
         launch = launches[assignment.grant.attempt]
-        if assignment.notices[-1] in excluded or launch.no_final_message is None:
+        if launch.no_final_message is None:
             continue
         last = by_notice[assignment.notices[-1]]
         row = snapshot[assignment.grant.attempt]
@@ -413,6 +412,30 @@ def _exit_observations(clearance: Clearance, snapshot: dict,
             completed=row["settled"],
         ))
     return tuple(observations)
+
+
+def _eligible_exits(clearance: Clearance, saved: dict, reports: tuple[Return, ...],
+                    verified: tuple[Return, ...], with_exits: bool) -> tuple[Return, ...]:
+    """Check earlier exits before filtering, including reports on replaced branches."""
+    existing = {(r["child"], r["attempt"]): r for r in saved.values() if r["ordinal"] == 0}
+    observed = {(r.child, r.attempt): asdict(r) for r in verified}
+    for report in reports:
+        key = report.child, report.attempt
+        if key in existing:
+            _require(observed.get(key) == existing[key])
+    excluded = {(r.child, r.attempt) for r in clearance.excluded}
+    launches = {launch.attempt: launch for launch in clearance.launches}
+    unanswered = {(a.grant.path[-1][0], a.attempt) for a in clearance.window.assignments
+                  if launches[a.grant.attempt].exit_unanswered is not None}
+    eligible = []
+    for item in verified:
+        key = item.child, item.attempt
+        if item.notice in saved:
+            _require(saved[item.notice] == asdict(item))
+        if with_exits and key not in excluded:
+            _require(key in existing or key in unanswered)
+            eligible.append(item)
+    return tuple(eligible)
 
 
 def wake_with_exits(*, admission: Admission, store: ParentReturns,
@@ -455,20 +478,9 @@ def _wake_current(*, with_exits: bool, admission: Admission, store: ParentReturn
         prior_ids = tuple(batch["id"] for batch in context["batches"])
         projected = _project(clearance)
         current_reports = () if projected is None else issue_handoff.collect(window=projected)
-        observations = _exit_observations(clearance, admission_snapshot, reports) if with_exits else ()
         saved = {r["notice"]: r for b in context["batches"] for r in b["returns"]}
-        launches = {launch.attempt: launch for launch in clearance.launches}
-        child_launch = {a.grant.path[-1][0]: launches[a.grant.attempt] for a in window.assignments}
-        for observation in observations:
-            if observation.notice in saved:
-                _require(saved[observation.notice] == asdict(observation))
-            else:
-                _require(child_launch[observation.child].exit_unanswered is not None)
-                _require(not any(r["child"] == observation.child
-                                 and r["attempt"] == observation.attempt
-                                 and (r["ordinal"] == 0 or r["outcome"] in
-                                      ("finished", "failed", "cancelled"))
-                                 for r in saved.values()))
+        verified = _exit_observations(clearance, admission_snapshot, reports)
+        observations = _eligible_exits(clearance, saved, reports, verified, with_exits)
         current_reports += observations
         expected_fresh = tuple(r for r in current_reports if r.notice not in saved)
         answer: Decision | None = None
@@ -480,8 +492,7 @@ def _wake_current(*, with_exits: bool, admission: Admission, store: ParentReturn
             _require(_dump(asdict(live)) == determination)
             _require(live_reports == reports)
             _require(_dump(snapshot) == admission_binding)
-            if with_exits:
-                _require(_exit_observations(live, snapshot, live_reports) == observations)
+            _require(_exit_observations(live, snapshot, live_reports) == verified)
             # A short wait behind another dispatch can age an earlier approval.
             renewed = authorized()
             _require(type(renewed) is Clearance and _dump(asdict(renewed)) == determination)

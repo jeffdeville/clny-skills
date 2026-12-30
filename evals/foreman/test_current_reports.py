@@ -777,6 +777,13 @@ class CurrentReports(unittest.TestCase):
         with self.assertRaises(Hold):
             self.check_exits(replaced)
         current = replace(replaced, previous=self.history("501-1", exit_record.notice))
+        late = reports_due((501, ["stuck", "failed"]), (503, ["finished"]))
+        new_claim = replace(current.launches[0], no_final_message=None, exit_unanswered=None)
+        conflict = replace(current, window=late, launches=(new_claim, current.launches[1]),
+                           excluded=collect(window=late)[:2], exclusions=self.exclusion("501-1", "501-2"))
+        for route in (self.send, self.check_exits):
+            with self.assertRaises(Hold):
+                route(conflict)
         self.assertEqual(self.check_exits(current), "decided")
         self.assertEqual([r.notice for r in self.calls[-1][0]], ["503-1"])
 
