@@ -9,19 +9,34 @@ from pathlib import Path
 from scripts.parent_returns import Decision, Hold, ParentReturns, Return, Scope
 
 
-SCOPE = Scope(project="example/project", run="first", path=(1, 2),
-              mode="research", revision="a")
-FIRST = Return(notice="a", child=3, attempt=1, ordinal=1, evidence="See report A",
-               contrary="Missed one case", cost="unknown", remaining="Check omissions",
-               proposed="Compare both reports", completed="2026-12-29T12:00:00Z")
+SCOPE = Scope(project="example/project", run="first", path=(1, 2), mode="research", revision="a")
+FIRST = Return(
+    revision="a",
+    outcome="stuck",
+    blocker="Missing source",
+    notice="a",
+    child=3,
+    attempt=1,
+    ordinal=1,
+    evidence="See report A",
+    contrary="Missed one case",
+    cost="unknown",
+    remaining="Check omissions",
+    proposed="Compare both reports",
+    completed="2026-12-29T12:00:00Z",
+)
 SECOND = replace(FIRST, notice="b", child=4)
 NEXT = replace(FIRST, notice="c", attempt=2)
 
 
 def combine(fresh, prior):
-    return Decision(action="combine", reason="Both sources miss a case",
-                    notices=tuple(r.notice for r in fresh), obligations="Audit gaps",
-                    follow_up="Ask the lead to check omissions")
+    return Decision(
+        action="combine",
+        reason="Both sources miss a case",
+        notices=tuple(r.notice for r in fresh),
+        obligations="Audit gaps",
+        follow_up="Ask the lead to check omissions",
+    )
 
 
 class ParentTest(unittest.TestCase):
@@ -41,19 +56,20 @@ class ParentTest(unittest.TestCase):
     def accept_pair(self):
         pair = (FIRST, SECOND)
         self.assertEqual(self.store.wake(pair, current=self.current, decide=combine), "decided")
-        row, = self.restart().history()
+        (row,) = self.restart().history()
         self.restart().confirm(row["id"], combine(pair, []), current=self.current)
 
     def test_replay_two_notices_after_one_decision_then_new_attempt(self):
         self.accept_pair()
         for item in (FIRST, SECOND):
-            self.assertEqual(self.restart().wake((item,), current=self.current,
-                                                 decide=self.unexpected), "covered")
+            self.assertEqual(
+                self.restart().wake((item,), current=self.current, decide=self.unexpected), "covered"
+            )
         calls = []
 
         def lead(fresh, prior):
             calls.append(fresh)
-            row, = json.loads(json.dumps(prior))
+            (row,) = json.loads(json.dumps(prior))["batches"]
             self.assertEqual(row["returns"][0]["contrary"], FIRST.contrary)
             self.assertEqual(row["decision"]["obligations"], "Audit gaps")
             for field in ("received", "decided", "confirmed"):
@@ -73,7 +89,7 @@ class ParentTest(unittest.TestCase):
             self.store.wake((FIRST,), current=self.current, decide=interrupted)
         with self.assertRaises(Hold):
             self.restart().wake((FIRST,), current=self.current, decide=self.unexpected)
-        row, = self.restart().history()
+        (row,) = self.restart().history()
         self.assertIsNone(row["decision"])
         self.assertEqual(row["returns"][0]["notice"], "a")
 
@@ -84,7 +100,7 @@ class ParentTest(unittest.TestCase):
 
         with self.assertRaises(Hold):
             self.store.wake((FIRST,), current=lambda: self.current(), decide=pause)
-        row, = self.restart().history()
+        (row,) = self.restart().history()
         actual = combine((FIRST,), [])
         self.assertEqual(row["decision"]["reason"], actual.reason)
         for readback, scope in ((actual, None), (replace(actual, reason="other"), SCOPE)):
@@ -94,26 +110,31 @@ class ParentTest(unittest.TestCase):
             self.restart().wake((SECOND,), current=lambda: SCOPE, decide=self.unexpected)
         for _ in range(2):
             self.restart().confirm(row["id"], actual, current=lambda: SCOPE)
-        self.assertEqual(self.restart().wake((SECOND,), current=lambda: SCOPE,
-                                             decide=combine), "decided")
+        self.assertEqual(
+            self.restart().wake((SECOND,), current=lambda: SCOPE, decide=combine), "decided"
+        )
 
     def test_reject_conflicts_even_if_mixed_with_new_work(self):
         self.accept_pair()
-        for bad in (replace(FIRST, notice="new"), replace(FIRST, ordinal=2),
-                    replace(FIRST, remaining="changed"), replace(NEXT, child=1)):
+        for bad in (
+            replace(FIRST, notice="new"),
+            replace(FIRST, ordinal=2),
+            replace(FIRST, remaining="changed"),
+            replace(NEXT, child=1),
+        ):
             with self.subTest(bad=bad), self.assertRaises(Hold):
                 self.restart().wake((NEXT, bad), current=self.current, decide=self.unexpected)
         self.assertEqual(len(self.store.history()), 1)
 
     def test_incomplete_response_cannot_consume_a_batch(self):
         with self.assertRaises(Hold):
-            self.store.wake((FIRST, SECOND), current=self.current,
-                            decide=lambda *_: combine((FIRST,), []))
+            self.store.wake(
+                (FIRST, SECOND), current=self.current, decide=lambda *_: combine((FIRST,), [])
+            )
         self.assertIsNone(self.restart().history()[0]["decision"])
 
     def test_wrong_scope_or_pause_cannot_start_work(self):
-        for scope in (None, replace(SCOPE, revision="b"),
-                      replace(SCOPE, mode="implementation")):
+        for scope in (None, replace(SCOPE, revision="b"), replace(SCOPE, mode="implementation")):
             with self.subTest(scope=scope), self.assertRaises(Hold):
                 self.store.wake((FIRST,), current=lambda: scope, decide=self.unexpected)
         self.assertEqual(self.store.history(), [])
@@ -129,9 +150,12 @@ class ParentTest(unittest.TestCase):
         self.assertFalse(missing.exists())
 
     def test_reject_malformed_records_before_a_callback(self):
-        for record, changes in ((NEXT, dict(attempt=True)), (NEXT, dict(cost=" ")),
-                                (SCOPE, dict(path=(1, True))),
-                                (combine((FIRST,), []), dict(notices=("a", "a")))):
+        for record, changes in (
+            (NEXT, dict(attempt=True)),
+            (NEXT, dict(cost=" ")),
+            (SCOPE, dict(path=(1, True))),
+            (combine((FIRST,), []), dict(notices=("a", "a"))),
+        ):
             with self.subTest(record=record), self.assertRaises(Hold):
                 replace(record, **changes)
 
@@ -141,4 +165,142 @@ class ParentTest(unittest.TestCase):
 
         with self.assertRaises(Hold):
             self.store.wake((FIRST,), current=active, decide=self.unexpected)
-        self.assertEqual(self.restart().history()[0]["status"], "reserved")
+        (row,) = self.restart().history()
+        self.assertEqual(row["status"], "not_started")
+        answer = replace(combine((FIRST,), []), action="escalate", reason="Paused")
+        with self.assertRaises(Hold):
+            self.restart().resolve(
+                row["id"], answer, current=self.current, evidence="No provider call", basis="recovered"
+            )
+        self.restart().resolve(
+            row["id"],
+            answer,
+            current=self.current,
+            evidence="Verified stop before call",
+            basis="supervisor",
+        )
+        self.restart().confirm(row["id"], answer, current=self.current)
+        self.assertEqual(self.restart().wake((NEXT,), current=self.current, decide=combine), "decided")
+
+    def test_handover_keeps_answered_notices_and_fences_old_handle(self):
+        self.accept_pair()
+        scope = replace(SCOPE, revision="b", mode="implementation")
+        current = lambda: scope
+        self.store.handover(
+            scope, current=current, evidence="Review complete", obligations="Carry audit gaps"
+        )
+        reopened = ParentReturns(self.path, scope)
+        fresh = replace(NEXT, revision="b", outcome="stuck", blocker="Missing approval")
+        calls = []
+
+        def lead(items, prior):
+            calls.append(items)
+            self.assertEqual(prior["batches"][0]["decision"]["obligations"], "Audit gaps")
+            self.assertEqual(prior["handovers"][-1]["obligations"], "Carry audit gaps")
+            self.assertEqual(items[0].blocker, "Missing approval")
+            return combine(items, prior)
+
+        with self.assertRaises(Hold):
+            self.store.wake((fresh,), current=self.current, decide=self.unexpected)
+        self.assertEqual(
+            reopened.wake((FIRST, SECOND), current=current, decide=self.unexpected), "covered"
+        )
+        self.assertEqual(reopened.wake((SECOND, fresh, FIRST), current=current, decide=lead), "decided")
+        self.assertEqual(calls, [(fresh,)])
+        self.assertEqual(reopened.history()[-1]["returns"][0]["blocker"], "Missing approval")
+
+    def test_supervisor_resolves_abandoned_reservation_under_new_mandate(self):
+        def interrupted(fresh, prior):
+            raise TimeoutError("Caller exited")
+
+        with self.assertRaises(TimeoutError):
+            self.store.wake((FIRST,), current=self.current, decide=interrupted)
+        (row,) = self.restart().history()
+        scope = replace(SCOPE, revision="b", mode="implementation")
+        current = lambda: scope
+        evidence = "Synchronous caller exited. No old caller remains active"
+        self.store.handover(
+            scope, current=current, evidence=evidence, obligations="Recover reserved work"
+        )
+        reopened = ParentReturns(self.path, scope)
+        with self.assertRaises(Hold):
+            reopened.wake((FIRST,), current=current, decide=self.unexpected)
+        decision = combine((FIRST,), {})
+        reopened.resolve(row["id"], decision, current=current, evidence=evidence, basis="supervisor")
+        (recorded,) = reopened.history()
+        self.assertEqual((recorded["revision"], recorded["deciding_revision"]), ("a", "b"))
+        self.assertEqual((recorded["basis"], recorded["evidence"]), ("supervisor", evidence))
+        with self.assertRaises(Hold):
+            reopened.resolve(
+                row["id"],
+                replace(decision, reason="Conflicting ruling"),
+                current=current,
+                evidence=evidence,
+                basis="supervisor",
+            )
+        reopened.resolve(row["id"], decision, current=current, evidence=evidence, basis="supervisor")
+        self.assertEqual(reopened.history(), [recorded])
+        reopened.confirm(row["id"], decision, current=current)
+        self.assertEqual(reopened.wake((FIRST,), current=current, decide=self.unexpected), "covered")
+
+    def test_zero_batch_handover_rejects_unseen_stale_without_losing_obligations(self):
+        scope = replace(SCOPE, revision="b")
+        current = lambda: scope
+        self.store.handover(
+            scope,
+            current=current,
+            evidence="Mandate changed before delivery",
+            obligations="Check missing inputs",
+        )
+        reopened = ParentReturns(self.path, scope)
+        fresh = replace(NEXT, revision="b", outcome="finished", blocker="none")
+        with self.assertRaises(Hold):
+            reopened.wake((FIRST, fresh), current=current, decide=self.unexpected)
+        self.assertEqual(reopened.history(), [])
+        calls = []
+
+        def lead(items, prior):
+            calls.append(items)
+            self.assertEqual(prior["batches"], [])
+            self.assertEqual(len(prior["handovers"]), 2)
+            self.assertEqual(prior["handovers"][-1]["obligations"], "Check missing inputs")
+            return combine(items, prior)
+
+        self.assertEqual(reopened.wake((fresh,), current=current, decide=lead), "decided")
+        self.assertEqual(calls, [(fresh,)])
+        self.assertEqual(len(reopened.history()), 1)
+
+    def test_hand_over_with_unconfirmed_answer_and_confirm_as_history(self):
+        self.store.wake((FIRST,), current=self.current, decide=combine)
+        (row,) = self.store.history()
+        scope = replace(SCOPE, revision="b")
+        current = lambda: scope
+        self.store.handover(scope, current=current, evidence="Changed plan", obligations="Audit")
+        replacement = ParentReturns(self.path, scope)
+        replacement.confirm(row["id"], combine((FIRST,), {}), current=current)
+        (recorded,) = replacement.history()
+        self.assertEqual((recorded["deciding_revision"], recorded["confirming_revision"]), ("a", "b"))
+        with self.assertRaises(Hold):
+            replacement.handover(SCOPE, current=self.current, evidence="Reused", obligations="Audit")
+
+    def test_late_answer_cannot_override_the_replacement_lead(self):
+        scope = replace(SCOPE, revision="b")
+        current = lambda: scope
+
+        def late(fresh, prior):
+            self.store.handover(
+                scope, current=current, evidence="New owner decision", obligations="Audit"
+            )
+            return combine(fresh, prior)
+
+        with self.assertRaises(Hold):
+            self.store.wake((FIRST,), current=self.current, decide=late)
+        replacement = ParentReturns(self.path, scope)
+        (row,) = replacement.history()
+        self.assertEqual(row["status"], "reserved")
+        answer = combine((FIRST,), {})
+        replacement.resolve(
+            row["id"], answer, current=current, evidence="Verified original reply", basis="recovered"
+        )
+        replacement.confirm(row["id"], answer, current=current)
+        self.assertEqual(replacement.history()[0]["deciding_revision"], "a")
