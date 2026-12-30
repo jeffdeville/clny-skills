@@ -66,6 +66,7 @@ class Launch:
     no_final_message: str | None = None
     active_evidence: str | None = None
     reconciled_difference: str | None = None
+    reuse_after_release: str | None = None
 
     def __post_init__(self) -> None:
         for value in (self.attempt, self.sender, self.native):
@@ -75,6 +76,9 @@ class Launch:
         if self.active_evidence is not None:
             _text(self.active_evidence)
             _require(self.no_final_message is None)
+        if self.reuse_after_release is not None:
+            _text(self.reuse_after_release)
+            _require(self.reconciled_difference is None)
         if self.reconciled_difference is not None:
             _text(self.reconciled_difference)
             _require(self.no_final_message is None and self.active_evidence is None)
@@ -277,7 +281,9 @@ def _inspect(admission: Admission, clearance: Clearance,
         _check_outcome(row, launch, last, events.get(("launched", grant.attempt)),
                        events.get(("settled", grant.attempt)))
         # Current staleness may differ from staleness at settlement.
-        if row["stale"]:
+        if launch.reuse_after_release is not None:
+            _require(row["stale"] and row["prior_generation_only"] is True)
+        elif row["stale"]:
             stale_notices.update(assignment.notices)
     excluded = tuple(item for item in reports if item.notice in stale_notices)
     _require(clearance.excluded == excluded)

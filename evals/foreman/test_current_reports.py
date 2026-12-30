@@ -130,6 +130,61 @@ class CurrentReports(unittest.TestCase):
         self.assertEqual(self.calls, [])
         self.assertEqual(self.store.history(), [])
 
+    def test_release_can_reuse_unchanged_evidence_but_never_a_replaced_branch(self):
+        original = self.prepare((501, ["finished"]), (502, ["finished"]))
+        first, second = original.launches
+        reuse = replace(second, reuse_after_release="independent permission for 502")
+        with self.assertRaises(Hold):
+            self.send(replace(original, launches=(first, reuse)))
+        self.control("pause")
+        self.control("replace", issue=501, revision="other")
+        checked = replace(original, launches=(first, reuse), control_version=2,
+                          exclusions=self.exclusion(), excluded=collect(window=original.window)[:1])
+        with self.assertRaises(Hold):
+            self.send(checked)
+        self.control("release")
+        checked = replace(checked, control_version=3, evidence="reviewed after release")
+        invalid = replace(first, reuse_after_release="path changed")
+        with self.assertRaises(Hold):
+            self.send(replace(checked, launches=(invalid, reuse), exclusions=(), excluded=()))
+        with self.assertRaises(Hold):
+            self.send(checked, authorized=lambda: replace(checked, launches=original.launches))
+        self.assertEqual(self.calls, [])
+        before = self.admission.inspect()
+        self.assertTrue(all(row["stale"] for row in before["attempts"]))
+        self.assertEqual(self.send(checked), "decided")
+        self.confirm()
+        self.admission = Admission(self.directory, **self.config)
+        self.store = ParentReturns(self.path, SCOPE)
+        replay = replace(checked, previous=self.history(), history=history_ref(self.store))
+        self.assertEqual(self.send(replay), "covered")
+        self.assertEqual(self.admission.inspect(), before)
+        self.assertEqual([c[0] for c in self.calls], [collect(window=original.window)[1:]])
+
+    def test_second_pause_interrupts_reuse_of_work_completed_during_first_pause(self):
+        initial = self.prepare((501, ["finished"]), settle=False)
+        self.control("pause")
+        launch, = initial.launches
+        self.admission.settle(initial.window.assignments[0].grant, native=launch.native,
+                              outcome="finished", stopped=True, reconciled=True,
+                              cost="unknown", evidence="finished during pause")
+        self.control("release")
+        checked = replace(initial, control_version=2,
+                          launches=(replace(launch, reuse_after_release="new clearance"),))
+
+        def paused(fresh, brief):
+            answer = self.lead(fresh, brief)
+            self.control("pause")
+            return answer
+
+        with self.assertRaises(Hold):
+            self.send(checked, decide=paused)
+        self.control("release")
+        with self.assertRaises(Hold):
+            self.send(checked)
+        self.assertEqual(self.store.history()[0]["status"], "reserved")
+        self.assertEqual(len(self.calls), 1)
+
     def test_unconfirmed_launch_and_crossed_native_identity_hold(self):
         waiting = self.prepare((501, ["finished"]), settle=False)
         with self.assertRaises(Hold):
@@ -341,6 +396,35 @@ class CurrentReports(unittest.TestCase):
                                   stopped=True, reconciled=True, cost="unknown", evidence="exit")
         verified = replace(first, no_final_message="reconciled worker output and journal")
         return replace(original, launches=(verified, second))
+
+    def test_only_message_from_replaced_worker_arrived_at_the_former_inbox(self):
+        cleared = self.silent_end("partial", "cancelled")
+        w = cleared.window
+        old, current = w.assignments
+        with self.assertRaises(Hold):
+            replace(old, prior_recipients=("former", "another"))
+        prior = replace(old, prior_recipients=("former",))
+        first, second = w.deliveries
+        due = replace(w, assignments=(prior, current),
+                      deliveries=(replace(first, recipient="former"), second))
+        reports = collect(window=due)
+        with self.assertRaises(Hold):
+            self.send(replace(cleared, window=due, unused_prior=("501-1",)))
+        self.control("replace", issue=501, revision="new question")
+        checked = replace(cleared, window=due, control_version=1, excluded=reports[:1],
+                          exclusions=self.exclusion(), evidence="no previous use or effect")
+        with self.assertRaises(Hold):
+            self.send(checked)
+        self.assertEqual(self.store.history(), [])
+        approved = replace(checked, unused_prior=("501-1",))
+        self.assertEqual(self.send(approved), "decided")
+        self.confirm()
+        self.store = ParentReturns(self.path, SCOPE)
+        self.admission = Admission(self.directory, **self.config)
+        again = replace(approved, previous=self.history(), history=history_ref(self.store))
+        self.assertEqual(self.send(again), "covered")
+        self.assertEqual([call[0] for call in self.calls], [reports[1:]])
+        self.assertEqual(self.briefs[0].exclusions, checked.exclusions)
 
     def test_cancelled_after_progress_preserves_partial_receipt_and_releases_sibling(self):
         cleared = self.silent_end("partial", "cancelled")

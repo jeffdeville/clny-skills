@@ -385,12 +385,19 @@ class Admission:
                 dict(seq=r["seq"], observed=r["observed"], **json.loads(r["facts"]))
                 for r in db.execute("SELECT * FROM events ORDER BY seq")
             ]
+            pins = dict(db.execute("SELECT issue,revision FROM pins").fetchall())
             attempts = []
             for row in db.execute("SELECT * FROM attempts ORDER BY reserved,attempt"):
                 item = dict(row)
                 item["grant"] = json.loads(item.pop("grant_json"))
                 item["stale"] = bool(item["stale"]) or self._stale(
                     db, item["grant"]["path"], item["generation"]
+                )
+                # Distinguish a pause from a changed path for evidence review.
+                # No observation here renews a reservation or a launch grant.
+                item["prior_generation_only"] = (
+                    item["stale"] and item["generation"] < scope["generation"]
+                    and all(pins.get(i) == rev for i, rev in item["grant"]["path"])
                 )
                 attempts.append(item)
             return dict(
