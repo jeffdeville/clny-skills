@@ -1,0 +1,67 @@
+{
+  "repository": "jeffdeville/clny-skills",
+  "app_id": 6464618,
+  "map": "docs/engineering/README.md",
+  "roles": [
+    {
+      "role": "Review integrity",
+      "reason": "Review records influence who can approve a change.",
+      "question": "Can an unrelated, stale or partial observation make a missing review look complete?",
+      "paths": [
+        ".clny/review-roles.json",
+        "scripts/review_roles.py",
+        "scripts/github_reviews.py",
+        "scripts/compare_review.py",
+        "scripts/specialist_brief.py",
+        "scripts/history_coverage.py",
+        ".github/workflows/review-activity.yml",
+        "docs/engineering/github-reviews.md",
+        "docs/engineering/specialist-briefs.md",
+        "docs/engineering/review-comparison.md"
+      ],
+      "guides": [
+        "docs/engineering/review-comparison.md",
+        "docs/engineering/github-reviews.md",
+        "docs/engineering/specialist-briefs.md",
+        "skills/clny-configure/references/guides/architecture/guide.md"
+      ]
+    },
+    {
+      "role": "Behavior and tests",
+      "reason": "Users rely on the result reported by the command or workflow.",
+      "question": "What real change or failure could these tests miss, and what will the caller see?",
+      "paths": [
+        "scripts/",
+        "evals/",
+        ".clny/",
+        ".github/workflows/",
+        "skills/",
+        "docs/engineering/"
+      ],
+      "guides": [
+        "evals/README.md",
+        "skills/clny-configure/references/guides/behavior-verification/guide.md",
+        "skills/clny-configure/references/guides/python/guide.md",
+        "skills/clny-configure/references/guides/naming/guide.md"
+      ]
+    },
+    {
+      "role": "Installation and release",
+      "reason": "Users install a versioned suite and may need to migrate.",
+      "question": "Can a user identify what changed, install it and recover an existing project?",
+      "paths": [
+        ".github/workflows/release.yml",
+        "skills/clny-configure/migrations/",
+        "skills/clny-configure/references/changelog.md",
+        "scripts/release_suite.py",
+        "README.md",
+        "CONTRIBUTING.md"
+      ],
+      "guides": [
+        "README.md",
+        "CONTRIBUTING.md",
+        "docs/merger-migration.md"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+# Which reviews are missing?
+
+A pull request can have an approval and still lack a security review. The [GitHub report](github-reviews.md) shows submitted reviews. The [role reader](../../scripts/review_roles.py) starts with the roles the project expects, so a missing check has its own row.
+
+Run the reader locally from the root of a clean, trusted checkout. You need the Git objects for both commits, Python 3.10 or later and a signed-in GitHub CLI. Use the supervisor’s current private round file outside the repository.
+
+```sh
+uv run --no-project python -m scripts.review_roles "$CURRENT_ROUND"
+```
+
+| Result | What to do |
+| --- | --- |
+| No matching check or queued | Check the supervisor’s records before retrying. GitHub cannot say whether someone sent the request. |
+| Request sent | The App reports dispatch. Wait for the result or check the worker. |
+| Changes requested | The reviewer returned findings. Resolve them and review the changed comparison. |
+| Favorable review | Verify the actual reviewer, [comparison](review-comparison.md) and open conversations. |
+| Other result | Investigate the failure, cancellation or incomplete assignment. Dispatch is unconfirmed here. |
+
+Exit 0 means every expected role has a favorable report with no scope warnings. Exit 1 means at least one role or scope needs attention. Exit 2 means no reliable report. **None grants permission to merge.** The reader makes no GitHub writes, starts no agents and cannot verify the App’s account of events.
+
+## How the supervisor prepares a round
+
+1. Verify the current public GitHub PR, project agreement and target tip. This version supports open PRs against main with the base included in the proposed history. Use the [project policy](../../.clny/review-roles.json) already on that base. Each role uses the [specialist brief](specialist-briefs.md) selectors and guides. The independent provider duty always applies. Review overlaps, gaps, changed guides and new risks before dispatch. A proposed policy cannot select its own reviewers.
+2. Under one supervisor, save an immutable private round and atomically update the current record before posting checks. The seven fields are `repository` (owner/repo), `number` (PR number), `target` (main), `base` and `head` (full commit IDs), `criteria` (the [criteria digest](review-comparison.md)) and `round` (positive integer). A retry increments the round for **all** roles. This can repeat work. Never infer the latest round from visible checks. Stop if the current record is missing or uncertain.
+3. Add `--json` for private briefs and each role’s generated `queued` payload. The approved App publisher uses just that payload to create a check. Confirm each check by reading it back before sending the assignment. Reconcile uncertain writes by the generated ID before retrying. Preserve private dispatch receipts and record shared work once.
+4. Only after confirming dispatch, update that check to `in_progress`. The App reports a returned favorable verdict as `success` and a returned request for changes as `action_required`. Both attest that dispatch occurred. Use a separate failure or cancellation conclusion if the worker did not return a verdict. Retain the actual provider evidence separately. The reader checks the project’s App ID, check name, head and assignment ID twice. It trusts the supervisor for current criteria and round. Recheck if anything changes.
+
+The [tests](../../evals/foreman/test_review_roles.py) cover stale approvals, partial results and an attempt to change the selection in a PR.
