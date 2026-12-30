@@ -123,7 +123,16 @@ class Exclusion:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ActiveAssignment:
+    child: int
+    attempt: int
+    last_notice: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class Settlement:
+    child: int
+    attempt: int
     last_notice: str
     outcome: str
 
@@ -135,7 +144,7 @@ class LeadBrief:
     previous: tuple[EarlierDecision, ...]
     handovers: tuple[str, ...]
     settlements: tuple[Settlement, ...]
-    active: tuple[str, ...]
+    active: tuple[ActiveAssignment, ...]
     exclusions: tuple[Exclusion, ...]
 
 
@@ -378,13 +387,17 @@ def wake_current(*, admission: Admission, store: ParentReturns,
             _require(fresh == expected_fresh and bool(fresh))
             # Only fresh current bodies cross the lead boundary.
             settlements = tuple(
-                Settlement(last_notice=a.notices[-1],
+                Settlement(child=a.grant.path[-1][0], attempt=a.attempt, last_notice=a.notices[-1],
                            outcome=admission_snapshot[a.grant.attempt]["outcome"])
                 for a in projected.assignments
                 if admission_snapshot[a.grant.attempt]["settled"] is not None
             )
-            active = tuple(a.notices[-1] for a in window.assignments
-                           if admission_snapshot[a.grant.attempt]["settled"] is None)
+            active = tuple(
+                ActiveAssignment(child=a.grant.path[-1][0], attempt=a.attempt,
+                                 last_notice=a.notices[-1])
+                for a in window.assignments
+                if admission_snapshot[a.grant.attempt]["settled"] is None
+            )
             brief = LeadBrief(scope=window.scope, obligations=window.obligations,
                               previous=clearance.previous, handovers=clearance.handovers,
                               settlements=settlements, active=active,

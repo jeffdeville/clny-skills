@@ -416,7 +416,7 @@ class CurrentReports(unittest.TestCase):
         launch = pending.launches[0]
         live = replace(launch, active_evidence="verified active worker")
         self.assertEqual(self.send(replace(pending, launches=(live,))), "decided")
-        self.assertEqual(self.briefs[0].active, ("501-1",))
+        self.assertEqual([a.last_notice for a in self.briefs[0].active], ["501-1"])
         self.assertEqual(self.briefs[0].settlements, ())
         self.confirm()
         self.store = ParentReturns(self.path, SCOPE)
@@ -441,7 +441,7 @@ class CurrentReports(unittest.TestCase):
                           exclusions=self.exclusion(), excluded=collect(window=ongoing.window)[:1],
                           control_version=1)
         self.assertEqual(self.send(checked), "decided")
-        self.assertEqual(self.briefs[0].active, ("501-1",))
+        self.assertEqual([a.last_notice for a in self.briefs[0].active], ["501-1"])
         self.assertEqual(self.calls[0][0][0].child, 502)
         self.assertEqual(len(self.calls[0][0]), 1)
         self.assertIsNone(self.admission.inspect()["attempts"][0]["settled"])
@@ -510,3 +510,32 @@ class CurrentReports(unittest.TestCase):
         self.assertEqual(self.send(after), "covered")
         self.assertEqual(self.store.history()[0]["basis"], "recovered")
         self.assertEqual(len(self.calls), 1)
+
+    def test_cancellation_of_covered_progress_names_the_issue_with_an_opaque_notice(self):
+        def opaque(window):
+            patch = dict(notice="opaque-id")
+            assignment = replace(window.assignments[0], notices=("opaque-id",))
+            return replace(window, assignments=(assignment,) + window.assignments[1:],
+                           reports=(replace(window.reports[0], **patch),) + window.reports[1:],
+                           deliveries=(replace(window.deliveries[0], **patch),) + window.deliveries[1:])
+
+        first = self.prepare((501, ["partial"]), settle=False)
+        launch = first.launches[0]
+        live = replace(launch, active_evidence="verified live")
+        self.send(replace(first, window=opaque(first.window), launches=(live,)))
+        self.confirm()
+        self.admission.settle(first.window.assignments[0].grant, native=launch.native,
+                              outcome="cancelled", stopped=True, reconciled=True,
+                              cost="unknown", evidence="verified cancellation")
+        sibling = self.prepare((502, ["finished"]))
+        combined = opaque(reports_due((501, ["partial"]), (502, ["finished"])))
+        silent = replace(launch, no_final_message="verified no terminal message")
+        approval = replace(sibling, window=combined, launches=(silent, sibling.launches[0]))
+        self.assertEqual(self.send(approval), "decided")
+        self.assertEqual([r.child for r in self.calls[-1][0]], [502])
+        cancelled, finished = self.briefs[-1].settlements
+        self.assertEqual((cancelled.last_notice, cancelled.outcome), ("opaque-id", "cancelled"))
+        self.assertEqual((cancelled.child, cancelled.attempt), (501, 2))
+        self.assertEqual((finished.child, finished.attempt), (502, 2))
+        active, = self.briefs[0].active
+        self.assertEqual((active.child, active.attempt, active.last_notice), (501, 2, "opaque-id"))
