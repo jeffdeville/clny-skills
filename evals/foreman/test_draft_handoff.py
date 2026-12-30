@@ -1,5 +1,6 @@
 """Local effect-counting examples; these do not establish live Brood behavior."""
 
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 import sqlite3
@@ -60,7 +61,7 @@ class LocalAdapter:
         return 'untrusted acknowledgement'
 
 
-class DraftHandoffTests(unittest.TestCase):
+class DraftFixture(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -86,6 +87,8 @@ class DraftHandoffTests(unittest.TestCase):
         return handoff_draft(directory=self.directory, checkout=self.checkout,
                              plan=plan or self.plan, adapter=self.adapter)
 
+
+class DraftHandoffTests(DraftFixture):
     def assert_required_role_receipts(self, result, *, settled=False):
         independent = Request(
             pr=17, plan=self.plan,
@@ -219,7 +222,7 @@ class DraftHandoffTests(unittest.TestCase):
 
     def test_changed_comparison_or_round_holds_and_preserves_records(self):
         self.run_handoff()
-        with sqlite3.connect(self.database) as db:
+        with closing(sqlite3.connect(self.database)) as db:
             before = db.execute('SELECT * FROM requests ORDER BY identity').fetchall()
         for changed in (
             replace(self.plan, comparison=replace(self.plan.comparison, base='1' * 40)),
@@ -229,7 +232,7 @@ class DraftHandoffTests(unittest.TestCase):
             self.adapter.approved = changed
             with self.assertRaises(Hold):
                 self.run_handoff(changed)
-        with sqlite3.connect(self.database) as db:
+        with closing(sqlite3.connect(self.database)) as db:
             self.assertEqual(before, db.execute('SELECT * FROM requests ORDER BY identity').fetchall())
         self.assertEqual(self.adapter.creates, 1)
         self.assertEqual(len(self.adapter.launches), 2)
@@ -382,6 +385,255 @@ class DraftHandoffTests(unittest.TestCase):
     def test_noncanonical_provider_cannot_disguise_same_provider_review(self):
         with self.assertRaises(Hold):
             replace(self.plan.roster[0], provider='openai ')
+
+
+class RecheckTests(DraftFixture):
+    """The same supervisor may approve a new comparison after reconciling the old one."""
+
+    def setUp(self):
+        super().setUp()
+        self.first = self.run_handoff()
+        self.first_ids = self.adapter.launches.copy()
+        self.corrected = replace(
+            self.plan, round=2, adopt_pr=17,
+            comparison=replace(self.plan.comparison, head='1' * 40, diff_sha256='2' * 64),
+            roster=(replace(self.plan.roster[1], name='tests'), self.plan.roster[0]))
+        self.approve(self.plan, self.corrected)
+        self.old = tuple(self.adapter.receipts)
+
+    def approve(self, previous, plan):
+        self.adapter.approved = plan
+        self.adapter.drafts = (replace(self.adapter.drafts[0], comparison=plan.comparison),)
+        self.adapter.receipts = [replace(r, settled=True) for r in self.adapter.receipts]
+        self.adapter.authorize_recheck = lambda a, b, evidence: (
+            (a, b, evidence) == (previous, plan, 'f' * 64))
+
+    def recheck(self, previous=None, plan=None, evidence='f' * 64):
+        from scripts.draft_handoff import recheck_draft
+        return recheck_draft(directory=self.directory, checkout=self.checkout,
+                             previous=previous or self.plan, plan=plan or self.corrected,
+                             evidence=evidence, adapter=self.adapter)
+
+    def requests(self, plan):
+        return [Request(pr=17, plan=plan, role=r).identity for r in plan.roster]
+
+    def test_lost_first_recheck_reply_recovers_only_new_roles_on_original_pr(self):
+        self.adapter.lose_launch = True
+        with self.assertRaises(Hold):
+            self.recheck()
+        current = self.requests(self.corrected)
+        self.assertEqual(self.adapter.launches, self.first_ids + current[:1])
+        self.adapter.lose_launch = False
+        result = self.recheck()
+        self.assertEqual(result.pr, self.first.pr)
+        self.assertEqual(result.receipts, (
+            Receipt(identity=current[0], native='worker-3'),
+            Receipt(identity=current[1], native='worker-4')))
+        self.assertEqual(self.recheck(), result)
+        self.assertEqual(tuple(self.adapter.receipts[:2]), self.old)
+        self.assertEqual(self.adapter.launches, self.first_ids + current)
+        self.assertEqual(self.adapter.creates, 1)
+        with closing(sqlite3.connect(self.database)) as db:
+            self.assertNotEqual(db.execute('SELECT version FROM scope').fetchone(), (1,))
+            self.assertEqual(dict(db.execute('SELECT identity,native FROM requests')),
+                             {r.identity: r.native for r in self.adapter.receipts})
+
+    def test_prior_inventory_must_be_complete_unique_settled_and_bound(self):
+        first, second = self.old
+        for receipts in ([first], [first, first], [first, second, second],
+                         [replace(first, settled=False), second],
+                         [replace(first, native='unexpected'), second],
+                         [first, replace(second, native=first.native)]):
+            with self.subTest(receipts=receipts), self.assertRaises(Hold):
+                self.adapter.receipts = receipts
+                self.recheck()
+        self.assertEqual(self.adapter.launches, self.first_ids)
+        self.adapter.receipts = list(self.old)
+        self.assertEqual(self.recheck().pr, 17)
+
+    def test_new_author_cannot_replace_the_previous_author_in_the_provider_check(self):
+        # A supervisor accidentally listed only the author of the correction.
+        roles = (self.corrected.roster[0], replace(self.corrected.roster[1], provider='openai'))
+        incomplete = replace(self.corrected, authors=('anthropic',), roster=roles)
+        self.approve(self.plan, incomplete)
+        with self.assertRaises(Hold):
+            self.recheck(plan=incomplete)
+        self.assertEqual(self.adapter.launches, self.first_ids)
+        roles = (roles[0], replace(roles[1], provider='third'))
+        complete = replace(incomplete, authors=('openai', 'anthropic'), roster=roles)
+        self.approve(self.plan, complete)
+        self.assertEqual(self.recheck(plan=complete).pr, 17)
+        self.assertEqual(self.adapter.launches, self.first_ids + self.requests(complete))
+
+    def test_rename_revert_skip_and_wrong_pr_cannot_reopen_work(self):
+        for change in [dict(comparison=self.plan.comparison), dict(round=3),
+                       dict(adopt_pr=None), dict(adopt_pr=18), dict(branch='other')]:
+            invalid = replace(self.corrected, **change)
+            self.approve(self.plan, invalid)
+            with self.subTest(change=change), self.assertRaises(Hold):
+                self.recheck(plan=invalid)
+        self.assertEqual(self.adapter.launches, self.first_ids)
+        self.approve(self.plan, self.corrected)
+        self.recheck()
+        reverted = replace(self.corrected, round=3, comparison=self.plan.comparison)
+        self.approve(self.corrected, reverted)
+        with self.assertRaises(Hold):
+            self.recheck(self.corrected, reverted)
+        self.assertEqual(self.adapter.launches, self.first_ids + self.requests(self.corrected))
+        self.assertEqual(self.adapter.creates, 1)
+
+    def test_history_loss_in_third_round_and_old_transition_replay_hold(self):
+        self.recheck()
+        third = replace(self.corrected, round=3, comparison=replace(
+            self.corrected.comparison, base='3' * 40, criteria_sha256='4' * 64))
+        self.approve(self.corrected, third)
+        result = self.recheck(self.corrected, third)
+        self.assertEqual([r.identity for r in result.receipts], self.requests(third))
+        removed = self.adapter.receipts.pop(0)
+        with self.assertRaises(Hold):
+            self.recheck(self.corrected, third)
+        self.adapter.receipts.insert(0, removed)
+        self.approve(self.plan, self.corrected)
+        with self.assertRaises(Hold):
+            self.recheck()
+        self.assertEqual(self.adapter.launches, self.first_ids + self.requests(
+            self.corrected) + self.requests(third))
+
+    def test_no_bypass_on_partial_recheck_or_changed_evidence(self):
+        self.adapter.lose_launch = True
+        with self.assertRaises(Hold):
+            self.recheck()
+        self.adapter.lose_launch = False
+        self.adapter.authorize_recheck = lambda *args: True
+        with self.assertRaises(Hold):
+            self.run_handoff(self.corrected)
+        with self.assertRaises(Hold):
+            self.recheck(evidence='1' * 64)
+        self.adapter.receipts.pop(0)
+        with self.assertRaises(Hold):
+            self.recheck()
+        self.assertEqual(self.adapter.launches, self.first_ids + self.requests(self.corrected)[:1])
+
+    def test_unacknowledged_new_claim_without_receipt_is_never_resent(self):
+        self.adapter.omit_receipt = True
+        with self.assertRaises(Hold):
+            self.recheck()
+        self.adapter.omit_receipt = False
+        with self.assertRaises(Hold):
+            self.recheck()
+        self.assertEqual(self.adapter.launches, self.first_ids + self.requests(self.corrected)[:1])
+
+    def test_withdrawal_during_inventory_blocks_next_effect_and_final_return(self):
+        original = self.adapter.verified_receipts
+
+        def withdraw(plan, pr):
+            self.adapter.authorize_recheck = lambda *args: False
+            return original(plan, pr)
+
+        self.adapter.verified_receipts = withdraw
+        with self.assertRaises(Hold):
+            self.recheck()
+        self.assertEqual(self.adapter.launches, self.first_ids)
+        self.adapter.verified_receipts = original
+        self.approve(self.plan, self.corrected)
+        self.recheck()
+        self.adapter.verified_receipts = withdraw
+        with self.assertRaises(Hold):
+            self.recheck()
+        self.assertEqual(self.adapter.launches, self.first_ids + self.requests(self.corrected))
+
+    def test_two_supervisors_cannot_launch_the_same_recheck(self):
+        started = threading.Event()
+        resume = threading.Event()
+        results = []
+
+        def pause():
+            started.set()
+            if not resume.wait(5):
+                raise TimeoutError
+
+        def first():
+            try:
+                results.append(self.recheck())
+            except Exception as error:
+                results.append(error)
+
+        self.adapter.after_launch = pause
+        worker = threading.Thread(target=first)
+        worker.start()
+        try:
+            self.assertTrue(started.wait(5))
+            with self.assertRaises(Hold):
+                self.recheck()
+        finally:
+            resume.set()
+            worker.join(5)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0], self.recheck())
+        self.assertEqual(self.adapter.launches, self.first_ids + self.requests(self.corrected))
+
+    def test_failed_activation_keeps_original_store_usable(self):
+        with closing(sqlite3.connect(self.database)) as db:
+            db.execute("CREATE TRIGGER refuse_upgrade BEFORE UPDATE ON scope "
+                       "BEGIN SELECT RAISE(ABORT, 'interrupted'); END")
+        with self.assertRaises(Hold):
+            self.recheck()
+        with closing(sqlite3.connect(self.database)) as db:
+            self.assertEqual(db.execute('SELECT version FROM scope').fetchall(), [(1,)])
+            self.assertIsNone(db.execute(
+                "SELECT name FROM sqlite_master WHERE name='rounds'").fetchone())
+            db.execute('DROP TRIGGER refuse_upgrade')
+        self.assertEqual(self.adapter.launches, self.first_ids)
+        self.assertEqual(self.recheck().pr, 17)
+        self.assertEqual(self.adapter.launches, self.first_ids + self.requests(self.corrected))
+
+    def test_authorization_lost_after_activation_can_resume_before_first_claim(self):
+        original = self.adapter.authorize_recheck
+
+        def deny_after_commit(previous, plan, evidence):
+            with closing(sqlite3.connect(self.database)) as db:
+                return db.execute('SELECT version FROM scope').fetchone() == (1,)
+
+        self.adapter.authorize_recheck = deny_after_commit
+        with self.assertRaises(Hold):
+            self.recheck()
+        self.assertEqual(self.adapter.launches, self.first_ids)
+        with self.assertRaises(Hold):
+            self.run_handoff(self.corrected)
+        self.adapter.authorize_recheck = original
+        self.assertEqual(self.recheck().pr, 17)
+        self.assertEqual(self.adapter.launches, self.first_ids + self.requests(self.corrected))
+
+    def test_partial_predecessor_cannot_be_backfilled_on_new_head(self):
+        # A supervisor lost the final callback before recording the native ID.
+        with closing(sqlite3.connect(self.database)) as db:
+            db.execute('UPDATE requests SET native=NULL WHERE identity=?', (self.first_ids[1],))
+            db.commit()
+        with self.assertRaises(Hold):
+            self.recheck()
+        with closing(sqlite3.connect(self.database)) as db:
+            self.assertEqual(db.execute('SELECT version FROM scope').fetchall(), [(1,)])
+            self.assertEqual(db.execute('SELECT native FROM requests WHERE identity=?',
+                                        (self.first_ids[1],)).fetchone(), (None,))
+        self.assertEqual(self.adapter.launches, self.first_ids)
+
+    def test_earlier_worker_identity_cannot_count_as_new_review(self):
+        def recycle():
+            self.adapter.receipts[-1] = replace(self.adapter.receipts[-1], native='worker-1')
+        self.adapter.after_launch = recycle
+        with self.assertRaises(Hold):
+            self.recheck()
+        self.assertEqual(self.adapter.launches, self.first_ids + self.requests(self.corrected)[:1])
+
+    def test_draft_changed_after_first_recheck_blocks_remaining_roles(self):
+        def close():
+            self.adapter.drafts = (replace(self.adapter.drafts[0], state='closed'),)
+        self.adapter.after_launch = close
+        with self.assertRaises(Hold):
+            self.recheck()
+        self.assertEqual(self.adapter.launches, self.first_ids + self.requests(self.corrected)[:1])
+        self.assertEqual(self.adapter.creates, 1)
 
 
 if __name__ == '__main__':
