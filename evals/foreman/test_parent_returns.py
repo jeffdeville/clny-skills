@@ -1,4 +1,4 @@
-"""Exercise a supervised lead across fresh processes, repeated deliveries and pauses."""
+"""Exercise a supervised lead across reopened stores, repeated deliveries and pauses."""
 
 import json
 import tempfile
