@@ -34,13 +34,25 @@ uv run --no-project python scripts/specialist_brief.py plan "$base" "$work/plan.
 
 Open `plan-report.json` in the private directory with a local editor. Expect one selected specialist. The two guides and the map have Git object IDs at the base. A plan has no proposed commit yet. Use the hashes to check the exact documents you supply. Verify the content and whether the guidance applies. The command only checks the Git objects.
 
-Use a literal repository path for one file, a trailing slash for a subtree or `*` for all files. Several roles can match the same file. Use unique role names. Paths must be UTF-8, relative and slash-separated. Use `"roles": []` if you have no candidates. You will get a request to check coverage.
+Use a literal repository path for one file, a trailing slash for a subtree or `*` for all files. Several roles can match the same file. Use unique role names. When a planned or changed file is a guide for an unselected role, the report names the role for reconsideration. A broad match such as `*` cannot hide the warning. Paths must be UTF-8, relative and slash-separated. The command refuses backslashes and drive prefixes such as `a:`, including in tracked names. Use `"roles": []` if you have no candidates. You will get a request to check coverage.
 
 ## Recheck the actual change
 
 Obtain the current target and proposed commit IDs from the PR and verify them in the local repository. Use a base included in the proposed history. If the branches have diverged, refresh the comparison before assigning the review. Reselect responsibilities, including downstream users. Remove the `planned` field entirely. The review command finds both sides of a move and includes deleted files.
 
 ```sh
+# Example for a verified local PR branch targeting origin/main.
+base=$(git rev-parse origin/main)
+head=$(git rev-parse HEAD)
+uv run --no-project python - "$work/plan.json" "$work/review.json" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as source:
+    request = json.load(source)
+del request["planned"]
+with open(sys.argv[2], "x", encoding="utf-8") as output:
+    json.dump(request, output)
+PY
+# Check the resulting selection and both IDs before continuing.
 result=0
 uv run --no-project python scripts/specialist_brief.py review "$base" "$head" "$work/review.json" > "$work/review-report.json" || result=$?
 printf 'Review preparation exit code %s\n' "$result"
@@ -50,7 +62,7 @@ printf 'Review preparation exit code %s\n' "$result"
 | --- | --- |
 | 0 | Check the selected roles, their matched paths and other affected callers. Mechanical coverage alone cannot establish relevance. |
 | 1 | Open the report in a private editor even though the command returned 1. Inspect `attention`, `unassigned` and `sources`. Resolve missing documents, a changed map, or uncovered work before relying on the handoff. A null source ID means no regular file at that revision, or no head for a plan. |
-| 2 | No usable report. Check the input, local objects, full commit IDs and ancestry. |
+| 2 | No usable report. Check the input, supported filenames, local objects, full commit IDs and ancestry. |
 
 The governing map is the version at the target. If the pinned map changed, read it again and revise the selection before replacing the pin. A proposed edit may change the rules themselves. Compare both texts and take any conflict to the person who owns the rule. A new guide can describe the proposed behavior without being adopted yet. Record why any unassigned path needs no specialist. The [tracing registry](../../skills/clny-configure/references/guidance-tracing.md) lists paths the recorder observes. Project adoption comes from the engineering map.
 

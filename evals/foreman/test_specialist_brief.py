@@ -93,6 +93,24 @@ class SpecialistBrief(unittest.TestCase):
         self.assertIsNone(brief["sources"]["guide.md"]["head"])
         self.assertTrue(brief["attention"])
 
+    def test_general_coverage_cannot_hide_a_deleted_security_guide(self):
+        self.request["roles"] = [specialist("Design", "*", "map.md"),
+                                 specialist("Security", "auth/", "guide.md")]
+        self.git("rm", "-q", "guide.md")
+        self.write("export/a", "two")
+        brief = self.invoke("review", self.base, self.commit(), status=1)
+        self.assertEqual([], brief["unassigned"])
+        self.assertEqual(["Security"], brief["unselected"])
+        self.assertIsNone(brief["sources"]["guide.md"]["head"])
+        self.assertTrue(any("Security" in reason for reason in brief["attention"]))
+
+    def test_planned_edit_to_a_guide_needs_its_owners_attention(self):
+        self.request["roles"] = [specialist("Design", "*", "map.md"),
+                                 specialist("Security", "auth/", "guide.md")]
+        self.request["planned"] = ["guide.md"]
+        brief = self.invoke("plan", self.base, status=1)
+        self.assertTrue(any("Security" in reason for reason in brief["attention"]))
+
     def test_no_match_leaves_the_decision_open(self):
         self.request["planned"] = ["billing.csv"]
         brief = self.invoke("plan", self.base, status=1)

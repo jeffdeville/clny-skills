@@ -192,11 +192,24 @@ def check_guidance(request, documents, *, base, head):
     return sources, attention
 
 
+def check_unselected_guides(roles, unselected, paths):
+    affected = {}
+    for role in roles:
+        if role['role'] in unselected:
+            for filename in set(role['guides']).intersection(paths):
+                affected.setdefault(filename, []).append(role['role'])
+    return affected
+
+
 def main(argv):
     phase, request, base, head = read_request(argv)
     paths = changed_paths(base=base, head=head) if head else sorted(request['planned'])
     selected, unselected, unassigned, documents = select_roles(request, paths)
-    sources, attention = check_guidance(request, documents, base=base, head=head)
+    affected = check_unselected_guides(request['roles'], unselected, paths)
+    sources, attention = check_guidance(request, documents.union(affected), base=base, head=head)
+    for filename in sorted(affected):
+        owners = ', '.join(affected[filename])
+        attention.append(f'Check whether to include {owners}. The change touches {filename}.')
     if unassigned:
         attention.append('Some paths have no assigned responsibility.')
     if not selected:

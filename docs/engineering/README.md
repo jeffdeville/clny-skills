@@ -15,6 +15,8 @@ CLNY ships portable workflow skills and selectable guidance for projects using C
 
 Use the tracked guide paths below from either client. For this self-hosting repository the guide revision travels with the reviewed source commit. Editors read the affected rows before editing. Reviewers select the rows again from the changed responsibilities. A sample inside a bundled Elixir, Swift or business guide is distribution content: its presence alone does not enroll this repository in that practice.
 
+[Choose specialists for a plan or pull request](specialist-briefs.md) and check which files or guide changes need a second look.
+
 | Area | What it owns and which guidance to use | Evidence |
 | --- | --- | --- |
 | Skill directories and their reader guides | Workflow contracts, decisions and handoffs. Use the [workflow index](../../README.md#workflows-and-order), the affected skill's instructions and [contributor guide](../../CONTRIBUTING.md). Apply [architecture](../../skills/clny-configure/references/guides/architecture/guide.md) where a handoff changes authority or state ownership. | Walk the human route and the editor route from the root. Render changed diagrams. |
@@ -28,8 +30,6 @@ Use the tracked guide paths below from either client. For this self-hosting repo
 After committing an increment, use the [local author handoff](../../skills/clny-configure/references/guidance-tracing.md#implementation-handoff). Independent reviewers start from the PR comparison and inspect each covered increment through the helper. Use its decision summary and keep raw traces local. After configuration, follow the [validation sequence](../../skills/clny-configure/references/guidance-tracing.md#after-configure). The project adopts the corrected recorder pin in 0.8.2 and distributes the repaired optional Elixir asset. The project hook registrations use the reviewed Git blob of the recorder so a branch edit to the Python file cannot silently change which code runs. When adopting a recorder change, verify its new blob and update both registrations together. Each client still controls hook trust. Claude Code editing and plan review, and Codex CLI writable editing and read-only review, each delivered the expected registered read with the revised pin. Codex required local trust for this checkout and exact handler. Recheck trust and delivery when either changes. The [native profile results](../../evals/client-walkthrough/native-profile-verification.md) record the control reads, privacy restrictions and limits.
 
 ## Planning and decisions
-
-[Choose specialists for a plan or pull request](specialist-briefs.md) and check which files or guide changes need a second look.
 
 The [clny-skills project board](https://github.com/users/jeffdeville/projects/9) tracks work for this repository. Use GitHub Issues for a work item's agreed outcome, remaining work, next owner and completion evidence. Use GitHub Projects to see status across those issues and PRs. Record a dated agreement or exact criteria revision before handoff. When authorized, record evidence on its issue, update the board and verify each write. A merged PR can finish one slice while the parent issue stays open. Record scope decisions on the issue. Link lasting decisions from the affected guide to a repository ADR when the decision warrants one.
 
