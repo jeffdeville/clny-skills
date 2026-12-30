@@ -11,6 +11,9 @@ from scripts.assignment_admission import Grant
 from scripts.parent_returns import Decide, Hold, ParentReturns, Return, Scope
 
 
+SUPERVISOR_PREFIX = "supervised-reply-1:sha256:"
+
+
 def _require(condition: bool) -> None:
     if not condition:
         raise Hold("invalid child delivery input")
@@ -157,6 +160,8 @@ class Delivery:
         _require(type(event) is dict and event.get("event") == "inbox.enqueued")
         item = event.get("inbox")
         _require(type(item) is dict)
+        _text(item.get("id"))
+        _require(not item["id"].startswith(SUPERVISOR_PREFIX))
         return cls(recipient=recipient, sender=item.get("sender"),
                    notice=item.get("id"), body=item.get("text"))
 

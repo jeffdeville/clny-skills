@@ -54,26 +54,88 @@ class Running:
     record: Path
 
     def candidate(self, *, timeout: float) -> dict:
-        """Read a possible answer after exit. A timeout leaves the process under supervision."""
+        """Read a candidate after successful exit; timeout retains supervision."""
         try:
-            status = self.process.wait(timeout=timeout)
-            if status == 0:
-                with (self.record / "reply").open("rb") as source:
-                    raw = source.read(MAX_REPLY + 1)
-                if len(raw) <= MAX_REPLY:
-                    answer = json.loads(raw, object_pairs_hook=_unique)
-                    if _matches(answer, self.native, self.record):
-                        # Brood may fill missing fields with zero or substitute reasoning tokens.
-                        answer["brood_usage"] = {
-                            k: answer.pop(k) for k in ("input", "cached", "output")
-                        }
-                        answer["verified_usage"] = None
-                        return answer
-        except (subprocess.TimeoutExpired, OSError, ValueError, RecursionError):
+            if self.process.wait(timeout=timeout) == 0:
+                _, answer, _ = _read_reply(self.record, self.native)
+                return answer
+        except (
+            subprocess.TimeoutExpired,
+            Hold,
+            OSError,
+            ValueError,
+            TypeError,
+            LookupError,
+            RecursionError,
+            RuntimeError,
+        ):
             pass
         raise Hold(
             "No verified reply format. Inspect process, usage and effects before settlement."
-        )
+        ) from None
+
+
+@dataclass(frozen=True, repr=False)
+class Recovered:
+    """Unverified evidence only, not permission to use or settle an answer."""
+
+    pid: int
+    digest: str
+    answer: dict
+    exit_code: None = None
+
+
+def inspect_reply(*, admission: Admission, grant: Grant, native: str) -> Recovered:
+    """Inspect a committed launch without renewing authority or settling work."""
+    try:
+        if type(admission) is not Admission or type(grant) is not Grant:
+            raise ValueError
+        grant.__post_init__()
+        if (grant.project, grant.run, grant.path[0][0]) != (
+            admission.project,
+            admission.run,
+            admission.root,
+        ):
+            raise ValueError
+        if not _text(native):
+            raise ValueError
+        snapshot = admission.inspect()
+        rows = [r for r in snapshot["attempts"] if r["attempt"] == grant.attempt]
+        if len(rows) != 1:
+            raise ValueError
+        row = rows[0]
+        if (
+            Grant.from_record(row["grant"]) != grant
+            or row["issue"] != grant.path[-1][0]
+            or row["worker"] != grant.worker
+            or row["native"] != native
+            or not _text(row["launched"])
+        ):
+            raise ValueError
+        # Settlement may supply a native identity, but cannot supply this event.
+        launches = [
+            e
+            for e in snapshot["events"]
+            if e.get("kind") == "launched" and e.get("attempt") == grant.attempt
+        ]
+        if len(launches) != 1 or launches[0].get("native") != native:
+            raise ValueError
+        record = Path(row["state_dir"])
+        _directory(admission.directory)
+        if record.parent != admission.directory:
+            raise ValueError
+        raw, answer, pid = _read_reply(record, native, attempt=grant.attempt)
+        return Recovered(pid=pid, digest=hashlib.sha256(raw).hexdigest(), answer=answer)
+    except (
+        Hold,
+        OSError,
+        ValueError,
+        TypeError,
+        LookupError,
+        RecursionError,
+        RuntimeError,
+    ):
+        raise Hold("Reply inspection failed; reconcile the original attempt.") from None
 
 
 def _unique(pairs):
@@ -83,7 +145,114 @@ def _unique(pairs):
     return result
 
 
-def _matches(reply, native, record):
+def _constant(value):
+    raise ValueError
+
+
+def _json(raw):
+    return json.loads(raw, object_pairs_hook=_unique, parse_constant=_constant)
+
+
+def _text(value):
+    return type(value) is str and bool(value.strip()) and "\0" not in value
+
+
+def _directory(path):
+    if not path.is_absolute() or path.resolve(strict=True) != path:
+        raise ValueError
+    info = path.lstat()
+    if (
+        not stat.S_ISDIR(info.st_mode)
+        or info.st_uid != os.geteuid()
+        or stat.S_IMODE(info.st_mode) != 0o700
+    ):
+        raise ValueError
+    return info
+
+
+def _read_file(directory, name, limit):
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+    try:
+        before = os.fstat(fd)
+        if (
+            not stat.S_ISREG(before.st_mode)
+            or before.st_uid != os.geteuid()
+            or before.st_nlink != 1
+            or before.st_size > limit
+        ):
+            raise ValueError
+        chunks = []
+        remaining = limit + 1
+        while remaining:
+            chunk = os.read(fd, min(remaining, 65536))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        raw = b"".join(chunks)
+        after = os.fstat(fd)
+        if (
+            len(raw) > limit
+            or len(raw) != before.st_size
+            or (before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+            != (after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+        ):
+            raise ValueError
+        return raw
+    finally:
+        os.close(fd)
+
+
+def _read_reply(record, native, *, attempt=None):
+    info = _directory(record)
+    directory = os.open(record, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        opened = os.fstat(directory)
+        if (info.st_dev, info.st_ino) != (opened.st_dev, opened.st_ino):
+            raise ValueError
+        launch = _json(_read_file(directory, "launch.json", MAX_REPLY))
+        if type(launch) is not dict or launch.keys() != {
+            "native",
+            "workspace",
+            "attempt",
+            "model",
+            "effort",
+        }:
+            raise ValueError
+        if (
+            not all(_text(value) for value in launch.values())
+            or launch["native"] != native
+            or launch["effort"] not in ("low", "medium", "high")
+            or not Path(launch["workspace"]).is_absolute()
+            or (attempt is not None and launch["attempt"] != attempt)
+        ):
+            raise ValueError
+        pid = None
+        if attempt is not None:
+            process = _json(_read_file(directory, "process.json", 4096))
+            if (
+                type(process) is not dict
+                or process.keys() != {"pid"}
+                or type(process["pid"]) is not int
+                or process["pid"] <= 0
+            ):
+                raise ValueError
+            pid = process["pid"]
+        raw = _read_file(directory, "reply", MAX_REPLY)
+        answer = _json(raw)
+        if not _matches(answer, native, launch):
+            raise ValueError
+        answer["brood_usage"] = {
+            key: answer.pop(key) for key in ("input", "cached", "output")
+        }
+        answer["text"].encode("utf-8")
+        answer["verified_usage"] = None
+        return raw, answer, pid
+    finally:
+        os.close(directory)
+
+
+def _matches(reply, native, launch):
     fields = {"input", "cached", "output", "duration_ms"}
     if type(reply) is not dict or reply.keys() != fields | {
         "nonce",
@@ -92,14 +261,13 @@ def _matches(reply, native, record):
         "text",
     }:
         return False
-    launch = json.loads((record / "launch.json").read_bytes())
     return (
         reply["nonce"] == native == launch["native"]
         and reply["model"] == launch["model"]
         and reply["effort"] == launch["effort"]
         and type(reply["text"]) is str
         and bool(reply["text"].strip())
-        and all(type(reply[k]) is int and reply[k] >= 0 for k in fields)
+        and all(type(reply[key]) is int and reply[key] >= 0 for key in fields)
         and reply["input"] + reply["cached"] > 0
         and reply["output"] > 0
     )

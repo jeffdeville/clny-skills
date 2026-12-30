@@ -83,3 +83,34 @@ Keep the reservation while anything is uncertain. The returned `brood_usage` con
 ## Why use the driver directly?
 
 The [ordinary CLI](https://github.com/dextermiguel/brood/blob/3b9c2f7f818fe00e18b3a68e18c2c120fdfc582a/client/cmd/brood/exec.go) is easier to install, but a conversation can [retry after an error](https://github.com/dextermiguel/brood/blob/3b9c2f7f818fe00e18b3a68e18c2c120fdfc582a/server/lib/brood/server/conversation.ex#L2093-L2160) independently of tool permissions. This adapter requests a single ephemeral turn without a standing conversation. That choice costs us a dependency on Brood’s internal interface. Recheck the driver before changing revisions and prefer an upstream command if it offers the same controls.
+
+## Recover an answer after the monitor stops
+
+If a worker finishes while its monitor is down, the next supervisor can read the saved answer without starting the worker again. At launch, save the approved assignment and the returned `running.native` and PID in a separate private journal. Keep independent process and answer receipts when available. Without a trustworthy record of the launch identity, keep the assignment on hold.
+
+Reopen the original [assignment store](supervised-admission.md) and recover the exact approval from that journal.
+
+```python
+from scripts.brood_launch import inspect_reply
+
+candidate = inspect_reply(admission=store, grant=approved, native=saved_native)
+```
+
+The [reader](../../scripts/brood_launch.py) checks the recorded launch, PID file and bounded reply. A later settlement can fill in an identifier, so the reader also requires evidence that the original launch was recorded. It returns private text, the file digest, recorded PID and reported counts. Exit status and verified usage remain unknown. A paused or replaced assignment can still be inspected. Inspection never settles a reservation, grants permission or calls the lead. On missing, inconsistent or incomplete evidence, reconcile manually.
+
+### Give the lead a summary once
+
+First verify the process stopped, reconcile effects and cost, check the answer against independent evidence and record the settlement. If a person already relayed the answer or another process might have acted on it, investigate that response instead. Keep the original parent database.
+
+For a current, finished child with one reply and no other delivery route, the [supervised handoff](../../scripts/supervised_reply.py) can prepare the lead's input.
+
+1. Approve a private `Approval` record and save its `fingerprint()` separately in the trusted journal. Include the original grant, independent native ID and PID, SHA-256 of the exact reply file, numeric attempt assigned before launch, recipient, exact settlement cost and completion time (use `unknown` if unavailable). Use a disclosure-approved [finished report](child-delivery.md) as the summary. Preserve contrary evidence and unresolved work. Check that the lead may see the cost and digest too.
+2. Rebuild `prepare(admission=store, approval=record, approved_fingerprint=saved_pin, no_outside_response=checked)` from trusted records on every clearance check. Only set `checked` to true after verifying that no other route has answered or may still answer. Keep the original pin through restarts. A fingerprint compares records. It cannot authenticate who approved them.
+3. Include the returned assignment, report, delivery and launch alongside all other due work in the [current reports check](child-delivery.md#which-answers-can-the-lead-still-use). Use `wake_with_exits` with fresh authorization, disclosure and history checks. The lead sees a labelled supervisor summary and the answer digest. The matching report and delivery describe one interpretation. Neither proves that Brood sent a message. A changed summary for the same attempt conflicts with the old decision.
+4. If the lead's acknowledgement disappears, [recover the reserved decision](parent-returns.md) and confirm independent tracker readback before proceeding. Never repeat the call to find out whether it worked.
+
+### Keep an unaffected sibling moving
+
+If one branch changed while the supervisor was down, the parent still needs an account of what was set aside. For a verified obsolete child with an original approval, rebuild its private record with `for_exclusion_only=True`. This requires a stale assignment. A project pause blocks both paths. Keep the returned launch unmodified and include all due records in the window. Supply the exact obsolete return from `collect` in `Clearance.excluded` and an approved explanation in `Clearance.exclusions`. The [parent check](child-delivery.md#which-answers-can-the-lead-still-use) verifies the exclusion and shows the lead only the explanation alongside current work. Missing approval, uncertainty about a prior response or a mismatch requires manual reconciliation. Never omit the branch or reuse that answer on this route.
+
+The [restart tests](../../evals/foreman/test_supervised_reply.py) use a substitute worker and simulated tracker readback. Run them with `uv run --no-project python -m unittest evals.foreman.test_supervised_reply`. Supervisors still supply the evidence, approve summaries and verify external effects.
