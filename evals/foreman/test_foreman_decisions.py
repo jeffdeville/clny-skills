@@ -315,3 +315,15 @@ class LeadDecision(unittest.TestCase):
             active_revision=delivery.revision, batch=batch, record=saved, decision=project(saved)
         )
         self.assertEqual(restored, delivery)
+
+    def test_stop_and_escalation_keep_unresolved_work_on_hold_after_restart(self):
+        for action in ("stop", "escalate"):
+            choice = replace(CHOICE, action=action, closed=())
+            saved = decide(batch=EXPECTED, proposal=choice)
+            source = dict(batch=EXPECTED, record=json.loads(json.dumps(saved)), decision=project(saved))
+            with self.assertRaises(Hold):
+                continuation(active_revision="r1", **source)
+            status = recover(**source)
+            self.assertEqual(status["action"], action)
+            self.assertEqual(status["reason"], choice.reason)
+            self.assertEqual(status["remaining"], list(RESEARCH.obligations))

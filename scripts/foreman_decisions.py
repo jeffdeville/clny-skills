@@ -257,6 +257,8 @@ def recover(*, batch: Batch, record: dict, decision: dict, notified: str | None 
         if notified is not None:
             _text(notified, "notification evidence")
         return {
+            "action": proposal.action,
+            "reason": proposal.reason,
             "next_step": proposal.next_step,
             "remaining": list(expected["remaining"]),
             "notification": "pending" if notified is None else notified,
@@ -286,7 +288,10 @@ def continuation(*, active_revision: str, batch: Batch, record: dict, decision: 
     _text(active_revision, "current revision")
     _check(batch, Batch)
     _require(batch.scope.revision == active_revision, "recover the latest approved mandate first")
-    remaining = recover(batch=batch, record=record, decision=decision)["remaining"]
+    status = recover(batch=batch, record=record, decision=decision)
+    remaining = status["remaining"]
+    if remaining and status["action"] in ("stop", "escalate"):
+        raise Hold("outstanding obligations await a new authorized decision")
     return replace(batch.scope, obligations=tuple(remaining)) if remaining else None
 
 
