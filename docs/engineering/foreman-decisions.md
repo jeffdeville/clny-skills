@@ -25,6 +25,25 @@ If research is finished, keep its final decision. Use `commission` for a distinc
 2. Set triggers independently for first success, material blocker, contrary evidence or more resources. Failed, stuck and cancelled returns require the blocker trigger. Preserve partial progress as partial and mark any applicable triggers, including blockers or first success. The lead supplies a `Proposal` explaining what it accepts, declines or defers per notice, why, what it will do next and the verification for each obligation it wants to close. A trigger requires a reversal criterion and the strongest rival use of effort or a reason no viable rival exists.
 3. Verify the evidence, judgment and resource authority independently. `decide` checks coverage and derives remaining obligations. Stopping a branch leaves unresolved items visible. Neither a valid proposal nor a recovered record grants spending, execution or merge authority.
 
+## Bring an implementation opportunity into the next decision
+
+A launch patch passes locally and its report says the supervisor manually relayed the parent receipt. The independent supervisor supplies `Opportunity(notice="launch", step="exercise the parent handoff")` on that implementation `Batch`. The lead chooses the next approved ordinary change as `next_step` and supplies an `IntegrationPlan` with that exact opportunity and a `check` describing one observable parent receipt. This tests a connection the local patch result leaves unverified.
+
+The supervisor identifies one evidenced untested integration or routine manual step on a report in this batch, including green results and batches without triggers. Supply it through `Batch.opportunity`. Keep other opportunities in the supervisor's outstanding work. Research batches and unrelated notices cannot carry an opportunity. Required independent reviews and owner approvals remain mandatory. They are not avoidable interventions.
+
+The lead supplies `Proposal.integration` with exactly matching notice and step. There are two valid modes:
+
+- Supply a nonblank `check` alone. Perform `next_step` as the earliest real task. Accept the corresponding report. Immediate plans cannot stop, escalate or use a late decision. The supervisor verifies that the action actually exercises the identified step and that the check is observable.
+- Leave `check` empty and supply nonblank `intended`, `blocker`, `owner` and `revisit`. Preserve the intended action, concrete obstacle, responsible party and earliest event for reconsideration. Keep outstanding work visible.
+
+`decide` rejects missing, orphaned, conflicting and malformed plans. `project` binds the complete record to its digest. `recover` uses the independently verified batch and effective decision, reconstructs the plan types and returns integration data as a plain dictionary when present. `check_history` applies the same checks to every version, including corrections. With no opportunity or plan, new fields are omitted entirely so historical record bytes and digests remain unchanged. Scope, evidence quality, earliest-task scheduling and permission still require independent human judgment.
+
+### Preserve a later interruption without a new report
+
+For a confirmed immediate plan interrupted before its observable check, call `interrupted_plan(batch=..., record=..., decision=..., effect=..., blocker=..., owner=..., revisit=...)`. The supervisor supplies the original verified batch, full record and verified effective decision. Each of the four interruption strings must be nonblank. The helper calls `recover`, takes `intended` from the original `next_step` and returns it with the original `check`, interruption details and the hex SHA-256 digest of the canonical full record. It accepts only immediate plans and leaves the closed record unchanged.
+
+Save this result in the existing private follow-up log keyed by project, run, path, batch, effect and record digest. Retain who identified the opportunity, who chose the action, what needed manual help and what remains unverified. On replacement or restart, independently verify the effective decision, reproduce the interruption result and compare every field with the saved entry. Hold on any mismatch, including a superseded digest, even if another batch has arrived. Reconcile corrections against the latest effective decision and preserve prior evidence. The helper has no storage or permission changes and cannot authenticate the supervisor's log or authorize retrying an effect.
+
 ## Check the decision before saving it
 
 A lead pauses work to ask the owner about cost. A second investigator then sends good news. The lead must account for the evidence. Only the owner can answer the cost question.

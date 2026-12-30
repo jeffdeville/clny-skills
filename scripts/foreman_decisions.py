@@ -119,11 +119,43 @@ def _check(value: object, cls: type) -> None:
 
 
 @dataclass(frozen=True, kw_only=True)
+class Opportunity:
+    notice: str
+    step: str
+
+    def __post_init__(self) -> None:
+        _text(self.notice, "opportunity notice")
+        _text(self.step, "opportunity step")
+
+
+@dataclass(frozen=True, kw_only=True)
+class IntegrationPlan:
+    opportunity: Opportunity
+    check: str = ""
+    intended: str = ""
+    blocker: str = ""
+    owner: str = ""
+    revisit: str = ""
+
+    def __post_init__(self) -> None:
+        _check(self.opportunity, Opportunity)
+        for name in ("check", "intended", "blocker", "owner", "revisit"):
+            _text(getattr(self, name), name, optional=True)
+        blocked = (self.intended, self.blocker, self.owner, self.revisit)
+        _require(
+            (bool(self.check) and not any(blocked))
+            or (not self.check and all(blocked)),
+            "integration needs an immediate check or a complete blocked plan",
+        )
+
+
+@dataclass(frozen=True, kw_only=True)
 class Batch:
     scope: Mandate
     children: tuple[int, ...]
     reports: tuple[Report, ...]
     triggers: tuple[str, ...]
+    opportunity: Opportunity | None = None
 
     def __post_init__(self) -> None:
         _check(self.scope, Mandate)
@@ -142,6 +174,13 @@ class Batch:
             set(r.child for r in self.reports) <= set(self.children),
             "report outside the immediate children",
         )
+        if self.opportunity is not None:
+            _check(self.opportunity, Opportunity)
+            _require(self.scope.mode == "implementation", "opportunity requires implementation")
+            _require(
+                self.opportunity.notice in {r.notice for r in self.reports},
+                "opportunity must identify a report in this batch",
+            )
         _strings(self.triggers, "triggers")
         _require(
             set(self.triggers) <= {"success", "blocker", "contrary", "resources"}, "invalid trigger"
@@ -163,6 +202,7 @@ class Proposal:
     rival: str = ""
     no_rival: str = ""
     reversal: str = ""
+    integration: IntegrationPlan | None = None
 
     def __post_init__(self) -> None:
         for name in ("action", "reason", "next_step"):
@@ -180,12 +220,42 @@ class Proposal:
         )
         _rows(self.closed, "closed obligations", 2)
         _require(not (self.rival and self.no_rival), "rival explanations conflict")
+        if self.integration is not None:
+            _check(self.integration, IntegrationPlan)
 
 
 def _canonical(value: object) -> str:
     return json.dumps(
         value, ensure_ascii=True, sort_keys=True, separators=(",", ":"), allow_nan=False
     )
+
+
+def _integration(batch: Batch, proposal: Proposal) -> None:
+    plan = proposal.integration
+    if batch.opportunity is None:
+        _require(plan is None, "orphan integration plan")
+        return
+    _require(plan is not None, "opportunity requires an integration plan")
+    _require(plan.opportunity == batch.opportunity, "integration opportunity differs")
+    if plan.check:
+        _require(
+            proposal.action not in ("stop", "escalate"),
+            "immediate integration requires an active next task",
+        )
+        _require(
+            any(row[0] == batch.opportunity.notice and row[1] == "accept"
+                for row in proposal.responses),
+            "immediate integration must accept the corresponding report",
+        )
+
+
+def _decision_inputs(batch: Batch, proposal: Proposal) -> tuple[dict, dict]:
+    batch_data, proposal_data = asdict(batch), asdict(proposal)
+    if batch.opportunity is None:
+        del batch_data["opportunity"]
+    if proposal.integration is None:
+        del proposal_data["integration"]
+    return batch_data, proposal_data
 
 
 def decide(*, batch: Batch, proposal: Proposal) -> dict:
@@ -195,6 +265,7 @@ def decide(*, batch: Batch, proposal: Proposal) -> dict:
         set(row[0] for row in proposal.responses) == set(r.notice for r in batch.reports),
         "responses must cover every notice",
     )
+    _integration(batch, proposal)
     closed = set(row[0] for row in proposal.closed)
     _require(closed <= set(batch.scope.obligations), "unknown closed obligation")
     if batch.triggers:
@@ -203,11 +274,12 @@ def decide(*, batch: Batch, proposal: Proposal) -> dict:
             bool(proposal.rival) != bool(proposal.no_rival),
             "trigger requires a rival or explicit no-rival explanation",
         )
+    batch_data, proposal_data = _decision_inputs(batch, proposal)
     return json.loads(
         _canonical(
             {
-                "batch": asdict(batch),
-                "proposal": asdict(proposal),
+                "batch": batch_data,
+                "proposal": proposal_data,
                 "remaining": [o for o in batch.scope.obligations if o not in closed],
             }
         )
@@ -249,7 +321,16 @@ def recover(*, batch: Batch, record: dict, decision: dict, notified: str | None 
             "incomplete decision record",
         )
         _native(record)
+        _require(type(record["proposal"]) is dict, "proposal must be an object")
         data = dict(record["proposal"])
+        if "integration" in data:
+            nested = data["integration"]
+            _require(type(nested) is dict, "integration must be an object")
+            nested = dict(nested)
+            opportunity = nested["opportunity"]
+            _require(type(opportunity) is dict, "opportunity must be an object")
+            nested["opportunity"] = Opportunity(**opportunity)
+            data["integration"] = IntegrationPlan(**nested)
         for name in ("responses", "closed"):
             data[name] = tuple(tuple(row) for row in data[name])
         proposal = Proposal(**data)
@@ -266,15 +347,41 @@ def recover(*, batch: Batch, record: dict, decision: dict, notified: str | None 
         _require(decision == projection, "effective decision or digest does not match")
         if notified is not None:
             _text(notified, "notification evidence")
-        return {
+        status = {
             "action": proposal.action,
             "reason": proposal.reason,
             "next_step": proposal.next_step,
             "remaining": list(expected["remaining"]),
             "notification": "pending" if notified is None else notified,
         }
+        if proposal.integration is not None:
+            status["integration"] = asdict(proposal.integration)
+        return status
     except (TypeError, ValueError, KeyError, AttributeError, RecursionError, OverflowError) as exc:
         raise Hold("malformed recovery input") from exc
+
+
+def interrupted_plan(
+    *, batch: Batch, record: dict, decision: dict,
+    effect: str, blocker: str, owner: str, revisit: str,
+) -> dict:
+    """Describe an interruption of a verified immediate plan without changing its record."""
+    status = recover(batch=batch, record=record, decision=decision)
+    plan = status.get("integration")
+    _require(plan is not None and bool(plan["check"]), "interruption requires an immediate plan")
+    for name, value in (
+        ("effect", effect), ("blocker", blocker), ("owner", owner), ("revisit", revisit)
+    ):
+        _text(value, name)
+    return {
+        "intended": status["next_step"],
+        "check": plan["check"],
+        "effect": effect,
+        "blocker": blocker,
+        "owner": owner,
+        "revisit": revisit,
+        "digest": hashlib.sha256(_canonical(record).encode("utf-8")).hexdigest(),
+    }
 
 
 def require_reconciled(*, pending_late: tuple[str, ...]) -> None:
