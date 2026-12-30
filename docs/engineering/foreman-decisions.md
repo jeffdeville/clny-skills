@@ -31,6 +31,10 @@ A launch patch passes locally and its report says the supervisor manually relaye
 
 The supervisor identifies one evidenced untested integration or routine manual step on a report in this batch, including green results and batches without triggers. Supply it through `Batch.opportunity`. Keep other opportunities in the supervisor's outstanding work. Research batches and unrelated notices cannot carry an opportunity. Required independent reviews and owner approvals remain mandatory. They are not avoidable interventions.
 
+Every current decision carrying an integration plan must leave at least one existing obligation open for follow-through. This applies to immediate and blocked plans. The supervisor must verify which remaining obligation covers the intended action and its check or reconsideration. Partial closure can preserve that obligation for a later report and normal completion. The check enforces an open obligation. The supervisor verifies its relevance.
+
+The supervisor tracks late and out-of-scope opportunities in the existing private outstanding-work log, including the responsible party and reconsideration event, and seeks any required owner scope decision. A separate `late_decision` can record a blocked plan with no open work after completion. It preserves the completed history and grants no authority to reopen or execute work.
+
 The lead supplies `Proposal.integration` with exactly matching notice and step. There are two valid modes:
 
 - Supply a nonblank `check` alone. Perform `next_step` as the earliest real task. Accept the corresponding report. Immediate plans cannot stop, escalate or use a late decision. The supervisor verifies that the action actually exercises the identified step and that the check is observable.

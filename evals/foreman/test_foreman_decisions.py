@@ -642,6 +642,91 @@ class IntegrationDecision(unittest.TestCase):
         saved = decide(batch=self.batch, proposal=proposal or self.proposal)
         return dict(batch=self.batch, record=saved, decision=project(saved))
 
+    def test_integration_plans_reject_full_closure(self):
+        blocked = replace(
+            self.plan, check="", intended=self.proposal.next_step,
+            blocker="runner offline", owner="runner maintainer", revisit="runner online",
+        )
+        for plan in (self.plan, blocked):
+            with self.subTest(plan=plan):
+                proposal = replace(
+                    self.proposal, integration=plan,
+                    closed=tuple((o, "verified") for o in BUILD.obligations),
+                )
+                with self.assertRaisesRegex(Hold, "integration plan requires an open obligation"):
+                    decide(batch=self.batch, proposal=proposal)
+
+    def test_partial_integration_closure_allows_later_report_to_complete(self):
+        blocked = replace(
+            self.plan, check="", intended=self.proposal.next_step,
+            blocker="runner offline", owner="runner maintainer", revisit="runner online",
+        )
+        for plan in (self.plan, blocked):
+            with self.subTest(plan=plan):
+                first = evidence(
+                    self.batch, replace(
+                        self.proposal, integration=plan,
+                        closed=(("local start", "local launch verified"),),
+                    ),
+                )
+                before = json.dumps(first.record, sort_keys=True)
+                history = (first,)
+                current = continuation(pending_late=(), active=BUILD, history=history)
+                self.assertEqual(current.obligations, ("runner observation",))
+                self.assertEqual(check_history(active=BUILD, history=history), (current, False))
+                report = replace(
+                    self.batch.reports[0], notice="receipt verified",
+                    evidence="runner online and parent recorded one receipt",
+                )
+                batch = replace(
+                    self.batch, scope=current, reports=(report,), opportunity=None,
+                )
+                proposal = replace(
+                    self.proposal, action="stop", integration=None,
+                    responses=(("receipt verified", "accept", "handoff verified"),),
+                    closed=(("runner observation", "parent receipt verified"),),
+                    next_step="notify the parent of completion",
+                )
+                history += (evidence(batch, proposal),)
+                self.assertEqual(check_history(active=BUILD, history=history), (None, False))
+                self.assertIsNone(continuation(pending_late=(), active=BUILD, history=history))
+                self.assertEqual(json.dumps(first.record, sort_keys=True), before)
+
+    def test_separate_late_blocked_plan_keeps_completed_history_closed(self):
+        batch = replace(self.batch, opportunity=None)
+        proposal = replace(
+            self.proposal, action="stop", integration=None,
+            closed=tuple((o, "verified") for o in BUILD.obligations),
+            next_step="notify the parent of completion",
+        )
+        first = evidence(batch, proposal)
+        history = (first,)
+        before = json.dumps(first.record, sort_keys=True)
+        opportunity = replace(self.opportunity, notice="late handoff")
+        late_batch = replace(
+            self.batch, opportunity=opportunity,
+            reports=(replace(self.batch.reports[0], notice=opportunity.notice),),
+        )
+        plan = self.api.IntegrationPlan(
+            opportunity=opportunity, intended=self.proposal.next_step,
+            blocker="new scope approval needed", owner="supervisor",
+            revisit="owner decides the scope",
+        )
+        reply = replace(
+            self.proposal, action="escalate", integration=plan,
+            responses=((opportunity.notice, "defer", "await scope approval"),),
+        )
+        saved = late_decision(active=BUILD, history=history, batch=late_batch, proposal=reply)
+        self.assertEqual(saved["kind"], "late")
+        self.assertEqual(saved["remaining"], [])
+        self.assertEqual(saved["proposal"]["integration"]["owner"], "supervisor")
+        self.assertEqual(
+            late_decision(active=BUILD, history=history, batch=late_batch, proposal=reply), saved
+        )
+        self.assertEqual(check_history(active=BUILD, history=history), (None, False))
+        self.assertIsNone(continuation(pending_late=(), active=BUILD, history=history))
+        self.assertEqual(json.dumps(first.record, sort_keys=True), before)
+
     def test_green_patch_requires_handoff_plan_with_or_without_triggers(self):
         for triggers in ((), ("success",), ("blocker",), ("contrary",), ("resources",)):
             with self.subTest(triggers=triggers):

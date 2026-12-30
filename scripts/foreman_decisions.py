@@ -268,6 +268,11 @@ def decide(*, batch: Batch, proposal: Proposal) -> dict:
     _integration(batch, proposal)
     closed = set(row[0] for row in proposal.closed)
     _require(closed <= set(batch.scope.obligations), "unknown closed obligation")
+    if proposal.integration is not None:
+        _require(
+            bool(set(batch.scope.obligations) - closed),
+            "integration plan requires an open obligation for follow-through",
+        )
     if batch.triggers:
         _require(bool(proposal.reversal), "trigger requires a reversal criterion")
         _require(
