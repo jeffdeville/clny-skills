@@ -148,9 +148,12 @@ def observe(fetch, repository, number):
     output, expected_header = {"repository": repository, "repository_id": public["id"], "visibility": "PUBLIC"}, None
     for connection, fields in CONNECTIONS.items():
         cursor, total, nodes, seen, cursors = None, None, [], set(), set()
+        timeline = connection == "timelineItems"
+        initial_filtered, remaining, count_evidence = None, None, []
         selection = ("pullRequest(number:$number){" + HEADER + " " + connection
-                     + "(first:100,after:$cursor){totalCount pageInfo{hasNextPage endCursor}nodes{"
-                     + fields + "}}}")
+                     + "(first:100,after:$cursor){totalCount "
+                     + ("filteredCount pageCount " if timeline else "")
+                     + "pageInfo{hasNextPage endCursor}nodes{" + fields + "}}}")
         for page_number in range(PAGE_CAP):
             repo = read_page(fetch, repository, selection, number, cursor)
             require(repo["id"] == public["id"], DISAGREEMENT)
@@ -160,7 +163,7 @@ def observe(fetch, repository, number):
                 expected_header = current
             require(current == expected_header, DISAGREEMENT)
             page = pr[connection]
-            keys(page, "totalCount pageInfo nodes")
+            keys(page, "totalCount pageInfo nodes" + (" filteredCount pageCount" if timeline else ""))
             integer(page["totalCount"])
             require(page["totalCount"] <= 100 * PAGE_CAP)
             if total is None:
@@ -170,6 +173,20 @@ def observe(fetch, repository, number):
             keys(info, "hasNextPage endCursor")
             require(type(info["hasNextPage"]) is bool)
             require(type(batch) is list and len(batch) <= 100)
+            if timeline:
+                filtered, sliced = page["filteredCount"], page["pageCount"]
+                integer(filtered)
+                integer(sliced)
+                require(sliced <= min(100, filtered) and filtered <= total)
+                require(len(batch) <= sliced)
+                if initial_filtered is None:
+                    initial_filtered = filtered
+                else:
+                    require(filtered == remaining, DISAGREEMENT)
+                remaining = filtered - sliced
+                require(not info["hasNextPage"] or remaining > 0)
+                count_evidence.append((filtered, sliced, len(batch),
+                                       info["hasNextPage"], info["endCursor"]))
             for node in batch:
                 identity, normalized = normalize(node, connection, current["url"])
                 require(identity not in seen)
@@ -181,7 +198,9 @@ def observe(fetch, repository, number):
                 require(cursor not in cursors)
                 cursors.add(cursor)
             require(len(nodes) <= total)
-            if connection != "timelineItems" or info["hasNextPage"]:
+            if timeline:
+                require(len(nodes) <= initial_filtered)
+            else:
                 require(info["hasNextPage"] == (len(nodes) < total))
             require(bool(batch) or (not info["hasNextPage"] and cursor is None))
             require(not batch or cursor is not None)
@@ -189,6 +208,10 @@ def observe(fetch, repository, number):
                 break
             require(page_number + 1 < PAGE_CAP)
         output[connection] = {"totalCount": total, "nodes": nodes}
+        if timeline:
+            output[connection].update(filteredCount=initial_filtered,
+                                      visibleComplete=len(nodes) == initial_filtered,
+                                      _countEvidence=count_evidence)
     output["pullRequest"] = expected_header
     return output
 
@@ -200,6 +223,7 @@ def read_reviews(repository, number, fetch=gh_fetch):
         first = observe(fetch, repository, number)
         require(first == observe(fetch, repository, number), DISAGREEMENT)
         timeline = first["timelineItems"]
+        del timeline["_countEvidence"]
         timeline["visibleCount"] = len(timeline["nodes"])
         timeline["complete"] = timeline["totalCount"] == timeline["visibleCount"]
         timeline["nodes"] = [node for node in timeline["nodes"] if node["type"] in HISTORY]
@@ -244,8 +268,11 @@ def summary(data):
     if pr["base"] != pr["live_base"]:
         lines.append("**The target moved. Check the current comparison again.**")
     if not timeline["complete"]:
-        lines.append(f"**Incomplete request history. GitHub returned {timeline['visibleCount']} "
-                     f"of {timeline['totalCount']} timeline entries.**")
+        lines.append("**Incomplete request history. Missing contents are unknown.**")
+    lines.append(f"Timeline entries: {timeline['visibleCount']} actual, "
+                 f"{timeline['filteredCount']} expected visible, {timeline['totalCount']} overall.")
+    lines.append("Visible collection complete." if timeline["visibleComplete"] else
+                 "**Visible collection incomplete.**")
     lines += ["", f"**Outstanding requests ({len(pending)})**"]
     for item in pending:
         lines.append(f"- `{display_actor(item['requestedReviewer'])}`")
@@ -286,7 +313,7 @@ def main(args):
         print(reason, file=sys.stderr)
         return 1
     print(output)
-    return 0 if data["timelineItems"]["complete"] else 2
+    return 0 if data["timelineItems"]["visibleComplete"] else 2
 
 
 if __name__ == "__main__":
