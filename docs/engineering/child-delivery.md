@@ -38,7 +38,50 @@ Expect `30 delivery-a check costs`. The duplicate delivery yielded one report. T
 2. **What arrived?** Read every relevant enqueue from the verified recipient's Brood journal between independently established positions. Decode strictly, rejecting duplicate keys and malformed records. Supply the recipient from the journal identity and the sender, inbox ID and exact body from the enqueue. A copied conversation message cannot establish these facts. Keep other user messages and tool continuations on their own route. Hold an ambiguous window.
 3. **What matches?** Supply one finished analysis per child, worker, native sender and opaque grant attempt in a batch. Before starting work, persist the mapping to a positive numeric attempt per child across revisions and an ordinal per result. Never renumber on redelivery. Preserve the exact worker response string, timestamp and cost text on replay. The response must contain exactly the eight fields in the example. Use a positive integer issue and nonblank strings. The proposed action may be continue, combine, redirect, replace, stop or escalate. The child recommends an action. The parent decides.
 
-Use this path only for verified finished assignments with no blocker. Handle failures, blockers, partial replies, cancellations, late reports and unsupported formats separately through the parent store. Never discard them or convert them to successes. The adapter checks the supplied batch. It cannot detect a whole assignment omitted from both sources or authenticate a journal.
+Use this path only for verified finished assignments with no blocker. For other structured outcomes use the issue handoff below. Take late reports and unsupported formats to supervised recovery. Never discard them or convert them to successes. The adapter checks the supplied batch. It cannot detect a whole assignment omitted from both sources or authenticate a journal.
+
+## When work stops partway through
+
+A child sends a partial answer, then finishes after a restart. Its sibling reports a failure. The lead needs to see the failure now, even if another child is still running. The [issue handoff](../../scripts/issue_handoff.py) checks a set of reports due to the same lead. It accepts issue paths of any depth. The supervisor still verifies the assignments and collects the native records.
+
+Use the first example above to create `parent`, `path`, `result`, `message` and `answer`. Then try the following in the same Python session. The first message reports an obstacle. The second answers the outstanding question.
+
+```python
+from dataclasses import replace
+from scripts import issue_handoff as handoff
+
+progress = json.dumps(dict(json.loads(answer), outcome="partial", blocker="waiting for access",
+                           evidence="one report saved", remaining="retrieve the second report"))
+first = replace(result, body=progress)
+last = replace(result, ordinal=2)
+assignment = handoff.Assignment(grant=grant, sender="child", attempt=1,
+                                notices=("progress", "delivery-a"))
+updates = (
+    handoff.Report(expected=first, notice="progress", outcome="partial",
+                   blocker="waiting for access"),
+    handoff.Report(expected=last, notice="delivery-a", outcome="finished", blocker="none"),
+)
+messages = (message, replace(message, notice="progress", body=progress))
+window = handoff.Window(scope=parent, lineage=path, recipient="lead",
+                        obligations=("check costs",), assignments=(assignment,),
+                        reports=updates, deliveries=messages)
+print([(r.child, r.ordinal, r.outcome) for r in handoff.collect(window=window)])
+```
+
+Expect `[(30, 1, 'partial'), (30, 2, 'finished')]`. In live work, collect the partial answer as soon as it is due. When the final answer arrives, include the original partial answer again. The same parent store recognizes which notices already have confirmed decisions.
+
+### Assemble the records independently
+
+1. From the approved assignments and the supervisor's receipt index, build one `Assignment` per child attempt due for this decision. Supply the original grant, native sender, numeric attempt and every notice ID in result order starting at ordinal one. Include previously covered results of that attempt. A sibling with nothing due can keep working. If a due report is missing, hold the window and reconcile it. A result cannot establish its own assignment or permission to act.
+2. From each independently verified worker record, supply a `Report` with its `Expected` values, notice ID, outcome and blocker. A finished answer keeps the original eight fields and uses `blocker="none"` on the report. Other message bodies add exactly two text fields, `outcome` and `blocker`. Both must agree with the separate report. A partial answer can have no blocker. Explain the blocker for stuck, failed or cancelled work. A partial or stuck report can have a successor. Finished, failed and cancelled reports end this attempt. Escalate conflicting histories. A cancellation notice alone cannot establish that the process stopped.
+3. From the verified parent inbox, supply the actual `Delivery` records. Preserve their IDs and exact bodies. The order of arrival and exact duplicate enqueues do not change the answer. Check that the issue and worker assignments still match the full path and current authority. Never invent a message for a missing or malformed reply. Preserve those records and use [supervised recovery](parent-returns.md) for unstructured failures, earlier mandates, missing notices or uncertain effects.
+4. Supply the current outstanding obligations from the approved mandate and verified decision history. Pass the complete set to `handoff.wake(store=store, window=window, authorized=refresh, decide=decide)` only for authorized live work. Use the authority checks below, returning a fresh **issue handoff** window. An omitted assignment across all sources cannot be detected by the library. The supervisor must reconcile the source inventory first.
+
+The trusted callback receives `decide(fresh, context)`. On the first call, `context.founding_scope` is the original assignment. Its presence is normal. The current duties are in `context.obligations`. Later instructions appear in `context.handovers` and previous decisions in `context.batches`. Review these before responding to the fresh reports. Apply the same disclosure, durable reply, decision and confirmation rules as below. Use the [Foreman checks](foreman-decisions.md) to verify the action and any obligations it would close. Keep all private context local.
+
+In [the live incident](https://github.com/jeffdeville/clny-skills/issues/73#issuecomment-8212360632), a supervisor confused the original assignment with a change of instructions and hardcoded the list of issues. Reusing one check avoids asking each caller to interpret the first record and assemble returns by hand. It costs a full read of the due history per attempt. Reconsider that tradeoff if the supervisor can verify a durable prefix without losing conflicts across restarts. Existing successful deliveries keep their original references. Older readers reject the extra fields. Check all readers before using them and retain the original reports if rolling back.
+
+Run `uv run --no-project python -m unittest evals.foreman.test_issue_handoff` for [the handoff tests](../../evals/foreman/test_issue_handoff.py). They exercise a local store with simulated callbacks. This code does not install a listener, grant authority or restart a worker.
 
 ## When a decision is still needed
 
