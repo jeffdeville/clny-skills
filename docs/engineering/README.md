@@ -17,7 +17,7 @@ Use the tracked guide paths below from either client. For this self-hosting repo
 
 [Recover a draft PR and its review requests](draft-handoff.md) when a supervised publication or launch reply is missing.
 
-[Choose specialists for a plan or pull request](specialist-briefs.md) and check which files or guide changes need a second look.
+[Choose specialists for a plan or pull request](specialist-briefs.md) and check which files or guide changes need a second look. [Find missing reviews](review-roles.md) by comparing the project’s roles with GitHub checks.
 
 | Area | What it owns and which guidance to use | Evidence |
 | --- | --- | --- |
@@ -29,6 +29,7 @@ Use the tracked guide paths below from either client. For this self-hosting repo
 | [Front page](../../site/index.html) and its [deployment](../../scripts/deploy_site.py) | A static index of published runs, deployed by the release workflow. The [publisher](../../skills/clny-deliver-outcome/publish.md) owns the names and headers it reads. | Publish to a disposable S3 store, then browse runs, a timeline and a report at phone width. |
 | docs, root instructions and installation guidance | Contributor navigation, accepted proposals, migration and rollback. README is the public entry, AGENTS is the editor entry and CLAUDE points to AGENTS. The root ignore rules exclude local environment and generated Python files. | Follow relevant links from a clean checkout and check both audiences against the change. |
 | [Which answers a lead can use](child-delivery.md#which-answers-can-the-lead-still-use) | The [supervised check](../../scripts/current_reports.py) verifies eligible reports against the [launch record](supervised-admission.md) and [parent decisions](parent-returns.md). | Run the [recovery tests](../../evals/foreman/test_current_reports.py) with `uv run --no-project python -m unittest evals.foreman.test_current_reports`. |
+| [Project review roles](review-roles.md) | When adding a component, check the [role selectors](../../.clny/review-roles.json) against its code and guides. | Run `uv run --no-project python -m unittest evals.foreman.test_review_roles`. |
 | [Compare PR review evidence](review-comparison.md) | Identify stale comparisons and conflicting provider records before handoff. Keep independent confirmation and merge approval separate. | Run the [command tests](../../evals/foreman/test_compare_review.py) with `uv run --no-project python -m unittest evals.foreman.test_compare_review`. |
 | Project tracing configuration | The registry maps short labels to the guides above. Inspect [tracing setup and evidence limits](../../skills/clny-configure/references/guidance-tracing.md). | Verify a registered read and an unrelated read in each actual client profile before claiming delivery. |
 
