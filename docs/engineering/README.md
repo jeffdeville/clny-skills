@@ -39,6 +39,8 @@ The [clny-skills project board](https://github.com/users/jeffdeville/projects/9)
 
 For [delegated work](../../skills/clny-deliver-outcome/tracking.md), the coordinator reconciles the parent issue and board at material milestones within publication authority. Keep one current summary and dated changes, read back each update and resolve uncertain writes before retrying. Keep execution history and receipts in the authorized local journal through recovery, review and handoff. The run owner checks outstanding obligations and project retention rules before disposal. [Planning record contract](../../skills/clny-configure/references/planning-records.md)
 
+See [what the lead decided and who still needs to hear it](foreman-decisions.md) for supervised handoffs.
+
 ## Product charter
 
 On November 29, 2026, Jeff confirmed one responsibility at **proportionate** ambition: give his projects a dependable way to configure guidance, plan changes and review outcomes in Claude Code and Codex. The operating choices below are endorsed for this repository. Other projects may choose different trackers, technologies and release policies.
