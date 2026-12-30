@@ -12,8 +12,8 @@ INBOX = Line(
     origin="owner",
     owner="inbox lead",
     question="Can we hold the notice?",
-    test="cancel, deliver, resume",
-    prediction="one decision on release",
+    test="pause, deliver and resume, then count calls and inspect the first released input",
+    prediction="keep the queue only if the first call waits for release and sees the report",
     stop="any earlier call",
     limit=2,
 )
@@ -23,7 +23,8 @@ MODEL = replace(
     name="provider",
     origin="lead",
     owner="runner lead",
-    test="hold inference and inspect history",
+    test="block model calls during the hold and check for the report on release",
+    prediction="retain the model check if the report survives without a call during the hold",
 )
 DEEP = replace(
     INBOX,
@@ -31,7 +32,8 @@ DEEP = replace(
     parent=2,
     name="restart",
     owner="restart investigator",
-    test="stop and reopen",
+    test="stop and reopen, then compare the saved notice ID and sender",
+    prediction="drop the queue option if the original identity is lost",
     limit=1,
 )
 STUDY = Study(
