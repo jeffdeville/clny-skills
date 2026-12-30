@@ -13,6 +13,24 @@ import tempfile
 from scripts.github_threads import read_threads, require, unique_object
 
 
+STAGES = frozenset(
+    {
+        "In progress",
+        "Complete",
+        "Integrated",
+        "Reported",
+        "Readiness withheld",
+        "Failed check",
+        "On hold",
+        "Waiting",
+        "Deferred",
+        "Stopped",
+        "Decision",
+        "Historical",
+    }
+)
+
+
 def _digest(value):
     payload = json.dumps(
         value,
@@ -199,13 +217,16 @@ def _review(entry, number, repository, rows, pins, dependencies):
         return dict(attention="This issue changed. Review its discussion again.")
     if entry["scope"] != pins[number]["scope"]:
         return dict(attention="Related work changed. Check the conclusion again.")
-    if None in dependencies.values() or entry["dependencies"] != dependencies:
+    if None in dependencies.values():
+        return dict(attention="A cited issue is outside this map. Check its source.")
+    if entry["dependencies"] != dependencies:
         return dict(
             attention="A linked conclusion changed. Review the related branches."
         )
     required = {"title", "stage", "role", "finding", "limit", "next"}
     require(required <= summary.keys() <= required | {"example", "decision", "reading"})
     approved = {key: _label(summary[key]) for key in summary if key != "reading"}
+    require(approved["stage"] in STAGES)
     require(type(summary.get("reading")) is list and summary["reading"])
     links = [_link(item, repository, rows, pins) for item in summary["reading"]]
     if None in links:
@@ -318,13 +339,21 @@ def main(argv=None):
             review = json.loads(
                 args.review.read_text(encoding="utf-8"), object_pairs_hook=unique_object
             )
-            print(json.dumps(_checked(review, None)[3], sort_keys=True, indent=2))
+            _, _, pins, dependencies = _checked(review, None)
+            for n, pin in pins.items():
+                require(
+                    all(
+                        review["issues"][str(n)][key] == value
+                        for key, value in pin.items()
+                    )
+                )
+            print(json.dumps(dependencies, sort_keys=True, indent=2))
         else:
             pending = refresh(args.review, args.output)
             print(f"Local map updated. Issues needing review: {pending}.")
     except Exception:
         print(
-            "Map operation failed. Check the inventory, access, review and output path.",
+            "Map operation failed. Check the inventory, access, review fingerprints, stage and output path.",
             file=sys.stderr,
         )
         return 1

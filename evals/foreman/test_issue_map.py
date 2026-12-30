@@ -161,6 +161,31 @@ class LocalMap(unittest.TestCase):
         del self.review["issues"]["4"]
         self.assertRaises(Hold, self.view)
 
+    def test_failure_cannot_silently_become_an_unverified_status(self):
+        from scripts.issue_map import STAGES
+
+        summary = self.review["issues"]["2"]["summary"]
+        summary["stage"] = "Check failed"
+        self.assertRaises(Hold, self.view)
+        summary["stage"] = "Failed check"
+        page = render(self.view())
+        labels, _ = json.JSONDecoder().raw_decode(page.split("const stages = ")[1])
+        self.assertEqual(set(labels), STAGES | {"Review", "Unverified"})
+        self.assertEqual(labels[summary["stage"]][:2], ["Check failed", "blocked"])
+        self.assertEqual(self.view()["records"]["2"]["review"]["stage"], "Failed check")
+
+    def test_dependencies_refuses_a_changed_inspection(self):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "draft.json"
+            file.write_text(json.dumps(self.review))
+            with redirect_stdout(StringIO()) as stdout, redirect_stderr(StringIO()):
+                with patch("scripts.github_threads.gh_fetch", self.tree.fetch()):
+                    self.assertEqual(main(["dependencies", str(file)]), 0)
+                self.assertEqual(json.loads(stdout.getvalue())["1"], {})
+                self.tree.edited = 4
+                with patch("scripts.github_threads.gh_fetch", self.tree.fetch()):
+                    self.assertEqual(main(["dependencies", str(file)]), 1)
+
     def test_forbid_unselected_fields_and_unsafe_destinations(self):
         first = self.review["issues"]["1"]["summary"]
         first["private"] = SENTINEL
