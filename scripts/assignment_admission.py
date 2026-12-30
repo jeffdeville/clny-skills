@@ -70,6 +70,18 @@ class Grant:
                 raise Hold("Repeated issue in path")
             seen.add(issue)
 
+    @classmethod
+    def from_record(cls, record: dict) -> Grant:
+        """Rebuild the assignment from an inspected attempt after restart."""
+        if type(record) is not dict or type(record.get("path")) is not list:
+            raise Hold("Missing recorded assignment path")
+        if any(type(pair) is not list for pair in record["path"]):
+            raise Hold("Malformed recorded assignment path")
+        try:
+            return cls(**{**record, "path": tuple(tuple(pair) for pair in record["path"])})
+        except TypeError:
+            raise Hold("Invalid recorded assignment fields") from None
+
 
 SCHEMA = (
     "CREATE TABLE scope(project TEXT, run TEXT, root INTEGER, version INTEGER, "

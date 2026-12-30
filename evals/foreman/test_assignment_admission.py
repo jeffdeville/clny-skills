@@ -279,3 +279,17 @@ class SupervisedDispatch(unittest.TestCase):
         result = self.store.inspect()
         self.assertTrue(result["attempts"][0]["stale"])
         self.assertFalse(next(e for e in result["events"] if e["kind"] == "settled")["stale"])
+
+    def test_recover_from_store_after_retiring_the_root(self):
+        self.assertEqual(self.run_processes(after_effect, [(self.directory,)]), [17])
+        self.control(0, "pause")
+        (row,) = self.reopen().inspect()["attempts"]
+        grant = Grant.from_record(row["grant"])
+        state = Path(row["state_dir"])
+        self.assertEqual((state / "invoked").read_text(), grant.attempt)
+        self.settle(grant, outcome="failed", evidence="observed file and exit")
+        result = self.reopen().inspect()
+        self.assertTrue(result["paused"])
+        self.assertTrue(result["events"][-1]["stale"])
+        with self.assertRaises(Hold):
+            Grant.from_record(dict(row["grant"], path=["12"]))
