@@ -58,6 +58,8 @@ On November 29, 2026, Jeff confirmed one responsibility at **proportionate** amb
 
 The scope map above adopts the repository's tracked guides at the revision under review, including the naming and behavior-verification guidance revised in 0.8.1. Native profile checks establish delivery in the tested configurations. Each feature still needs its own attributable evidence. A reviewer's own reads cannot establish which guidance the author consulted.
 
+[Checking a supervised research round](research-rounds.md) explains how to compare competing issue branches within a shared allowance and verify which work overlapped.
+
 ## Work carried forward
 
 The [project board](https://github.com/users/jeffdeville/projects/9) tracks owner review of [the merger PR](https://github.com/jeffdeville/clny-skills/pull/7) and the following verification and adoption work. Each issue names the evidence or decision needed to close it.
