@@ -209,7 +209,21 @@ def _dependencies(entries, repository, paths, pins):
 
 
 def _review(entry, number, repository, rows, pins, dependencies):
-    require(set(entry) == {"source", "scope", "summary", "dependencies"})
+    required = {"source", "scope", "summary", "dependencies"}
+    require(required <= entry.keys() <= required | {"review_task"})
+    task = {}
+    if "review_task" in entry:
+        supplied = entry["review_task"]
+        require(type(supplied) is dict)
+        require(bool(supplied) and supplied.keys() <= {"title", "reviewer"})
+        task = {key: _label(value) for key, value in supplied.items()}
+    result = _summary_review(entry, number, repository, rows, pins, dependencies)
+    if "attention" in result and task:
+        result.update(task)
+    return result
+
+
+def _summary_review(entry, number, repository, rows, pins, dependencies):
     summary = entry["summary"]
     if summary is None:
         return dict(attention="No review yet")
