@@ -5,7 +5,8 @@ Use `clny-find-requirements` when a report or PR leaves you wondering what was s
 ```mermaid
 flowchart TD
     A[Read the report and identify the disputed outcome] --> B[Compare observed behavior with requirements and decisions]
-    B --> C{What does the evidence settle?}
+    B --> T[Keep required comparisons and their source]
+    T --> C{What does the evidence settle?}
     C -->|Behavior explained| D[Explain the limitation, expected behavior or misunderstanding]
     C -->|Correction supported| E[Identify the defect and the requirement it violates]
     C -->|Owner choice remains| F[Hand the specific choice to requirements planning]

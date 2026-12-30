@@ -24,6 +24,22 @@ During exploration the record may live in chat. Before a fresh-agent handoff, pe
 
 At any stage, bring a proposed change that materially alters how the agreed feature works, what it guarantees, or what it costs to operate to the human before starting dependent work. Explain the choice, credible alternative, evidence and tradeoff, and record the human’s decision. A review finding can justify requesting that work. Permission to implement the original design does not authorize a major redesign. Routine implementation choices within the agreed scope remain delegated.
 
+### Preserve requested comparisons
+
+Read the project, the request and the latest dated agreement before asking questions. Keep the outcome and each requested test in that agreement, even when a clear request skips the interview. Use the owner's words to distinguish three requests that can coexist.
+
+| Request | What the lead owes |
+| --- | --- |
+| Try A | Check A against current behavior unless the owner names another baseline. |
+| Compare A and B | Keep both candidates and the requested baseline under comparable conditions. |
+| Find other approaches | Seek alternatives beyond those already named. |
+
+Separate an idea offered for context from a request to test it or a requirement to use it. Record permitted substitutions and who can approve them. When the choice belongs to the owner, keep the requested test open until they decide. If unclear and consequential, show what would change in one concrete case and ask. Never silently replace a requested comparison. Permission to explore, test, adopt and release are separate.
+
+At handoff, resumption and before choosing, the responsible lead checks each name against the source agreement and dated corrections. Show its status with evidence, a blocker or the decision authorizing a change. Carry the remaining obligations forward. An independent scout can explore without preferred solutions. Its brief never replaces the lead's full agreement.
+
+In authorized private records link each intake to its issue and revision. For each consequential choice, record why a question was needed or the answer was already clear. Count questions asked and missed, measured owner effort and ambiguities resolved. At handoff and later review compare requested and retained tests. Record omissions, scope changes before and after work began, later corrections, avoidable rework and when you checked. Distinguish waiting from owner effort. Mark unavailable observations unknown. Keep raw interviews private.
+
 ### Trace a material requirement change
 
 When the owner materially changes an agreed requirement, name the old promise and its replacement with their authority and revisions. Follow the old promise into guidance, callers and acceptance tests that plausibly depended on it. Explain each affected decision, why it existed, and what the new requirement changes. Identify what can retire, what still serves an independent purpose, and what needs an owner decision. Cite the evidence and carry unresolved dependencies into the revised plan and acceptance checks. Limit the work to the affected promise and plausible dependencies. Do this in the planning step already underway.

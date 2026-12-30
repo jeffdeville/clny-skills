@@ -38,7 +38,8 @@ flowchart TD
     Pin -->|Yes| B[Check visibility and open or resume the journal]
     Pin -->|No| Stop[Keep old run intact and reconcile]
     Stop -->|Authorized transfer of open question| B
-    B --> C[Challenge each criterion and check guidance]
+    B --> CompareRequests[Reconcile the requested comparisons and dated corrections]
+    CompareRequests --> C[Challenge each criterion and check guidance]
     C -->|Standing rule missing| D[Focused Configure]
     D --> C
     C -->|Ready| Fork{Consequential choice?}
