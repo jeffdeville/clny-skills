@@ -15,7 +15,7 @@ header,.bar{justify-content:space-between}header{padding:18px 4vw;border-bottom:
 small,.quiet,footer{color:var(--muted);font-size:13px}header small{font-variant-numeric:tabular-nums}
 main{margin:28px auto;max-width:1480px;width:92%;display:grid;grid-template-columns:minmax(310px,36%) 1fr;align-items:start;gap:24px}
 nav,article{background:white;border:1px solid var(--line);border-radius:16px;min-width:0}
-nav{position:sticky;top:18px;max-height:calc(100vh - 36px);overflow:auto;padding:0 12px 14px}
+nav{scroll-padding-top:68px;position:sticky;top:18px;max-height:calc(100vh - 36px);overflow:auto;padding:0 12px 14px}
 nav .bar{position:sticky;top:0;z-index:1;background:white;padding:18px 8px 14px;border-bottom:1px solid var(--line);margin-bottom:8px}
 h2{font-size:16px;font-weight:650;letter-spacing:-.25px}
 #all{font-size:13px;color:var(--accent);font-weight:600}
@@ -149,6 +149,7 @@ function choose(id, focus=true, restore=null) {
   for (const parent of rows[focused].path.slice(0,-1)) expanded.add(parent);
   try { history.replaceState(null,"","#"+selected); } catch {}
   paint(focus);
+  if (focus && $("detail").getBoundingClientRect().top<0) window.scrollTo(0,0);
 }
 function toggle(id) {
   if (expanded.has(id)) {
@@ -156,6 +157,14 @@ function toggle(id) {
     if (rows[selected].path.includes(id)) selected = id;
   } else expanded.add(id);
   choose(id);
+}
+function reveal(pick) {
+  const nav=document.querySelector("nav");
+  const rect=pick.getBoundingClientRect();
+  const top=nav.querySelector(".bar").getBoundingClientRect().bottom+5;
+  const bottom=nav.getBoundingClientRect().bottom-5;
+  if (rect.top<top || rect.height>bottom-top) nav.scrollTop+=rect.top-top;
+  else if (rect.bottom>bottom) nav.scrollTop+=rect.bottom-bottom;
 }
 function drawBranch(id) {
   const r = rows[id], branch = r.children.length > 0, open = expanded.has(id);
@@ -166,7 +175,7 @@ function drawBranch(id) {
     toggleButton.setAttribute("aria-label",(open ? "Collapse " : "Expand ") + (r.title || "Issue")+" ("+number(id)+")");
   }
   const pick = button(null,()=>choose(id),"pick");
-  pick.onfocus = () => { focused=id; save(); };
+  pick.onfocus = () => { focused=id; save(); reveal(pick); };
   if (selected === id) pick.setAttribute("aria-current","true");
   const caption = element("span",null,"caption");
   caption.append(badge(status(r)));
@@ -203,12 +212,12 @@ function detail(id) {
   const crumb = element("div",null,"group");
   for (const parent of r.path.slice(0,-1)) {
       const label = (rows[parent].title || "Parent")+" ("+number(parent)+")";
-      const nav = button((parent===root?"Goal":"Parent")+" ("+number(parent)+") ›",()=>choose(parent),"crumb");
+      const nav = button(label+" ›",()=>choose(parent),"crumb");
       nav.title=label;
       nav.setAttribute("aria-label",label);
       crumb.append(nav);
     }
-  crumb.append(externalLink("Issue ("+number(id)+") ↗",r.url));
+  crumb.append(externalLink("GitHub ("+number(id)+") ↗",r.url));
   crumb.style.flexWrap = "wrap";
   bar.append(crumb,element("span",r.state==="CLOSED" ? "Closed on GitHub" : "Open on GitHub","pill"));
   pane.replaceChildren(bar,element("h1",r.title || "Source needs review"));
@@ -237,7 +246,7 @@ function detail(id) {
     }
   }
   const sources = element("section",null,"note");
-  sources.append(externalLink("Read the GitHub issue ("+number(id)+") ↗",r.url));
+  sources.append(externalLink((r.title || "Read the GitHub issue")+" ("+number(id)+") ↗",r.url));
   const jump = element("a","Link to this view");
   jump.href = "#"+id;
   sources.append(jump);
@@ -252,9 +261,7 @@ function paint(focus) {
   detail(selected);
   const pick = picks.get(focused) || picks.get(selected);
   if (focus) pick.focus({preventScroll:true});
-  const nav = document.querySelector("nav");
-  const top = pick.getBoundingClientRect().top - nav.getBoundingClientRect().top;
-  if (top < 55 || top + pick.offsetHeight > nav.clientHeight) nav.scrollTop += top-65;
+  reveal(pick);
   save();
 }
 function freshness() {

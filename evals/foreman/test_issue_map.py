@@ -98,9 +98,44 @@ class LocalMap(unittest.TestCase):
     def test_cross_citation_change_withholds_dependent_sibling(self):
         issues = self.review["issues"]
         issues["3"]["summary"]["reading"] = issues["4"]["summary"]["reading"]
+        issues["3"]["dependencies"] = {"4": issues["4"]["scope"]}
         self.assertIn("Finding 3", render(self.view()))
         self.tree.edited = 4
         self.assertNotIn("Finding 3", render(self.view()))
+
+    def test_renewing_child_cannot_reinstate_indirect_conclusion(self):
+        issues = self.review["issues"]
+        issues["2"]["summary"]["reading"] = issues["4"]["summary"]["reading"]
+        issues["4"]["summary"]["reading"] = issues["3"]["summary"]["reading"]
+        for n in ("2", "4"):
+            issues[n]["dependencies"] = {"3": issues["3"]["scope"]}
+        self.assertIn("Finding 2", render(self.view()))
+        self.tree.edited = 3
+        self.assertNotIn("Finding 2", render(self.view()))
+        fresh = self.tree.review()["issues"]
+        issues["3"] = fresh["3"]
+        issues["4"]["summary"]["reading"] = fresh["3"]["summary"]["reading"]
+        issues["4"]["dependencies"] = {"3": fresh["3"]["scope"]}
+        self.assertNotIn("Finding 2", render(self.view()))
+        issues["4"] = fresh["4"]  # The citation itself was removed.
+        self.assertNotIn("Finding 2", render(self.view()))
+        issues["2"] = fresh["2"]
+        self.assertIn("Finding 2", render(self.view()))
+
+    def test_mutual_citations_are_finite(self):
+        issues = self.review["issues"]
+        for n, m in (("2", "3"), ("3", "2")):
+            issues[n]["summary"]["reading"] = [
+                dict(
+                    label="Comparison",
+                    url=identity(int(m))["url"],
+                    scope=issues[m]["scope"],
+                )
+            ]
+            issues[n]["dependencies"] = {m: issues[m]["scope"]}
+        page = render(self.view())
+        self.assertIn("Finding 2", page)
+        self.assertIn("Finding 3", page)
 
     def test_changed_root_or_appended_amendment_withholds_dependent_claims(self):
         self.tree.edited = 1

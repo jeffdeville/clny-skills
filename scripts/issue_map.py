@@ -117,7 +117,9 @@ def inspect(*, repository, root, numbers, fetch=None):
     return dict(
         repository=repository,
         root=root,
-        issues={str(n): dict(pin, summary=None) for n, pin in pins.items()},
+        issues={
+            str(n): dict(pin, summary=None, dependencies={}) for n, pin in pins.items()
+        },
     )
 
 
@@ -156,8 +158,40 @@ def _link(item, repository, rows, pins):
     return dict(label=label, url=url)
 
 
-def _review(entry, number, repository, rows, pins):
-    require(set(entry) == {"source", "scope", "summary"})
+def _dependencies(entries, repository, paths, pins):
+    """Find external issue branches reached through child reports and citations."""
+    tree = {n: {k for k, path in paths.items() if n in path} for n in paths}
+    cited = {}
+    for n in paths:
+        summary = entries[str(n)]["summary"]
+        links = summary.get("reading", []) if summary else []
+        cited[n] = set()
+        for link in links:
+            match = re.fullmatch(
+                re.escape(f"https://github.com/{repository}/issues/")
+                + r"([1-9][0-9]*)(?:#[A-Za-z0-9_-]+)?",
+                link["url"],
+            )
+            if match and int(match[1]) != n:
+                cited[n].add(int(match[1]))
+    result = {}
+    for n, branch in tree.items():
+        pending = set(branch)
+        visited = set()
+        external = {}
+        while pending:
+            child = pending.pop()
+            visited.add(child)
+            for target in cited[child]:
+                if target not in branch:
+                    external[str(target)] = pins.get(target, {}).get("scope")
+                pending.update(tree.get(target, set()) - visited)
+        result[str(n)] = external
+    return result
+
+
+def _review(entry, number, repository, rows, pins, dependencies):
+    require(set(entry) == {"source", "scope", "summary", "dependencies"})
     summary = entry["summary"]
     if summary is None:
         return dict(attention="No review yet")
@@ -165,6 +199,10 @@ def _review(entry, number, repository, rows, pins):
         return dict(attention="This issue changed. Review its discussion again.")
     if entry["scope"] != pins[number]["scope"]:
         return dict(attention="Related work changed. Check the conclusion again.")
+    if None in dependencies.values() or entry["dependencies"] != dependencies:
+        return dict(
+            attention="A linked conclusion changed. Review the related branches."
+        )
     required = {"title", "stage", "role", "finding", "limit", "next"}
     require(required <= summary.keys() <= required | {"example", "decision", "reading"})
     approved = {key: _label(summary[key]) for key in summary if key != "reading"}
@@ -175,7 +213,7 @@ def _review(entry, number, repository, rows, pins):
     return dict(title=approved.pop("title"), review=dict(approved, reading=links))
 
 
-def snapshot(review, *, fetch=None):
+def _checked(review, fetch):
     require(set(review) == {"repository", "root", "issues"})
     repository, root, entries = review["repository"], review["root"], review["issues"]
     require(
@@ -184,6 +222,12 @@ def snapshot(review, *, fetch=None):
     rows, paths, pins = inventory(
         repository=repository, root=root, numbers=tuple(map(int, entries)), fetch=fetch
     )
+    return rows, paths, pins, _dependencies(entries, repository, paths, pins)
+
+
+def snapshot(review, *, fetch=None):
+    repository, root, entries = review["repository"], review["root"], review["issues"]
+    rows, paths, pins, dependencies = _checked(review, fetch)
     now = datetime.now(timezone.utc).replace(microsecond=0)
     records = {}
     for n, row in rows.items():
@@ -196,7 +240,7 @@ def snapshot(review, *, fetch=None):
             children=[str(k) for k in below if paths[k][-2] == n],
             descendants=len(below),
             closed=sum(rows[k]["state"] == "CLOSED" for k in below),
-            **_review(entries[str(n)], n, repository, rows, pins),
+            **_review(entries[str(n)], n, repository, rows, pins, dependencies[str(n)]),
         )
     return dict(
         repository=repository,
@@ -252,6 +296,10 @@ def main(argv=None):
     start.add_argument("repository")
     start.add_argument("root", type=int)
     start.add_argument("descendants", nargs="*", type=int)
+    deps = commands.add_parser(
+        "dependencies", help="Show the external sources a reviewer must check"
+    )
+    deps.add_argument("review", type=Path)
     update = commands.add_parser(
         "refresh", help="Build a local HTML file from a private review"
     )
@@ -266,6 +314,11 @@ def main(argv=None):
                 numbers=(args.root, *args.descendants),
             )
             print(json.dumps(data, indent=2))
+        elif args.command == "dependencies":
+            review = json.loads(
+                args.review.read_text(encoding="utf-8"), object_pairs_hook=unique_object
+            )
+            print(json.dumps(_checked(review, None)[3], sort_keys=True, indent=2))
         else:
             pending = refresh(args.review, args.output)
             print(f"Local map updated. Issues needing review: {pending}.")

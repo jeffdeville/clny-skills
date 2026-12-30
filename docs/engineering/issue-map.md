@@ -10,12 +10,13 @@ Use an authenticated GitHub CLI and uv from the repository root. Choose a public
 
 ```sh
 umask 077
-uv run --no-project python -m scripts.issue_map inspect owner/repo 10 11 12 > observation.json
+work=$(mktemp -d /tmp/issue-review.XXXXXXXX)
+uv run --no-project python -m scripts.issue_map inspect owner/repo 10 11 12 > "$work/observation.json"
 ```
 
 Use a fresh filename for each observation. Shell redirection overwrites an existing file even if the read fails. Keep the previous review separately. The [discussion reader](github-threads.md) checks the complete inventory twice. The map also checks that GitHub lists each child under exactly its own parent and that every path leads to this root.
 
-After a successful read, copy the observation to a new private review file. Each issue has two fingerprints and a blank `summary`. The source fingerprint covers the full thread and its relationships. The scope fingerprint covers that issue, its ancestors and its descendants. Neither indicates approval. A trusted reviewer must read the actual sources, verify that another inspection still matches, and approve each piece of display text and each destination. Never copy fresh fingerprints onto old prose to remove a warning.
+After a successful read, copy the observation to a new private file named `review.json` in that same directory outside the checkout. Each issue has two fingerprints and a blank `summary`. The source fingerprint covers the full thread and its relationships. The scope fingerprint covers that issue, its ancestors and its descendants. Neither indicates approval. A trusted reviewer must read the actual sources, verify that another inspection still matches, and approve each piece of display text and each destination. Never copy fresh fingerprints onto old prose to remove a warning.
 
 Replace an issue’s null summary with an object like this. Use the cited issue’s exact `scope` from that same inspection for each issue link. The strings below illustrate the format.
 
@@ -41,10 +42,20 @@ Replace an issue’s null summary with an object like this. Use the cited issue�
 - Include at least one labelled link. Cite all other issues the conclusion depends on, including a sibling whose work influenced the decision. Comment IDs must occur in that thread. Issue links can also point at a heading. Same-repository PRs, commits, job links and files at a full commit SHA need only a label and URL. Reviewers must check those destinations, heading anchors, authorship, test results and release state manually. Recheck them on refresh. GitHub thread fingerprints cannot detect a changed PR or a change that exists only on a project board.
 - Treat the entire review as sensitive. The page contains issue numbers, hierarchy, states, times, destinations and approved summaries, even when collapsed. It omits raw discussion text and unapproved titles. It cannot detect a secret a reviewer puts in an approved field.
 
+## Check indirect evidence
+
+Suppose the parent relies on a child that cites a second branch. If that citation disappears, the parent’s old conclusion still needs review. After filling in the proposed summaries and links, run
+
+```sh
+uv run --no-project python -m scripts.issue_map dependencies "$work/review.json"
+```
+
+For each issue, this lists the other branches cited by its own summary, its descendants or further linked branches. Check the cited material before copying the corresponding object into that issue’s `dependencies` field alongside `source`, `scope` and `summary`. For example, if 11 cites 12, the entry for 11 includes `{"12": "scope of 12"}`. An empty object means no extra branches. A null fingerprint means a reference is outside the inventory and cannot be approved. Review changed citations and removed dependencies too. The command cannot discover implicit dependencies in prose or grant approval.
+
 ## Refresh and read
 
 ```sh
-uv run --no-project python -m scripts.issue_map refresh review.json map.html
+uv run --no-project python -m scripts.issue_map refresh "$work/review.json" "$work/map.html"
 ```
 
 Open `map.html` locally with JavaScript enabled. Use the disclosure buttons to open branches. Select a title for the evidence and next owner. Arrow keys move within the list and open or close branches. The link to the current issue uses its number in this file. The viewer uses session storage when available to remember expansion and focus. A hosted viewer may restrict storage and file links.
