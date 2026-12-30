@@ -25,6 +25,29 @@ If research is finished, keep its final decision. Use `commission` for a distinc
 2. Set triggers independently for first success, material blocker, contrary evidence or more resources. Failed, stuck and cancelled returns require the blocker trigger. Preserve partial progress as partial and mark any applicable triggers, including blockers or first success. The lead supplies a `Proposal` explaining what it accepts, declines or defers per notice, why, what it will do next and the verification for each obligation it wants to close. A trigger requires a reversal criterion and the strongest rival use of effort or a reason no viable rival exists.
 3. Verify the evidence, judgment and resource authority independently. `decide` checks coverage and derives remaining obligations. Stopping a branch leaves unresolved items visible. Neither a valid proposal nor a recovered record grants spending, execution or merge authority.
 
+## Bring an implementation opportunity into the next decision
+
+A launch patch passes locally and its report says the supervisor manually relayed the parent receipt. The independent supervisor supplies `Opportunity(notice="launch", step="exercise the parent handoff")` on that implementation `Batch`. The lead chooses the next approved ordinary change as `next_step` and supplies an `IntegrationPlan` with that exact opportunity and a `check` describing one observable parent receipt. This tests a connection the local patch result leaves unverified.
+
+The supervisor identifies one evidenced untested integration or routine manual step on a report in this batch, including green results and batches without triggers. Supply it through `Batch.opportunity`. Keep other opportunities in the supervisor's outstanding work. Research batches and unrelated notices cannot carry an opportunity. Required independent reviews and owner approvals remain mandatory. They are not avoidable interventions.
+
+Every current decision carrying an integration plan must leave at least one existing obligation open for follow-through. This applies to immediate and blocked plans. The supervisor must verify which remaining obligation covers the intended action and its check or reconsideration. Partial closure can preserve that obligation for a later report and normal completion. The check enforces an open obligation. The supervisor verifies its relevance.
+
+The supervisor tracks late and out-of-scope opportunities in the existing private outstanding-work log, including the responsible party and reconsideration event, and seeks any required owner scope decision. A separate `late_decision` can record a blocked plan with no open work after completion. It preserves the completed history and grants no authority to reopen or execute work.
+
+The lead supplies `Proposal.integration` with exactly matching notice and step. There are two valid modes:
+
+- Supply a nonblank `check` alone. Perform `next_step` as the earliest real task. Accept the corresponding report. Immediate plans cannot stop, escalate or use a late decision. The supervisor verifies that the action actually exercises the identified step and that the check is observable.
+- Leave `check` empty and supply nonblank `intended`, `blocker`, `owner` and `revisit`. Preserve the intended action, concrete obstacle, responsible party and earliest event for reconsideration. Keep outstanding work visible.
+
+`decide` rejects missing, orphaned, conflicting and malformed plans. `project` binds the complete record to its digest. `recover` uses the independently verified batch and effective decision, reconstructs the plan types and returns integration data as a plain dictionary when present. `check_history` applies the same checks to every version, including corrections. With no opportunity or plan, new fields are omitted entirely so historical record bytes and digests remain unchanged. Scope, evidence quality, earliest-task scheduling and permission still require independent human judgment.
+
+### Preserve a later interruption without a new report
+
+For a confirmed immediate plan interrupted before its observable check, call `interrupted_plan(batch=..., record=..., decision=..., effect=..., blocker=..., owner=..., revisit=...)`. The supervisor supplies the original verified batch, full record and verified effective decision. Each of the four interruption strings must be nonblank. The helper calls `recover`, takes `intended` from the original `next_step` and returns it with the original `check`, interruption details and the hex SHA-256 digest of the canonical full record. It accepts only immediate plans and leaves the closed record unchanged.
+
+Save this result in the existing private follow-up log keyed by project, run, path, batch, effect and record digest. Retain who identified the opportunity, who chose the action, what needed manual help and what remains unverified. On replacement or restart, independently verify the effective decision, reproduce the interruption result and compare every field with the saved entry. Hold on any mismatch, including a superseded digest, even if another batch has arrived. Reconcile corrections against the latest effective decision and preserve prior evidence. The helper has no storage or permission changes and cannot authenticate the supervisor's log or authorize retrying an effect.
+
 ## Check the decision before saving it
 
 A lead pauses work to ask the owner about cost. A second investigator then sends good news. The lead must account for the evidence. Only the owner can answer the cost question.
@@ -37,6 +60,8 @@ Call `check_history(active=active, history=history)` before returning a decision
 - For a correction, replace that entry in place. Include every earlier version of that batch in its `superseded` tuple, oldest first, without nesting. Recheck the entire history. A correction cannot change the remaining work or undo a hold. Reconcile any disputed closure separately with the owner.
 
 ## When evidence arrives after closure or a change of instructions
+
+First check for a [new message after a recorded exit](parent-returns.md#a-message-turns-up-after-a-recorded-exit). For that conflict, follow the private disposition procedure instead of steps 1–4 below. Keep the disputed notice in `pending_late` until independently reconciled. This exception also applies while a mandate is still open.
 
 Freeze the ordinary decision history through the closing decision or the last decision before a transition. Keep an immutable reference to that exact sequence, including corrections, in the transition evidence. Verify that reference during recovery. A report that arrives later cannot change the evidence the lead had at the time. Never append it to the old history or use that old mandate to authorize work.
 
@@ -55,7 +80,7 @@ With the [parent decision store](parent-returns.md), return `Decision(**project(
 
 Keep partial and cancelled reports in the batch with their original outcomes. For example, if one investigator finds a useful clue and the other is cancelled, the lead needs to say which clue to pursue and who still owes an answer. Include the blocker trigger for the cancellation. A cancellation report alone cannot prove that the worker stopped.
 
-Before recording either outcome, [check every reader and writer](parent-returns.md#when-the-owner-changes-instructions). The first such record upgrades the store to version 3. If an older reader is still in use or compatibility is uncertain, preserve the whole batch privately and hold it for manual reconciliation.
+Before recording either outcome, [check every reader and writer](parent-returns.md#reading-a-history-that-includes-worker-exits). Partial and cancelled reports require at least version 3. A batch that also records a supervisor exit observation requires version 4. Include its own notice and the blocker trigger when asking the lead to [decide on the exit](child-delivery.md#when-the-last-message-was-progress). If an older reader is still in use or compatibility is uncertain, preserve the whole batch privately and hold it for manual reconciliation.
 
 On restart, independently establish the current mandate revision first. A later approved and recorded transition takes precedence over every earlier decision. Verify the transition again against its original evidence and owner approval. If delivery was approved after research ended and no delivery decision exists yet, resume from the recorded delivery mandate. Never restore the prior research role or treat completed research as the end of approved delivery. Hold for reconciliation if a transition is uncertain.
 

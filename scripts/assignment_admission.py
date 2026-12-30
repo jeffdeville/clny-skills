@@ -150,7 +150,7 @@ class Admission:
             db.execute("SELECT issue, revision FROM pins LIMIT 0")
 
     @contextmanager
-    def _transaction(self, *, identity: bool = True) -> Iterator[sqlite3.Connection]:
+    def _transaction(self, *, identity: bool = True, timeout: float = 0.2) -> Iterator[sqlite3.Connection]:
         db = None
         try:
             info = self.database.lstat()
@@ -162,7 +162,7 @@ class Admission:
             ):
                 raise Hold("Database must be a private owned regular file")
             db = sqlite3.connect(
-                self.database.as_uri() + "?mode=rw", uri=True, timeout=0.2, isolation_level=None
+                self.database.as_uri() + "?mode=rw", uri=True, timeout=timeout, isolation_level=None
             )
             db.row_factory = sqlite3.Row
             db.execute("PRAGMA synchronous=FULL")
@@ -376,19 +376,36 @@ class Admission:
                 reconciled=reconciled,
             )
 
+    def check_active(self, *, expected: int) -> None:
+        """Check the control cutoff without waiting or invoking review callbacks."""
+        number(expected, 0)
+        with self._transaction(timeout=0.0) as db:
+            scope = db.execute("SELECT version, paused FROM scope").fetchone()
+            if scope["version"] != expected or scope["paused"]:
+                raise Hold("Control changed or paused")
+
     def inspect(self) -> dict:
-        with self._transaction() as db:
+        # Wait briefly behind an unrelated launch. Keep the same lock order
+        # with pending controls and never repeat an operation on contention.
+        with self._transaction(timeout=1.0) as db:
             scope = db.execute("SELECT * FROM scope").fetchone()
             events = [
                 dict(seq=r["seq"], observed=r["observed"], **json.loads(r["facts"]))
                 for r in db.execute("SELECT * FROM events ORDER BY seq")
             ]
+            pins = dict(db.execute("SELECT issue,revision FROM pins").fetchall())
             attempts = []
             for row in db.execute("SELECT * FROM attempts ORDER BY reserved,attempt"):
                 item = dict(row)
                 item["grant"] = json.loads(item.pop("grant_json"))
                 item["stale"] = bool(item["stale"]) or self._stale(
                     db, item["grant"]["path"], item["generation"]
+                )
+                # Distinguish a pause from a changed path for evidence review.
+                # No observation here renews a reservation or a launch grant.
+                item["prior_generation_only"] = (
+                    item["stale"] and item["generation"] < scope["generation"]
+                    and all(pins.get(i) == rev for i, rev in item["grant"]["path"])
                 )
                 attempts.append(item)
             return dict(

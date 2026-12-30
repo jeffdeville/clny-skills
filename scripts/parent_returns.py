@@ -53,6 +53,9 @@ class Scope:
             raise Hold("invalid input")
 
 
+EXIT_PREFIX = "supervisor-exit-1:sha256:"
+
+
 @dataclass(frozen=True, kw_only=True)
 class Return:
     notice: str
@@ -69,14 +72,29 @@ class Return:
     proposed: str
     completed: str
 
+    @property
+    def is_exit(self) -> bool:
+        return type(self.ordinal) is int and self.ordinal == 0
+
     def __post_init__(self) -> None:
+        if not _text(self.notice):
+            raise Hold("invalid notice")
+        if self.is_exit:
+            digest = self.notice.removeprefix(EXIT_PREFIX)
+            if (not self.notice.startswith(EXIT_PREFIX) or len(digest) != 64
+                    or any(c not in "0123456789abcdef" for c in digest)
+                    or self.outcome not in ("failed", "cancelled")):
+                raise Hold("invalid supervisor observation")
+        elif self.notice.startswith(EXIT_PREFIX):
+            raise Hold("reserved notice namespace")
         if self.outcome not in ("finished", "failed", "stuck", "partial", "cancelled"):
             raise Hold("invalid outcome")
         for field in fields(self):
             value = getattr(self, field.name)
-            if not (
-                _positive(value) if field.name in ("child", "attempt", "ordinal") else _text(value)
-            ):
+            if field.name == "ordinal" and self.is_exit:
+                continue
+            numeric = field.name in ("child", "attempt", "ordinal")
+            if not (_positive(value) if numeric else _text(value)):
                 raise Hold("invalid input")
 
 
@@ -173,7 +191,7 @@ class ParentReturns:
             connection.execute("PRAGMA synchronous=FULL")
             with connection:
                 connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-                if connection.execute("PRAGMA user_version").fetchone() not in ((2,), (3,)):
+                if connection.execute("PRAGMA user_version").fetchone() not in ((2,), (3,), (4,)):
                     raise Hold("incompatible parent decision store")
                 row = connection.execute(
                     "SELECT scope FROM mandates ORDER BY rowid DESC LIMIT 1"
@@ -285,10 +303,36 @@ class ParentReturns:
         return bool(rows)
 
     @staticmethod
+    def _check_exits(connection, fresh):
+        # All insertion paths, including late supervisor decisions, share this fence.
+        attempts = {}
+        for item in fresh:
+            attempts.setdefault((item.child, item.attempt), []).append(item)
+        for key, incoming in attempts.items():
+            if connection.execute(
+                "SELECT 1 FROM receipts WHERE child=? AND attempt=? AND ordinal=0", key
+            ).fetchone():
+                raise Hold("new result after a recorded exit")
+            if not any(r.is_exit for r in incoming):
+                continue
+            prior = connection.execute(
+                "SELECT payload FROM receipts WHERE child=? AND attempt=?", key
+            )
+            reports = [Return(**json.loads(row[0])) for row in prior]
+            reports.extend(r for r in incoming if not r.is_exit)
+            if not reports or any(r.outcome not in ("partial", "stuck") for r in reports):
+                raise Hold("exit requires unfinished work")
+            if sorted(r.ordinal for r in reports) != list(range(1, len(reports) + 1)):
+                raise Hold("incomplete progress before exit")
+
+    @staticmethod
     def _insert(connection, fresh, revision):
-        # Prevent an older reader from silently interpreting unsupported outcomes.
-        # The marker and the first such receipt must commit or roll back together.
-        if any(item.outcome in ("partial", "cancelled") for item in fresh):
+        ParentReturns._check_exits(connection, fresh)
+        # Commit the reader requirement with the receipts. Never downgrade a store.
+        version = connection.execute("PRAGMA user_version").fetchone()[0]
+        if version < 4 and any(r.is_exit for r in fresh):
+            connection.execute("PRAGMA user_version=4")
+        elif version < 3 and any(r.outcome in ("partial", "cancelled") for r in fresh):
             connection.execute("PRAGMA user_version=3")
         bid = connection.execute(
             "INSERT INTO batches(received,revision) VALUES (?,?)", (_now(), revision)
@@ -338,8 +382,15 @@ class ParentReturns:
             connection.execute("UPDATE batches SET non_start=? WHERE id=?", (_now(), bid))
         return bid, tuple(fresh), prior
 
-    def wake(self, returns: tuple[Return, ...], *, current: Current, decide: Decide) -> str:
-        """Reserve the exact new results before calling the lead outside the transaction."""
+    def wake(
+        self, returns: tuple[Return, ...], *, current: Current, decide: Decide,
+        recheck_before_save: bool = False,
+    ) -> str:
+        """Reserve new results and call the lead outside the transaction.
+
+        Current-report callers retain the response privately and require live
+        permission to record it. Ordinary callers retain a late answer here.
+        """
         reservation = self._reserve(self._unique(returns), current)
         if reservation is None:
             return "covered"
@@ -358,6 +409,8 @@ class ParentReturns:
         # After admission a crash may have interrupted the callback. Never replay it.
         decision = decide(fresh, callback_context)
         with self._db(write=True) as db:
+            if recheck_before_save:
+                self._authority(current)
             self._record(db, bid, decision, "lead", None)
         self._authority(current)
         return "decided"
