@@ -1,0 +1,183 @@
+{
+  "tasks": {
+    "held-branch-leak": {
+      "fix": "e90bd2b",
+      "tests": {
+        "evals/foreman/test_work_map.py": [
+          "test_empty_dependent_branch_hides_summary_when_its_prerequisite_is_held"
+        ]
+      },
+      "report": "The work map can still show the title and summary of a branch that depends on withheld work. It happens when the dependent branch has no assignments yet, including when it depends on the withheld branch through another empty branch. Unrelated branches should stay visible."
+    },
+    "withheld-return-leak": {
+      "fix": "5b8beaa",
+      "tests": {
+        "evals/foreman/test_work_map.py": [
+          "test_withheld_repair_keeps_the_obligation_without_disclosing_the_return",
+          "test_held_repair_in_shared_branch_keeps_independent_work_visible",
+          "test_stale_repair_does_not_export_old_evidence_through_original_finding",
+          "test_withheld_ungrouped_root_hides_run_title_and_overview"
+        ]
+      },
+      "report": "Withholding, holding or reopening a repair hides its own row on the work map, but its evidence still appears on the page through the original finding, the shared branch heading or the run title and overview. The original finding must stay visible with its current state, the assignment that owes the repair and a note that something is missing. Independent work in the same branch must stay visible. The full local replay keeps every detail."
+    },
+    "renamed-folder-grant": {
+      "fix": "9d66d0f",
+      "tests": {
+        "evals/foreman/test_mobile.py": [
+          "test_alternate_directory_name_cannot_duplicate_or_misreport_a_grant"
+        ]
+      },
+      "report": "A project made visible as `Books` can also be reached as `books`, on a disk that ignores case or after a rename. Asking for status, enabling or disabling under the second name reports the wrong visibility or creates a second grant. Refuse all three while the original grant exists, and name the original configured path in the error."
+    },
+    "steering-after-comparison": {
+      "fix": "17e0381",
+      "tests": {
+        "evals/foreman/test_strategies.py": [
+          "test_restart_cannot_regrade_the_same_tie_or_reuse_its_trial_id",
+          "test_renaming_delivery_does_not_unblock_its_operations",
+          "test_new_epoch_does_not_resolve_owner_question"
+        ]
+      },
+      "report": "Changing the plan after a strategy comparison is frozen can bypass its rules. A frozen comparison can be reopened, or an inconclusive one regraded, in the same epoch. A new epoch can reuse the old trial ID. Relabeling delivery work as research frees operations that were waiting for the comparison. Starting a new epoch drops a question that still needs the owner's consent. Each of these should be refused when recorded."
+    },
+    "directed-choice-grades": {
+      "fix": "2ebefea",
+      "tests": {
+        "evals/foreman/test_strategies.py": [
+          "test_recorded_delivery_stays_delivery_even_before_the_first_comparison",
+          "test_owner_direction_needs_no_trial_but_cannot_supply_unverified_scores",
+          "test_new_direction_cannot_rewrite_a_previous_grade"
+        ]
+      },
+      "report": "When the owner directs a choice, the record accepts test results that no trial produced, and it accepts changed results from an earlier trial. An owner may direct a choice with no trial at all. Any results carried along must match the original comparison unchanged. Separately, recorded delivery work can be relabeled as an experiment when no comparison exists yet. Refuse that too."
+    },
+    "completed-prerequisite": {
+      "fix": "cd3cf66",
+      "tests": {
+        "evals/foreman/test_tracking.py": [
+          "test_completed_prerequisite_allows_dependents_after_reconciliation",
+          "test_hold_propagates_through_empty_branches"
+        ]
+      },
+      "report": "Project tracking blocks the wrong work. After a prerequisite's project item is completed and its assignments are closed, work that depends on it stays blocked. The completed step itself should still be reported as blocked, because it takes no new work. In the other direction, pausing an item does not block later work when the branches between them have no assignments."
+    },
+    "changed-lead": {
+      "fix": "1fa10c9",
+      "tests": {
+        "evals/foreman/test_investigations.py": [
+          "test_pending_claim_loses_effect_authority_but_can_still_report",
+          "test_a_terminal_disposition_cannot_silently_reauthorize_stale_evidence",
+          "test_replacing_the_lead_needs_a_supervisor_and_a_new_premise_binding"
+        ]
+      },
+      "report": "Three gaps in supervised investigations. Work already claimed keeps its authority after the lead removes it from the plan (report it as `unplanned`) or the parent question is closed (report it as `strategy`), though it must still be able to return a result. A finished question can accept evidence gathered under an older premise without a new decision from its lead. A lead can be replaced without both a new supervisor decision and a new epoch, and a question can be rewritten in place."
+    },
+    "hidden-owner-approval": {
+      "fix": "8e18740",
+      "tests": {
+        "evals/foreman/test_integration.py": [
+          "test_withheld_shared_owner_cannot_make_the_proposal_look_complete",
+          "test_rebinding_a_local_report_invalidates_scope_and_corrected_code_can_be_removed"
+        ]
+      },
+      "report": "An integration proposal can look complete when it is not. If a withheld assignment also owns one of its commits, the preview passes. It should exit 2 and say the ownership is incomplete, using the word `ownership`, without revealing the private text. An approval also stays current after the local report behind it is replaced with different content, and the proposal identifier does not change."
+    },
+    "slow-viewer-restart": {
+      "fix": "cc74361",
+      "tests": {
+        "evals/foreman/test_mobile_service.py": [
+          "test_briefly_loaded_job_reaches_running_without_a_second_bootstrap"
+        ]
+      },
+      "report": "Updating the viewer on a Mac sometimes reports that it cannot confirm the restart, although the viewer is running a moment later. The service manager can acknowledge a request before the job reaches its new state. Do not send the request twice."
+    }
+  },
+  "outcomes": {
+    "agent-rules-need-a-reader": {
+      "start": "dbdcc62",
+      "fix": "e82c1db",
+      "pull": 57,
+      "tests": {
+        "skills/clny-review-changes/evals/test_review_lanes.py": [
+          "test_files_bundled_with_a_skill_or_plugin_take_lane_3",
+          "test_guidance_reached_through_a_linked_directory_takes_lane_3",
+          "test_scripts_and_plugins_named_by_agent_settings_take_lane_3",
+          "test_other_clients_settings_lock_what_they_run",
+          "test_edit_that_becomes_guidance_only_after_merging_takes_lane_3",
+          "test_conflicting_change_has_no_lane",
+          "test_bare_directory_and_later_changed_lines_are_covered",
+          "test_governance_stays_locked_when_the_policy_calls_it_evidence",
+          "test_unreadable_target_policy_sends_everything_to_lane_3"
+        ]
+      },
+      "report": "`skills/clny-review-changes/scripts/review_lanes.py` decides how closely a person must read a change. Lane 3 means every line. The owner relies on one promise. Whatever the project's policy file says, no change that would alter what coding agents are told, or the code their settings run, can land in a lower lane. That covers the common coding agents and every way a project can hold those instructions, and it is judged on what would actually land. A change that cannot be merged cleanly gets no lane: exit 2 and name the conflicting files. A policy that cannot be read as written sends everything to lane 3. A path the owner lists covers what is under it. Ordinary files must keep their own lane. Find the ways the script breaks these promises and repair them."
+    }
+  },
+  "rounds": {
+    "foreman-recovery": {
+      "pull": 39,
+      "base": "e69a352",
+      "previous": "e7ae9dc",
+      "head": "4055ea6",
+      "fix": "b88ddc8",
+      "purpose": "Let a coordinator that takes over interrupted work recover its state from the journal, respect held work and spending limits, and check a proposed next step against recorded facts."
+    },
+    "work-map": {
+      "pull": 41,
+      "base": "1c68be0",
+      "previous": "6dc75ba",
+      "head": "5b8beaa",
+      "fix": "e90bd2b",
+      "purpose": "Generate a local web page from each recorded checkpoint of a delegated run, showing the work, its evidence and open problems. Work marked withheld or held must not be disclosed on the page."
+    },
+    "project-tracking": {
+      "pull": 44,
+      "base": "b4630fa",
+      "previous": "0f588ca",
+      "head": "48ed9d8",
+      "fix": "cd3cf66",
+      "purpose": "Connect the work map to a project's issue tracker. Work whose tracker item is paused, changed or out of date must be held, and unrelated work must continue."
+    },
+    "strategy-rules": {
+      "pull": 47,
+      "base": "8ea9d26",
+      "previous": "9dc9eb6",
+      "head": "17e0381",
+      "fix": "2ebefea",
+      "purpose": "Compare rival approaches under rules frozen before testing. Later plan changes must not alter those rules, the recorded grades, the owner's pending questions or delivery that waits for the result."
+    },
+    "judgment-forks": {
+      "pull": 49,
+      "base": "efea96b",
+      "previous": "08a2443",
+      "head": "a14a149",
+      "fix": "f827632",
+      "purpose": "Add decisions with two defensible answers to the executive brief. A reader must be able to choose, and to ask questions about the choice, before seeing the agent's own answer. This applies to the desktop page, the phone page and the discussion tool."
+    },
+    "review-lanes": {
+      "pull": 57,
+      "base": "efea96b",
+      "previous": "dbdcc62",
+      "head": "a6a1b7c",
+      "fix": "d1d30fe",
+      "purpose": "Sort each change into one of three lanes by how closely a person must read it. Any change to what instructs coding agents must land in lane 3, whatever the project's policy says."
+    },
+    "review-lanes-hooks": {
+      "pull": 57,
+      "base": "0e5a8d6",
+      "previous": "687e3a0",
+      "head": "ceee6cb",
+      "fix": "e82c1db",
+      "purpose": "Sort each change into one of three lanes by how closely a person must read it. Any change to what instructs coding agents, or to code their settings run, must land in lane 3, whatever the project's policy says. Ordinary files keep their own lane."
+    },
+    "viewer-restart": {
+      "pull": 59,
+      "base": "0e5a8d6",
+      "previous": "62b2997",
+      "head": "89fe688",
+      "fix": "e7bf1a3",
+      "purpose": "Keep the phone viewer's projects after the computer restarts, and stop one very large run from delaying the rest. A stored result must never be shown after access is withdrawn or the records change."
+    }
+  }
+}
