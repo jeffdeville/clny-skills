@@ -1,9 +1,11 @@
 """Exercise a supervised launch from a second project with disposable local processes."""
 
+from contextlib import closing
 from dataclasses import replace
 import json
 import os
 from pathlib import Path
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -103,6 +105,59 @@ class SupervisedLaunch(LaunchFixture, unittest.TestCase):
         calls = list(self.root.glob("*/codex/calls"))
         self.assertEqual(len(calls), 1)
         self.assertEqual(len(calls[0].read_text().splitlines()), 1)
+
+    def test_before_spawn_sees_durable_reservation_before_process(self):
+        seen = []
+
+        def claim():
+            # Inspect committed state without taking the launcher's writer lock.
+            uri = self.admission.database.as_uri() + "?mode=ro"
+            with closing(sqlite3.connect(uri, uri=True, timeout=0)) as db:
+                db.row_factory = sqlite3.Row
+                (row,) = db.execute("SELECT * FROM attempts")
+            self.assertEqual(Grant.from_record(json.loads(row['grant_json'])), self.grant)
+            self.assertIsNone(row['native'])
+            self.assertIsNone(row['outcome'])
+            self.assertTrue(row['reserved'])
+            self.assertFalse((Path(row['state_dir']) / 'launch.json').exists())
+            self.assertEqual(set(self.turn.workspace.iterdir()),
+                             {self.turn.workspace / 'codex'})
+            self.assertFalse(list(self.root.glob('*/codex/calls')))
+            seen.append('claim')
+
+        running = launch(admission=self.admission, grant=self.grant,
+                         current=lambda: self.grant, turn=self.turn,
+                         before_spawn=claim)
+        self.assertEqual(running.candidate(timeout=5)['text'], 'candidate')
+        self.assertEqual(seen, ['claim'])
+        self.assertEqual((self.turn.workspace / 'codex' / 'calls').read_text().splitlines(),
+                         ['one question'])
+
+    def test_before_spawn_failure_keeps_reservation_without_launch(self):
+        seen = []
+
+        def fail():
+            seen.append('claim')
+            raise Hold('Claim failed')
+
+        with patch('scripts.brood_launch.subprocess.Popen') as start:
+            with self.assertRaisesRegex(Hold, 'Claim failed'):
+                launch(admission=self.admission, grant=self.grant,
+                       current=lambda: self.grant, turn=self.turn, before_spawn=fail)
+            start.assert_not_called()
+        self.assertEqual(seen, ['claim'])
+        self.assertEqual(set(self.turn.workspace.iterdir()), {self.turn.workspace / 'codex'})
+        reopened = Admission(self.store, **self.identity)
+        (row,) = reopened.inspect()['attempts']
+        self.assertIsNone(row['native'])
+        self.assertIsNone(row['outcome'])
+        self.assertFalse((Path(row['state_dir']) / 'launch.json').exists())
+        other = replace(self.grant, attempt='blocked', worker='bob')
+        with self.assertRaises(Hold):
+            launch(admission=reopened, grant=other, current=lambda: other,
+                   turn=self.turn, before_spawn=fail)
+        self.assertEqual(seen, ['claim'])
+        self.assertFalse(list(self.root.glob('*/codex/calls')))
 
     def test_reopening_candidate_does_not_authorize_a_retry(self):
         with patch.dict(os.environ, OPENAI_API_KEY="should-not-be-inherited"):
