@@ -13,6 +13,7 @@ Include only what matters:
 - Observed behavior and reported symptoms, with source and verification limits when relevant.
 - Acceptance scenarios: concrete situations and expected outcomes.
 - Firm constraints, conditional preferences with rationale, and delegated engineering choices.
+- Requested comparisons, baseline, substitution authority, budget, likely failures and evidence of usefulness where relevant.
 - Consequential uncertainty, its dependent work, and the next authorized action.
 - Canonical location and revision or source snapshot, decision status, and provenance sufficient for a fresh recipient.
 
@@ -34,11 +35,11 @@ Read the project, the request and the latest dated agreement before asking quest
 | Compare A and B | Keep both candidates and the requested baseline under comparable conditions. |
 | Find other approaches | Seek alternatives beyond those already named. |
 
-Separate an idea offered for context from a request to test it or a requirement to use it. Record permitted substitutions and who can approve them. When the choice belongs to the owner, keep the requested test open until they decide. If unclear and consequential, show what would change in one concrete case and ask. Never silently replace a requested comparison. Permission to explore, test, adopt and release are separate.
+Separate an idea offered for context from a request to test it or a requirement to use it. Record permitted substitutions and who can approve them. Only the owner can drop or replace a requested comparison unless they explicitly delegated that choice. A preference, cost or feasibility problem may block a test. Keep it open until the authorized person decides. If the choice is unclear and consequential, show what would change in one concrete case and ask. Permission to explore, test, adopt and release are separate.
 
 At handoff, resumption and before choosing, the responsible lead checks each name against the source agreement and dated corrections. Show its status with evidence, a blocker or the decision authorizing a change. Carry the remaining obligations forward. An independent scout can explore without preferred solutions. Its brief never replaces the lead's full agreement.
 
-Where private recording is permitted, link each intake to the project’s existing work record and revision when available. Mark missing references unknown. For each consequential choice, record why a question was needed or the answer was already clear. Count questions asked and missed. Record measured owner effort and ambiguities resolved. At handoff and later review compare requested and retained tests. Record omissions, scope changes before and after work began, later corrections, avoidable rework and when you checked. Distinguish waiting from owner effort. Mark unavailable observations unknown. Keep raw interviews private.
+The responsible lead checks coverage at intake, handoff, correction and closeout. If recording is prohibited, report the evidence gap within disclosure limits. Where private recording is permitted, link each intake to the project’s existing work record and revision when available. Mark missing references unknown. For each consequential choice, record why a question was needed or the answer was already clear. Count questions asked and missed. Record measured owner effort and ambiguities resolved. At handoff and later review compare requested and retained tests. Record omissions, scope changes before and after work began, later corrections, avoidable rework and when you checked. Distinguish waiting from owner effort. Mark unavailable observations unknown. Keep raw interviews private.
 
 ### Trace a material requirement change
 

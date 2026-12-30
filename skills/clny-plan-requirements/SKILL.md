@@ -82,7 +82,7 @@ If useful authorized work remains and neither a decision nor a blocker requires 
 
 ## Check readiness at the intended boundary
 
-The durable contract identifies its canonical reference, recoverable agreement baseline, stage, approval status and provenance, purpose/scope, required behavior, exclusions, acceptance scenarios, constraints, conditional preferences, delegated choices, evidence gaps, and permitted next actions. Consolidate conversation changes before handoff; saving a proposal does not approve it. After compaction or a resumed session, re-read the canonical document rather than reconstructing the contract from chat memory.
+The durable contract identifies its canonical reference, recoverable agreement baseline, stage, approval status and provenance, purpose/scope, required behavior, exclusions, acceptance scenarios, likely failures, usefulness evidence, budget, requested comparisons and substitution authority, constraints, conditional preferences, delegated choices, evidence gaps, and permitted next actions. Consolidate conversation changes before handoff; saving a proposal does not approve it. After compaction or a resumed session, re-read the canonical document rather than reconstructing the contract from chat memory.
 
 Before asking for approval, reconcile consequential evidence and owner decisions. For substantial or cross-boundary work, rehearse the contract with a fresh reader when delegation is available and permitted. Give the reader the contract and relevant raw evidence, not the interview transcript or expected answer. Ask which comparisons survive, who can substitute an option, what must hold, what they may change, what remains conditional, and what would require owner clarification. Otherwise perform a labeled self-review.
 
