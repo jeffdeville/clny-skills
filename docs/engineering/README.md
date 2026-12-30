@@ -15,6 +15,8 @@ CLNY ships portable workflow skills and selectable guidance for projects using C
 
 Use the tracked guide paths below from either client. For this self-hosting repository the guide revision travels with the reviewed source commit. Editors read the affected rows before editing. Reviewers select the rows again from the changed responsibilities. A sample inside a bundled Elixir, Swift or business guide is distribution content: its presence alone does not enroll this repository in that practice.
 
+[Choose specialists for a plan or pull request](specialist-briefs.md) and check which files or guide changes need a second look.
+
 | Area | What it owns and which guidance to use | Evidence |
 | --- | --- | --- |
 | Skill directories and their reader guides | Workflow contracts, decisions and handoffs. Use the [workflow index](../../README.md#workflows-and-order), the affected skill's instructions and [contributor guide](../../CONTRIBUTING.md). Apply [architecture](../../skills/clny-configure/references/guides/architecture/guide.md) where a handoff changes authority or state ownership. | Walk the human route and the editor route from the root. Render changed diagrams. |
@@ -24,6 +26,7 @@ Use the tracked guide paths below from either client. For this self-hosting repo
 | Skill evals and top-level evals | Regression evidence for tools, charter decisions and client behavior. Use the [verification guide](../../evals/README.md). | Keep evidence attributable to the client, role and revision that produced it. |
 | [Front page](../../site/index.html) and its [deployment](../../scripts/deploy_site.py) | A static index of published runs, deployed by the release workflow. The [publisher](../../skills/clny-deliver-outcome/publish.md) owns the names and headers it reads. | Publish to a disposable S3 store, then browse runs, a timeline and a report at phone width. |
 | docs, root instructions and installation guidance | Contributor navigation, accepted proposals, migration and rollback. README is the public entry, AGENTS is the editor entry and CLAUDE points to AGENTS. The root ignore rules exclude local environment and generated Python files. | Follow relevant links from a clean checkout and check both audiences against the change. |
+| [Which answers a lead can use](child-delivery.md#which-answers-can-the-lead-still-use) | The [supervised check](../../scripts/current_reports.py) verifies eligible reports against the [launch record](supervised-admission.md) and [parent decisions](parent-returns.md). | Run the [recovery tests](../../evals/foreman/test_current_reports.py) with `uv run --no-project python -m unittest evals.foreman.test_current_reports`. |
 | [Compare PR review evidence](review-comparison.md) | Identify stale comparisons and conflicting provider records before handoff. Keep independent confirmation and merge approval separate. | Run the [command tests](../../evals/foreman/test_compare_review.py) with `uv run --no-project python -m unittest evals.foreman.test_compare_review`. |
 | Project tracing configuration | The registry maps short labels to the guides above. Inspect [tracing setup and evidence limits](../../skills/clny-configure/references/guidance-tracing.md). | Verify a registered read and an unrelated read in each actual client profile before claiming delivery. |
 
@@ -57,6 +60,14 @@ On November 29, 2026, Jeff confirmed one responsibility at **proportionate** amb
 | Exposure | **Adopted.** Keep raw chats, private tickets, credentials and machine-specific settings out of the repository and board. A new data destination, paid evaluation or consumer migration needs authority for that work. Routine verification uses targeted checks without recurring paid model runs. |
 
 The scope map above adopts the repository's tracked guides at the revision under review, including the naming and behavior-verification guidance revised in 0.8.1. Native profile checks establish delivery in the tested configurations. Each feature still needs its own attributable evidence. A reviewer's own reads cannot establish which guidance the author consulted.
+
+[Build a local issue map](issue-map.md) from a complete public GitHub tree and privately reviewed explanations. Use the [map checks](../../evals/foreman/test_issue_map.py) when changing how the map handles edits, links and failed updates.
+
+[Check a long GitHub discussion](github-threads.md) before refreshing the work map, especially when evidence spans several pages or an earlier comment has changed.
+
+[Checking a supervised research round](research-rounds.md) explains how to compare competing issue branches within a shared allowance and verify which work overlapped.
+
+[Match child reports to the right lead](child-delivery.md) before asking a parent to act on Brood deliveries.
 
 ## Work carried forward
 
