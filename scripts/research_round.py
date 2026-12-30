@@ -1,4 +1,4 @@
-"""Check scoped research funding, shared budgets and observed overlap; the supervisor owns omissions, future holds and matching choice scopes to trigger authority."""
+"""Check research funding by issue, shared effort limits and observed overlap in one supplied round."""
 
 from dataclasses import dataclass
 from itertools import combinations
@@ -91,7 +91,9 @@ class Study:
 
     def __post_init__(self) -> None:
         texts(self, "project run question baseline")
-        need(positive(self.root) and positive(self.limit), "root and limit must be positive integers")
+        need(
+            positive(self.root) and positive(self.limit), "root and limit must be positive integers"
+        )
         items(self.required, str, "required")
         items(self.lines, Line, "lines")
         need(len(set(self.required)) == len(self.required), "duplicate required name")
@@ -194,7 +196,7 @@ def _tree(study: Study):
     return paths, blocked, revisions, limits
 
 
-def _round(history, requests, triggers, choices, paths, revisions, root):
+def _round(history, requests, triggers, choices):
     prior: dict[str, Attempt] = {}
     for attempt in history:
         need(attempt.state != "requested", "a proposal is not history")
@@ -217,26 +219,24 @@ def _round(history, requests, triggers, choices, paths, revisions, root):
     need(len(choice_keys) == len(choices), "duplicate choice key")
     need(trigger_keys == choice_keys, "each trigger needs exactly one choice; no extras")
     need(not requests or bool(triggers), "requests require a bound funding decision")
+    return prior, requested
+
+
+def _check_funding(requests, choices, paths, revisions):
+    scopes = {tuple((issue, revisions[issue]) for issue in path) for path in paths.values()}
     covered: set[str] = set()
     for choice in choices:
-        scope = choice.scope or ((root, revisions[root]),)
-        ids = tuple(issue for issue, revision in scope)
-        need(ids[-1] in paths and ids == paths[ids[-1]], "choice scope violates current ancestry")
+        scope = choice.scope
         need(
-            all(revision == revisions[issue] for issue, revision in scope),
-            "choice scope has superseded revisions",
+            not scope or scope in scopes, "choice scope differs from current ancestry or revisions"
         )
-        scoped = {
-            attempt.token for attempt in requests
-            if attempt.path[:len(scope)] == scope
-        }
+        scoped = {attempt.token for attempt in requests if attempt.path[: len(scope)] == scope}
         need(
             set(choice.fund) == scoped,
             "each choice must fund exactly the requests at or below its scope",
         )
         covered.update(scoped)
-    need(covered == requested, "every request must be covered by a choice")
-    return prior, requested
+    need(covered == {attempt.token for attempt in requests}, "every request must be covered")
 
 
 def _overlap(observed: list[Attempt], current: dict[str, bool]) -> dict[tuple[str, str], int]:
@@ -274,7 +274,8 @@ def assess(
     ):
         items(value, cls, label)
     paths, blocked, revisions, limits = _tree(study)
-    prior, requested = _round(history, requests, triggers, choices, paths, revisions, study.root)
+    prior, requested = _round(history, requests, triggers, choices)
+    _check_funding(requests, choices, paths, revisions)
     spent = dict.fromkeys(paths, 0)
     reserved = dict.fromkeys(paths, 0)
     proposed = dict.fromkeys(paths, 0)

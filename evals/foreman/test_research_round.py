@@ -70,7 +70,9 @@ def check(history=(), requests=(), study=STUDY, triggers=(), choices=()):
     if requests and not triggers and not choices:
         triggers = (replace(SUCCESS, kind="resources"),)
         choices = (replace(REDIRECT, fund=tuple(i.token for i in requests)),)
-    return assess(study=study, history=history, requests=requests, triggers=triggers, choices=choices)
+    return assess(
+        study=study, history=history, requests=requests, triggers=triggers, choices=choices
+    )
 
 
 class ResearchRound(unittest.TestCase):
@@ -153,16 +155,22 @@ class ResearchRound(unittest.TestCase):
                 check(requests=(SECOND,), triggers=(cause,), choices=(REDIRECT,))
             with self.assertRaises(Hold):
                 check(
-                    requests=(FOLLOW,), triggers=(cause,), choices=(replace(REDIRECT, action="stop"),)
+                    requests=(FOLLOW,),
+                    triggers=(cause,),
+                    choices=(replace(REDIRECT, action="stop"),),
                 )
             check(triggers=(cause,), choices=(replace(REDIRECT, action="escalate", fund=()),))
             check(
-                requests=(FOLLOW,), triggers=(cause,), choices=(replace(REDIRECT, action="continue"),)
+                requests=(FOLLOW,),
+                triggers=(cause,),
+                choices=(replace(REDIRECT, action="continue"),),
             )
 
     def test_reject_ambiguous_attempts_and_invalid_paths(self):
         with self.assertRaises(Hold):
-            check((observed(FIRST), observed(SECOND), replace(observed(FIRST), evidence="different")))
+            check(
+                (observed(FIRST), observed(SECOND), replace(observed(FIRST), evidence="different"))
+            )
         for path in (ROOT + ((4, "a"),), ((True, "root"), (2, "a")), ROOT + ((2, "a"), (2, "a"))):
             with self.assertRaises(Hold):
                 check(requests=(replace(FIRST, path=path),))
@@ -190,3 +198,80 @@ class ResearchRound(unittest.TestCase):
             check(triggers=(SUCCESS, cause), choices=(replace(REDIRECT, fund=()),))
         with self.assertRaises(Hold):
             check(triggers=(cause,), choices=(replace(REDIRECT, fund=()),))
+
+    def test_one_stopped_branch_allows_an_approved_sibling_followup(self):
+        cause = replace(SUCCESS, key="provider-blocked", kind="blocker")
+        queue = replace(REDIRECT, scope=FIRST.path)
+        for action in ("stop", "escalate"):
+            paused = replace(
+                REDIRECT,
+                scope=SECOND.path,
+                key=cause.key,
+                action=action,
+                reason="provider cannot change the decision",
+                fund=(),
+            )
+            result = check(
+                (observed(FIRST), observed(SECOND)),
+                (FOLLOW,),
+                triggers=(SUCCESS, cause),
+                choices=(queue, paused),
+            )
+            self.assertEqual(result["remaining"][1], 0)
+            self.assertEqual(result["proposed"], {1: 1, 2: 1, 3: 0, 4: 1})
+            for path in ((), ROOT, FIRST.path, FOLLOW.path):
+                with self.assertRaises(Hold):
+                    check(
+                        requests=(FOLLOW,),
+                        triggers=(SUCCESS, cause),
+                        choices=(queue, replace(paused, scope=path)),
+                    )
+
+    def test_independent_choices_still_share_the_parent_allowance(self):
+        provider = replace(SUCCESS, key="provider")
+        branches = dict(
+            triggers=(SUCCESS, provider),
+            choices=(
+                replace(REDIRECT, scope=FIRST.path, fund=("A",)),
+                replace(REDIRECT, key=provider.key, scope=SECOND.path, fund=("B",)),
+            ),
+        )
+        self.assertEqual(check(requests=(FIRST, SECOND), **branches)["remaining"][1], 1)
+        with self.assertRaises(Hold):
+            check(requests=(FIRST, SECOND), study=replace(STUDY, limit=1), **branches)
+        with self.assertRaises(Hold):
+            check(requests=(FIRST, SECOND), triggers=(SUCCESS,), choices=branches["choices"][:1])
+
+    def test_every_applicable_decision_must_cover_the_request(self):
+        ancestor = replace(SUCCESS, key="parent")
+        for scope in ((), ROOT, FIRST.path):
+            with self.assertRaises(Hold):
+                check(
+                    requests=(FOLLOW,),
+                    triggers=(SUCCESS, ancestor),
+                    choices=(REDIRECT, replace(REDIRECT, key=ancestor.key, scope=scope, fund=())),
+                )
+        with self.assertRaises(Hold):
+            check(
+                requests=(FOLLOW,),
+                triggers=(SUCCESS,),
+                choices=(replace(REDIRECT, scope=SECOND.path),),
+            )
+
+    def test_even_an_unfunded_stop_needs_current_ancestry(self):
+        for scope in (
+            ((1, "old"), (2, "a")),
+            ROOT + ((2, "old"), (4, "a")),
+            ROOT + ((4, "a"),),
+            ROOT + ((5, "a"),),
+            ((True, "root"),),
+            (("1", "root"),),
+            ((),),
+            (1,),
+            None,
+        ):
+            with self.assertRaises(Hold):
+                check(
+                    triggers=(SUCCESS,),
+                    choices=(replace(REDIRECT, action="stop", fund=(), scope=scope),),
+                )
