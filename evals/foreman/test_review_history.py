@@ -26,6 +26,12 @@ def round_record(pr, number=1, criteria='c'):
     return dict(scope=scope(pr, number, criteria), roles=list(ROLES), origin='historical')
 
 
+def extra_reviewer():
+    return dict(role='Security', reason='Review trust boundaries',
+                question='Can this change expose a private record?',
+                paths=['*'], guides=['docs/engineering/assignment-report.md'])
+
+
 def note(verdict='pass', *, stale=False, publication='published'):
     return dict(verdict=verdict, reply='observed', publication=publication,
                 stale=stale, charge_micros=None)
@@ -113,6 +119,153 @@ class ReviewHistoryTests(unittest.TestCase):
         self.assertEqual((counts['requests'], counts['missing_launches']), (3, 0))
         self.assertEqual(len(release['attempts']), 7)
         self.assertNotIn('packet-', json.dumps(result))
+
+    def test_repeated_comparison_preserves_evidence_and_distinct_rounds(self):
+        h = history()
+        h['external'][0]['annotation']['charge_micros'] = 23
+        before = report(document(h))
+        original = copy.deepcopy(h)
+        h['rounds'].append(round_record(157, 2))
+        result = report(document(h))
+        summary = result['histories'][0]
+        first, second = summary['rounds']
+        self.assertEqual(first['comparison'], second['comparison'])
+        self.assertNotEqual(first['ref'], second['ref'])
+        self.assertEqual(first, before['histories'][0]['rounds'][0])
+        self.assertEqual(summary['attempts'], before['histories'][0]['attempts'])
+        self.assertEqual(result['inventory_counts'], before['inventory_counts'])
+        counts = summary['counts']
+        self.assertEqual((counts['rounds'], counts['requests'],
+                          counts['missing_launches'], counts['launches']), (2, 6, 3, 3))
+        self.assertEqual((counts['known_charge_micros'], counts['unknown_charges']), (23, 2))
+        self.assertEqual(report(document(original)), before)
+        self.assertEqual(report(document(h, copy.deepcopy(h))), result)
+
+    def test_additional_reviewer_changes_duties_not_comparison(self):
+        h = history()
+        second_scope = scope(157, 2)
+        second_scope['additional'] = [extra_reviewer()]
+        second = frozen_round(dict(
+            scope=second_scope,
+            roles=[dict(role=r) for r in ROLES + ['Security']]))
+        h['rounds'].append(second)
+        h['external'].append(start('security', 'Security', 2))
+        summary = report(document(h))['histories'][0]
+        first, second = summary['rounds']
+        self.assertEqual(first['comparison'], second['comparison'])
+        self.assertNotEqual(first['ref'], second['ref'])
+        self.assertEqual(len(second['roles']), 4)
+        counts = summary['counts']
+        self.assertEqual((counts['rounds'], counts['roles'], counts['requests'],
+                          counts['launches'], counts['missing_launches']), (2, 4, 7, 4, 3))
+
+    def test_changed_comparison_fields_remain_distinct(self):
+        for field, value in (('base', 'd' * 40), ('head', 'e' * 40),
+                             ('criteria', 'f' * 64)):
+            with self.subTest(field=field):
+                h = history()
+                second = round_record(157, 2)
+                second['scope'][field] = value
+                h['rounds'].append(second)
+                first, second = report(document(h))['histories'][0]['rounds']
+                self.assertNotEqual(first['comparison'], second['comparison'])
+                self.assertNotEqual(first['ref'], second['ref'])
+
+    def test_same_round_conflicts_still_reject_excluded_scope_fields(self):
+        for field in ('additional', 'roles', 'origin', 'base', 'head', 'criteria'):
+            with self.subTest(field=field):
+                h = history()
+                if field == 'additional':
+                    h['rounds'][0]['scope']['additional'] = [extra_reviewer()]
+                    h['rounds'][0]['roles'].append('Security')
+                changed = copy.deepcopy(h['rounds'][0])
+                if field == 'additional':
+                    changed['scope']['additional'][0]['question'] = 'Are receipts private?'
+                elif field == 'roles':
+                    changed['roles'].append('Security')
+                elif field == 'origin':
+                    changed['origin'] = 'policy'
+                else:
+                    changed['scope'][field] = 'd' * (64 if field == 'criteria' else 40)
+                for candidate in (h['rounds'][0], changed):
+                    valid = copy.deepcopy(h)
+                    valid['rounds'] = [candidate]
+                    report(document(valid))
+                h['rounds'].append(changed)
+                with self.assertRaises(ValueError):
+                    report(document(h))
+                result = cli(json.dumps(document(h)))
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, '')
+
+    def test_cli_frozen_extras_fail_closed_and_valid_unstarted_duty_is_counted(self):
+        for origin in ('historical', 'policy'):
+            for case in ('valid', 'omitted', 'case_mismatch', 'duplicate_extra',
+                         'duplicate_role', 'reserved', 'paths', 'shape',
+                         'reason', 'question', 'guides', 'empty_guides', 'name'):
+                with self.subTest(origin=origin, case=case):
+                    h = history()
+                    row = h['rounds'][0]
+                    row['origin'] = origin
+                    row['scope']['additional'] = [extra_reviewer()]
+                    row['roles'].append('Security')
+                    extra = row['scope']['additional'][0]
+                    if case == 'omitted':
+                        row['roles'].remove('Security')
+                    elif case == 'case_mismatch':
+                        row['roles'][-1] = 'security'
+                    elif case == 'duplicate_extra':
+                        row['scope']['additional'].append(dict(extra, role='security'))
+                    elif case == 'duplicate_role':
+                        row['roles'].append('security')
+                    elif case == 'reserved':
+                        extra['role'] = 'Independent provider'
+                    elif case == 'paths':
+                        extra['paths'] = ['scripts/']
+                    elif case == 'shape':
+                        del extra['question']
+                    elif case in ('reason', 'question'):
+                        extra[case] = ' '
+                    elif case == 'guides':
+                        extra['guides'] = 'not-a-list'
+                    elif case == 'empty_guides':
+                        extra['guides'] = []
+                    elif case == 'name':
+                        extra['role'] = 'Bad/Name'
+                    result = cli(json.dumps(document(history(158), h)))
+                    if case == 'valid':
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual(result.stderr, '')
+                        counts = json.loads(result.stdout)['histories'][0]['counts']
+                        self.assertEqual((counts['requests'], counts['launches'],
+                                          counts['missing_launches']), (4, 3, 1))
+                    else:
+                        self.assertEqual(result.returncode, 2)
+                        self.assertEqual(result.stdout, '')
+                        self.assertEqual(result.stderr, '{"error":"invalid review history"}\n')
+
+    def test_independent_duty_is_required_only_for_policy_and_adapter_checks_extras(self):
+        for origin in ('historical', 'policy'):
+            for provider in (None, 'independent provider', 'Independent provider'):
+                with self.subTest(origin=origin, provider=provider):
+                    h = history()
+                    h['external'] = h['external'][:2]
+                    row = h['rounds'][0]
+                    row['origin'] = origin
+                    row['roles'] = ROLES[:2] + ([] if provider is None else [provider])
+                    result = cli(json.dumps(document(h)))
+                    if origin == 'historical' or provider == 'Independent provider':
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                    else:
+                        self.assertEqual(result.returncode, 2)
+                        self.assertEqual(result.stdout, '')
+        roster = dict(scope=scope(157), roles=[dict(role=r) for r in ROLES])
+        roster['scope']['additional'] = [extra_reviewer()]
+        with patch('scripts.review_roles.roster', side_effect=AssertionError('discovery')):
+            with self.assertRaises(ValueError):
+                frozen_round(roster)
+            roster['roles'].append(dict(role='Security'))
+            self.assertEqual(frozen_round(roster)['roles'], ROLES + ['Security'])
 
     def test_changed_criteria_on_same_head_is_a_separate_round(self):
         h = history()

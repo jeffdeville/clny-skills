@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 from . import colony_evidence as evidence
-from . import review_roles
+from . import review_roles, specialist_brief
 from .assignment_admission import Admission, Grant, Hold
 
 require = evidence.require
@@ -78,6 +78,19 @@ def validate_round(row):
     require(bool(roles))
     names = [role_name(name).casefold() for name in roles]
     require(len(names) == len(set(names)))
+    extra_names = {'independent provider'}
+    for extra in row['scope']['additional']:
+        fields(extra, 'role reason question paths guides')
+        name = role_name(extra['role'])
+        require(name.casefold() not in extra_names)
+        extra_names.add(name.casefold())
+        require(name in roles)
+        text(extra['reason'])
+        text(extra['question'])
+        require(extra['paths'] == ['*'])
+        specialist_brief.string_list(extra['guides'], specialist_brief.path)
+    if row['origin'] == 'policy':
+        require('Independent provider' in roles)
     canonical(row)
 
 
@@ -336,7 +349,9 @@ class History:
                 scope = row['scope']
                 rounds.append(dict(
                     ref=ref('round', owner, number), origin=row['origin'],
-                    comparison=ref('comparison', scope),
+                    comparison=ref('comparison', {
+                        key: scope[key] for key in
+                        ('repository', 'number', 'target', 'base', 'head', 'criteria')}),
                     head=ref('head', owner[0], scope['head']),
                     criteria=ref('criteria', scope['criteria']),
                     roles=sorted(ref('role', owner, r) for r in row['roles']),
