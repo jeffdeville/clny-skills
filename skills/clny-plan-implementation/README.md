@@ -13,7 +13,8 @@ flowchart TD
     A --> B[Read charter ambition, planning practices and ADRs]
     B --> C[Justify ownership and reassess patterns before copying]
     C --> D[Record an independent assessment]
-    D --> E[Evaluate competing strategies for unresolved choices]
+    D --> Lead[Lead checks every requested comparison against the dated agreement]
+    Lead --> E[Evaluate competing strategies for unresolved choices]
     E --> F{Does a material tradeoff need the owner?}
     F -->|Yes| G[Explain the options and their costs to the owner]
     G --> H[Settle the plan]

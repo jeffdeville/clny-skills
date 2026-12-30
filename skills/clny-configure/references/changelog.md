@@ -21,6 +21,12 @@ Every release adds one entry, newest first: the version and date, what changed, 
 
 For a viewer change, include a separate line beginning ``Viewer update: Run `clny-update-viewer` `` with affected hosts, the reason and how to verify the result.
 
+## 0.26.0 — 2026-12-30
+
+Blocking: no. Leads retain each requested comparison in the dated agreement through discovery, handoff, corrections and resumption. Clear requests can skip the interview. Private observations help reviewers see where clarification prevented rework or missed an obligation.
+
+Acceptance: No project action. Reuse the existing agreement and authorized records.
+
 ## 0.25.0 — 2026-12-28
 
 Blocking: no. The optional [publishing guard](../../clny-deliver-outcome/publish.md#guard-checkpoints) stops sandboxed checkpoint writes before they start. Recovery identifies interrupted and failed uploads. Map refreshes cannot include another decision.

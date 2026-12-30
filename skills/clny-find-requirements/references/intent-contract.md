@@ -13,6 +13,7 @@ Include only what matters:
 - Observed behavior and reported symptoms, with source and verification limits when relevant.
 - Acceptance scenarios: concrete situations and expected outcomes.
 - Firm constraints, conditional preferences with rationale, and delegated engineering choices.
+- Requested comparisons, baseline, substitution authority, budget, likely failures and evidence of usefulness where relevant.
 - Consequential uncertainty, its dependent work, and the next authorized action.
 - Canonical location and revision or source snapshot, decision status, and provenance sufficient for a fresh recipient.
 
@@ -23,6 +24,30 @@ Distinguish observed facts, source inspection, reports, inferences, proposals, a
 During exploration the record may live in chat. Before a fresh-agent handoff, persist it in an accessible, appropriate project location within authorization, or point to an already adequate canonical document. Check ignore rules and recipient access. If persistence is forbidden, label the chat proposal and identify the handoff limitation. Do not force a new file for a review that can cite adequate existing requirements. Reconcile revised intent before relying on older acceptance criteria.
 
 At any stage, bring a proposed change that materially alters how the agreed feature works, what it guarantees, or what it costs to operate to the human before starting dependent work. Explain the choice, credible alternative, evidence and tradeoff, and record the human’s decision. A review finding can justify requesting that work. Permission to implement the original design does not authorize a major redesign. Routine implementation choices within the agreed scope remain delegated.
+
+### Preserve requested comparisons
+
+Read the project, the request and the latest dated agreement before asking questions. Keep the outcome and each requested test in that agreement, even when a clear request skips the interview. Use the owner's words to distinguish three requests that can coexist.
+
+| Request | What the lead owes |
+| --- | --- |
+| Try A | Check A against current behavior unless the owner names another baseline. |
+| Compare A and B | Keep both candidates and the requested baseline under comparable conditions. |
+| Find other approaches | Seek alternatives beyond those already named. |
+
+Separate an idea offered for context from a request to test it or a requirement to use it. Keep the named decision maker and the limits of their permission. Keep required methods, reviewers and staffing binding. Label optional suggestions as such. An agent’s preference alone should not force an owner decision. Obtain permission before new spending, data access or any expansion of authority. Record permitted substitutions and who can approve them. Only the owner can drop or replace a requested comparison unless they explicitly delegated that choice. A preference, cost or feasibility problem may block a test. Keep it open until the authorized person decides. If the choice is unclear and consequential, show what would change in one concrete case and ask. Permission to explore, test, adopt and release are separate.
+
+At handoff, resumption and before choosing, the responsible lead checks each name against the source agreement and dated corrections. Show its status with evidence, a blocker or the decision authorizing a change. Carry the remaining obligations forward. An independent scout can explore without preferred solutions. Its brief never replaces the lead's full agreement.
+
+### Check whether clarification helped
+
+At intake or a material correction the responsible lead checks for consequential uncertainty and requested comparisons before deciding whether to ask anything. The intended benefit is a decision the next lead can recover without repeating questions or losing a requested test. Use the existing authorized private record. For a settled direct edit one line can point to existing evidence. Reuse shared facts rather than repeating them. If recording is forbidden, report the gap within disclosure limits. Keep interviews private.
+
+- At assignment, link project, session, request and goal revision, issue path, assignment, feature and rule version. Record the trigger, task type, difficulty, risk and reasons, policy, permissions, available models, resources and starting evidence. Declare a follow-up window for rework and defects, who will check it and when. Mark it open until checked. If no window is authorized, record that gap.
+- For each attempt link its stable ID, role, intended and observed executor, provider, client, model and versions, effort settings, tools available and actually used, guidance and billing route. Separate active, elapsed, queued and waiting time, overlap, retries, cached and uncached input, output and actual charges. Account for observation overhead separately and reconcile provider reports where available. Label estimates, including unmeasured time savings. Subscription cost is unknown unless observed. Keep details private under project retention and deletion rules. Exclude credentials and raw prompts. Share only authorized summaries with opaque references across projects.
+- Link findings to the decision, code revision, PR, verification and later outcome or reason no change was made. Track who first raised the finding, exceptions, owner intervention, false alarms, duplicates, reversals, defects and rework. Record eligibility for clarification and comparison preservation separately as eligible, inapplicable or unknown, with reasons. A clear request can still require comparison tracking.
+- Record actual use and why. Distinguish disabled, bypassed, blocked, attempted, failed, interrupted and completed. Note manual steps, questions asked or missed, ambiguities settled and scope changes before or after work began. Separate owner effort from waiting. Mark missing references, time or cost unknown.
+- At handoff, correction, closeout and the agreed follow-up, check the original request for omissions, verified benefits, later corrections and avoidable rework. Record when checked and what remains open. Reuse each event’s stable reference across reviews and retries. Count the same question, omission or shared cost once.
 
 ### Trace a material requirement change
 
