@@ -19,7 +19,7 @@ from typing import Callable
 
 from scripts import issue_handoff
 from scripts.assignment_admission import Admission, Grant
-from scripts.parent_returns import Decision, Hold, ParentReturns, Return, Scope
+from scripts.parent_returns import EXIT_PREFIX, Decision, Hold, ParentReturns, Return, Scope
 
 
 _MESSAGE = "parent wake held; reconcile before further action"
@@ -67,8 +67,13 @@ class Launch:
     active_evidence: str | None = None
     reconciled_difference: str | None = None
     reuse_after_release: str | None = None
+    # Private attestation: no prior response anywhere, including mixed turns,
+    # external rescue and uncertain effects. Required only for a new exit.
+    exit_unanswered: str | None = None
 
     def __post_init__(self) -> None:
+        if self.exit_unanswered is not None:
+            _text(self.exit_unanswered)
         for value in (self.attempt, self.sender, self.native):
             _text(value)
         if self.no_final_message is not None:
@@ -143,6 +148,7 @@ class Settlement:
     attempt: int
     last_notice: str
     outcome: str
+    exit_notice: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -312,6 +318,10 @@ def _check_history(context: dict, clearance: Clearance,
     _require(len(clearance.handovers) == len(context["handovers"]) - 1)
     _require(len(clearance.previous) == len(context["batches"]))
     excluded = {r.notice for r in clearance.excluded}
+    excluded_attempts = {(r.child, r.attempt) for r in clearance.excluded}
+    excluded.update(r["notice"] for b in context["batches"] for r in b["returns"]
+                    if r["ordinal"] == 0
+                    and (r["child"], r["attempt"]) in excluded_attempts)
     notices, sources = {}, {}
     for summary, batch in zip(clearance.previous, context["batches"]):
         _require(batch["status"] == "confirmed")
@@ -344,6 +354,20 @@ def _check_history(context: dict, clearance: Clearance,
             _require(item.notice in excluded)
             unused.append(item.notice)
     _require(tuple(unused) == clearance.unused_prior)
+    for assignment in window.assignments:
+        key = (assignment.grant.path[-1][0], assignment.attempt)
+        prefix = [r for r in reports if (r.child, r.attempt) == key]
+        stored = [Return(**r) for r in notices.values()
+                  if (r["child"], r["attempt"]) == key]
+        by_notice = {r.notice: r for r in prefix}
+        for old in stored:
+            if not old.is_exit:
+                _require(by_notice.get(old.notice) == old)
+        if any(r.is_exit for r in stored):
+            _require(all(r.notice in notices for r in prefix))
+        for old in stored:
+            if not old.is_exit and old.outcome in ("finished", "failed", "cancelled"):
+                _require(all(r.ordinal <= old.ordinal for r in prefix))
 
 
 def _project(clearance: Clearance) -> issue_handoff.Window | None:
@@ -361,7 +385,60 @@ def _project(clearance: Clearance) -> issue_handoff.Window | None:
     )
 
 
+def _exit_observations(clearance: Clearance, snapshot: dict,
+                       reports: tuple[Return, ...]) -> tuple[Return, ...]:
+    """Project immutable settlement facts without exposing private evidence or cost."""
+    excluded = {r.notice for r in clearance.excluded}
+    launches = {launch.attempt: launch for launch in clearance.launches}
+    by_notice = {r.notice: r for r in reports}
+    observations = []
+    for assignment in clearance.window.assignments:
+        launch = launches[assignment.grant.attempt]
+        if assignment.notices[-1] in excluded or launch.no_final_message is None:
+            continue
+        last = by_notice[assignment.notices[-1]]
+        row = snapshot[assignment.grant.attempt]
+        _require(last.outcome in ("partial", "stuck"))
+        _require(row["outcome"] in ("failed", "cancelled"))
+        binding = dict(grant=asdict(assignment.grant), native=launch.native,
+                       attempt=assignment.attempt, last=asdict(last),
+                       settlement={k: row[k] for k in
+                                   ("settled", "outcome", "native", "cost", "evidence")})
+        notice = EXIT_PREFIX + hashlib.sha256(_dump(binding).encode("utf-8")).hexdigest()
+        observations.append(Return(
+            notice=notice, child=last.child, attempt=last.attempt, ordinal=0,
+            revision=last.revision, outcome=row["outcome"],
+            blocker="Worker exited without a final message",
+            evidence=_dump(dict(provenance="supervisor settlement observation",
+                                reference=notice, last_notice=last.notice)),
+            contrary="No final worker message; not a worker conclusion",
+            cost="No additional charge; settlement accounting remains in the private journal",
+            remaining="Reconcile unfinished work from the linked report",
+            proposed="Lead must decide the disposition of this exit",
+            completed=row["settled"],
+        ))
+    return tuple(observations)
+
+
+def wake_with_exits(*, admission: Admission, store: ParentReturns,
+                    clearance: Clearance,
+                    authorized: Callable[[], Clearance | None],
+                    decide: Callable[[tuple[Return, ...], LeadBrief], Decision]) -> str:
+    """Exclusive supervised route for progress and verified unanswered exits."""
+    return _wake_current(admission=admission, store=store, clearance=clearance,
+                         authorized=authorized, decide=decide, with_exits=True)
+
+
 def wake_current(*, admission: Admission, store: ParentReturns,
+                 clearance: Clearance,
+                 authorized: Callable[[], Clearance | None],
+                 decide: Callable[[tuple[Return, ...], LeadBrief], Decision]) -> str:
+    """Keep the progress-only route; settlement alone does not trigger a decision."""
+    return _wake_current(admission=admission, store=store, clearance=clearance,
+                         authorized=authorized, decide=decide, with_exits=False)
+
+
+def _wake_current(*, with_exits: bool, admission: Admission, store: ParentReturns,
                  clearance: Clearance,
                  authorized: Callable[[], Clearance | None],
                  decide: Callable[[tuple[Return, ...], LeadBrief], Decision]) -> str:
@@ -385,6 +462,21 @@ def wake_current(*, admission: Admission, store: ParentReturns,
         current_reports = () if projected is None else issue_handoff.collect(window=projected)
         covered = {r["notice"] for batch in context["batches"]
                    for r in batch["returns"]}
+        observations = _exit_observations(clearance, admission_snapshot, reports) if with_exits else ()
+        saved = {r["notice"]: r for b in context["batches"] for r in b["returns"]}
+        launches = {a.grant.path[-1][0]: launch for a in window.assignments
+                    for launch in clearance.launches if launch.attempt == a.grant.attempt}
+        for observation in observations:
+            if observation.notice in saved:
+                _require(saved[observation.notice] == asdict(observation))
+            else:
+                _require(launches[observation.child].exit_unanswered is not None)
+                _require(not any(r["child"] == observation.child
+                                 and r["attempt"] == observation.attempt
+                                 and (r["ordinal"] == 0 or r["outcome"] in
+                                      ("finished", "failed", "cancelled"))
+                                 for r in saved.values()))
+        current_reports += observations
         expected_fresh = tuple(r for r in current_reports if r.notice not in covered)
         answer: Decision | None = None
 
@@ -395,6 +487,8 @@ def wake_current(*, admission: Admission, store: ParentReturns,
             _require(_dump(asdict(live)) == determination)
             _require(live_reports == reports)
             _require(_dump(snapshot) == admission_binding)
+            if with_exits:
+                _require(_exit_observations(live, snapshot, live_reports) == observations)
             # A short wait behind another dispatch can age an earlier approval.
             renewed = authorized()
             _require(type(renewed) is Clearance and _dump(asdict(renewed)) == determination)
@@ -412,7 +506,10 @@ def wake_current(*, admission: Admission, store: ParentReturns,
             # Only fresh current bodies cross the lead boundary.
             settlements = tuple(
                 Settlement(child=a.grant.path[-1][0], attempt=a.attempt, last_notice=a.notices[-1],
-                           outcome=admission_snapshot[a.grant.attempt]["outcome"])
+                           outcome=admission_snapshot[a.grant.attempt]["outcome"],
+                           exit_notice=next((r.notice for r in observations
+                                             if (r.child, r.attempt) ==
+                                             (a.grant.path[-1][0], a.attempt)), None))
                 for a in projected.assignments
                 if admission_snapshot[a.grant.attempt]["settled"] is not None
             )
@@ -441,8 +538,9 @@ def wake_current(*, admission: Admission, store: ParentReturns,
             unchanged_history()
             return "excluded"
 
-        outcome = issue_handoff.wake(
+        outcome = issue_handoff._wake(
             store=store, window=projected, authorized=refresh, decide=lead,
+            observations=observations,
         )
         _require(outcome in ("decided", "covered"))
         final = store.context()

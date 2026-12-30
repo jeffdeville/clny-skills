@@ -53,6 +53,9 @@ class Scope:
             raise Hold("invalid input")
 
 
+EXIT_PREFIX = "supervisor-exit-1:sha256:"
+
+
 @dataclass(frozen=True, kw_only=True)
 class Return:
     notice: str
@@ -69,13 +72,26 @@ class Return:
     proposed: str
     completed: str
 
+    @property
+    def is_exit(self) -> bool:
+        return type(self.ordinal) is int and self.ordinal == 0
+
     def __post_init__(self) -> None:
+        if self.is_exit:
+            digest = self.notice.removeprefix(EXIT_PREFIX)
+            if (not self.notice.startswith(EXIT_PREFIX) or len(digest) != 64
+                    or any(c not in "0123456789abcdef" for c in digest)
+                    or self.outcome not in ("failed", "cancelled")):
+                raise Hold("invalid supervisor observation")
+        elif self.notice.startswith(EXIT_PREFIX):
+            raise Hold("reserved notice namespace")
         if self.outcome not in ("finished", "failed", "stuck", "partial", "cancelled"):
             raise Hold("invalid outcome")
         for field in fields(self):
             value = getattr(self, field.name)
             if not (
-                _positive(value) if field.name in ("child", "attempt", "ordinal") else _text(value)
+                (self.is_exit or _positive(value)) if field.name == "ordinal"
+                else _positive(value) if field.name in ("child", "attempt") else _text(value)
             ):
                 raise Hold("invalid input")
 
@@ -173,7 +189,7 @@ class ParentReturns:
             connection.execute("PRAGMA synchronous=FULL")
             with connection:
                 connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-                if connection.execute("PRAGMA user_version").fetchone() not in ((2,), (3,)):
+                if connection.execute("PRAGMA user_version").fetchone() not in ((2,), (3,), (4,)):
                     raise Hold("incompatible parent decision store")
                 row = connection.execute(
                     "SELECT scope FROM mandates ORDER BY rowid DESC LIMIT 1"
@@ -288,8 +304,26 @@ class ParentReturns:
     def _insert(connection, fresh, revision):
         # Prevent an older reader from silently interpreting unsupported outcomes.
         # The marker and the first such receipt must commit or roll back together.
-        if any(item.outcome in ("partial", "cancelled") for item in fresh):
-            connection.execute("PRAGMA user_version=3")
+        for item in fresh:
+            prior = [Return(**json.loads(row[0])) for row in connection.execute(
+                "SELECT payload FROM receipts WHERE child=? AND attempt=?",
+                (item.child, item.attempt))]
+            peers = prior + [r for r in fresh if r != item
+                             and (r.child, r.attempt) == (item.child, item.attempt)]
+            if item.is_exit:
+                if any(r.is_exit or r.outcome in ("finished", "failed", "cancelled")
+                       for r in peers):
+                    raise Hold("conflicting terminal observation")
+            elif any(r.is_exit for r in prior) or any(
+                not r.is_exit and r.outcome in ("finished", "failed", "cancelled")
+                and r.ordinal < item.ordinal for r in peers
+            ):
+                raise Hold("result after terminal observation")
+        version = connection.execute("PRAGMA user_version").fetchone()[0]
+        required = 4 if any(r.is_exit for r in fresh) else 3 if any(
+            r.outcome in ("partial", "cancelled") for r in fresh) else 2
+        if required > version:
+            connection.execute(f"PRAGMA user_version={required}")
         bid = connection.execute(
             "INSERT INTO batches(received,revision) VALUES (?,?)", (_now(), revision)
         ).lastrowid
