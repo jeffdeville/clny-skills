@@ -109,6 +109,48 @@ For a current, finished child with one reply and no other delivery route, the [s
 3. Include the returned assignment, report, delivery and launch alongside all other due work in the [current reports check](child-delivery.md#which-answers-can-the-lead-still-use). Use `wake_with_exits` with fresh authorization, disclosure and history checks. The lead sees a labelled supervisor summary and the answer digest. The matching report and delivery describe one interpretation. Neither proves that Brood sent a message. A changed summary for the same attempt conflicts with the old decision.
 4. If the lead's acknowledgement disappears, [recover the reserved decision](parent-returns.md) and confirm independent tracker readback before proceeding. Never repeat the call to find out whether it worked.
 
+### Wake a parent from independently approved finished replies
+
+Use `wake_finished` for the supervised finished-only route. It rebuilds the complete window on every authorization check and delegates reservation, history validation and decision recording to `wake_with_exits`. Every recorded direct child of the parent must have an independent approval. The check includes old revisions and moved ancestor paths before checking staleness. All supplied grants must share the exact parent lineage and recipient. The parent revision comes from that lineage. Distinct children may include covered replies and fresh replies together.
+
+Serialize the entire call with grants, controls, approval changes and every other parent caller using the same supervisor coordination. Keep grant paths as ordered issue and revision pairs when serializing private records. Restore grants with `Grant.from_record`. Preserve reply order across reads. Do not run parallel callers or automatically retry a held call.
+
+On every invocation, `read_approval` must independently reread local approvals, original pins, reviewed prior decisions, current permission and exclusive ownership of the response route. Review all sources for omitted work, unknown external action, disclosures, costs and remaining obligations. Unknown external action requires a hold. Keep approvals and raw replies private. Approve disclosure of summaries, contrary evidence, cost and reply digests. A matching record supplies local consistency proof only. The supervisor remains responsible for authenticating approval and checking external effects.
+
+Prepare the reviewed history digest and control version outside the call. The callback must verify their current local authorization on each read. It must perform no network requests or parent-store calls because it also runs under the parent lock. Preserve exact evidence and obligations. A changed authorization during dispatch holds the operation.
+
+```python
+from scripts.supervised_reply import ApprovedReply, FinishedBatch, wake_finished
+
+# These project callbacks read independently maintained private local records.
+def read_approval():
+    review = reread_local_supervisor_review()
+    review.require_current_permission_and_exclusive_route()
+    return FinishedBatch(
+        scope=review.scope,
+        replies=tuple(ApprovedReply(
+            approval=item.original_approval,
+            approved_fingerprint=item.original_pin,
+            no_outside_response=item.checked_no_outside_response,
+        ) for item in review.finished_replies),
+        obligations=review.obligations,
+        history=review.reviewed_history,
+        control_version=review.control_version,
+        evidence=review.evidence,
+        previous=review.reviewed_decisions,
+    )
+
+# Hold the supervisor coordination for this entire call.
+result = wake_finished(
+    admission=store, store=parent_store,
+    read_approval=read_approval, decide=save_lead_response_privately,
+)
+```
+
+The local review callbacks in this example are project-supplied supervision. They must raise on missing or uncertain authorization. The lead callback must save its response privately and perform no follow-up dispatch. `decided` means the parent decision was saved. Independent tracker readback and `ParentReturns.confirm` remain required. `covered` requires unchanged reviewed history and fresh authorization. A lost acknowledgement requires reconciliation of the existing reservation.
+
+This route holds stale, unfinished, repeated-child, omitted or ambiguous work and histories requiring handovers or exclusions. It provides no fallback, scheduler, new permissions or storage format. Existing manual exclusion review remains separately supervised. Repeated local reply inspection adds I/O cost. Record review time, manual relays, worker costs, completion, receipt and decision times, missed wakes and stale work. The stand-in tests provide local evidence. Real-worker and unattended recovery remain separate verification work.
+
 ### Keep an unaffected sibling moving
 
 If one branch changed while the supervisor was down, the parent still needs an account of what was set aside. For a verified obsolete child with an original approval, rebuild its private record with `for_exclusion_only=True`. This requires a stale assignment. A project pause blocks both paths. Keep the returned launch unmodified and include all due records in the window. Supply the exact obsolete return from `collect` in `Clearance.excluded` and an approved explanation in `Clearance.exclusions`. The [parent check](child-delivery.md#which-answers-can-the-lead-still-use) verifies the exclusion and shows the lead only the explanation alongside current work. Missing approval, uncertainty about a prior response or a mismatch requires manual reconciliation. Never omit the branch or reuse that answer on this route.

@@ -1,4 +1,4 @@
-"""Prepare a supervisor's account of one finished reply for the current reports check.
+"""Prepare approved finished replies and delegate parent decisions to the current reports check.
 
 The supervisor independently corroborates the bytes and approves a disclosure-safe
 summary, preserving the approval separately from the worker. Rebuild these inputs
@@ -14,9 +14,9 @@ import json
 from scripts.assignment_admission import Admission, Grant
 from scripts.brood_launch import inspect_reply
 from scripts.child_delivery import Delivery, Expected, SUPERVISOR_PREFIX
-from scripts.current_reports import Launch
-from scripts.issue_handoff import Assignment, Report
-from scripts.parent_returns import Hold
+from scripts.current_reports import Clearance, EarlierDecision, Launch, wake_with_exits
+from scripts.issue_handoff import Assignment, Report, Window
+from scripts.parent_returns import Hold, Scope
 
 
 def _hash(value: object) -> str:
@@ -49,6 +49,112 @@ class Handoff:
     report: Report
     delivery: Delivery
     launch: Launch
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class ApprovedReply:
+    approval: Approval
+    approved_fingerprint: str
+    no_outside_response: bool
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class FinishedBatch:
+    scope: Scope
+    replies: tuple[ApprovedReply, ...]
+    obligations: tuple[str, ...]
+    history: str
+    control_version: int
+    evidence: str
+    previous: tuple[EarlierDecision, ...] = ()
+
+
+def wake_finished(*, admission, store, read_approval, decide) -> str:
+    """Reread independent local authority for every check on the exclusive route.
+
+    The supervisor serializes grants and authority changes with this entire call.
+    read_approval verifies all sources, original pins, prior reviewed decisions,
+    current permission and exclusivity without network or parent-store access.
+    Records alone never establish approval. Unknown outside action requires Hold.
+    """
+    def current():
+        try:
+            batch = read_approval()
+            if type(batch) is not FinishedBatch or type(batch.scope) is not Scope:
+                raise ValueError
+            scope = batch.scope
+            scope.__post_init__()
+            if type(batch.replies) is not tuple or not batch.replies:
+                raise ValueError
+            for reply in batch.replies:
+                if type(reply) is not ApprovedReply or type(reply.approval) is not Approval:
+                    raise ValueError
+            approvals = tuple(reply.approval for reply in batch.replies)
+            lineage = approvals[0].grant.path[:-1]
+            recipient = approvals[0].recipient
+            if (
+                not lineage
+                or tuple(issue for issue, revision in lineage) != scope.path
+                or lineage[-1][1] != scope.revision
+            ):
+                raise ValueError
+            for approval in approvals:
+                grant = approval.grant
+                if (
+                    grant.path[:-1] != lineage
+                    or (grant.project, grant.run) != (scope.project, scope.run)
+                    or approval.recipient != recipient
+                ):
+                    raise ValueError
+
+            # Include every direct child before considering outcome or staleness.
+            due = []
+            for row in admission.inspect()["attempts"]:
+                grant = Grant.from_record(row["grant"])
+                if len(grant.path) >= 2 and grant.path[-2][0] == scope.path[-1]:
+                    if row["attempt"] != grant.attempt:
+                        raise ValueError
+                    due.append(grant.attempt)
+            supplied = tuple(approval.grant.attempt for approval in approvals)
+            if (
+                len(set(due)) != len(due)
+                or len(set(supplied)) != len(supplied)
+                or set(due) != set(supplied)
+            ):
+                raise ValueError
+            handoffs = tuple(
+                prepare(
+                    admission=admission,
+                    approval=reply.approval,
+                    approved_fingerprint=reply.approved_fingerprint,
+                    no_outside_response=reply.no_outside_response,
+                )
+                for reply in batch.replies
+            )
+            return Clearance(
+                window=Window(
+                    scope=scope, lineage=lineage, recipient=recipient,
+                    assignments=tuple(item.assignment for item in handoffs),
+                    reports=tuple(item.report for item in handoffs),
+                    deliveries=tuple(item.delivery for item in handoffs),
+                    obligations=batch.obligations,
+                ),
+                launches=tuple(item.launch for item in handoffs),
+                excluded=(), evidence=batch.evidence, history=batch.history,
+                previous=batch.previous, control_version=batch.control_version,
+            )
+        except Exception:
+            raise Hold("Reconcile finished replies and current authorization before handoff.") from None
+
+    try:
+        if type(admission) is not Admission or not callable(read_approval):
+            raise ValueError
+        return wake_with_exits(
+            admission=admission, store=store, clearance=current(),
+            authorized=current, decide=decide,
+        )
+    except Exception:
+        raise Hold("Reconcile finished replies and current authorization before handoff.") from None
 
 
 def prepare(

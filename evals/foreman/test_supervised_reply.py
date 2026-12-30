@@ -18,7 +18,9 @@ from scripts.current_reports import (
 )
 from scripts.issue_handoff import Window
 from scripts.parent_returns import Decision, Hold, ParentReturns, Scope
-from scripts.supervised_reply import Approval, prepare
+from scripts.supervised_reply import (
+    Approval, ApprovedReply, FinishedBatch, prepare, wake_finished,
+)
 
 
 class Reopen(LaunchFixture, unittest.TestCase):
@@ -166,23 +168,14 @@ class Reopen(LaunchFixture, unittest.TestCase):
         responses = []
 
         def current():
-            handoff = self.prepare()
-            return Clearance(
-                window=Window(
-                    scope=scope,
-                    lineage=self.grant.path[:-1],
-                    recipient="lead",
-                    assignments=(handoff.assignment,),
-                    reports=(handoff.report,),
-                    deliveries=(handoff.delivery,),
-                    obligations=("verify control",),
-                ),
-                launches=(handoff.launch,),
-                excluded=(),
-                evidence=self.pin,
-                history=history,
-                previous=previous,
-                control_version=0,
+            return FinishedBatch(
+                scope=scope,
+                replies=(ApprovedReply(
+                    approval=self.approval, approved_fingerprint=self.pin,
+                    no_outside_response=True,
+                ),),
+                obligations=("verify control",), evidence=self.pin,
+                history=history, previous=previous, control_version=0,
             )
 
         def lead(fresh, brief):
@@ -202,12 +195,9 @@ class Reopen(LaunchFixture, unittest.TestCase):
             raise RuntimeError("acknowledgement lost")
 
         def wake():
-            return wake_with_exits(
-                admission=self.admission,
-                store=store,
-                clearance=current(),
-                authorized=current,
-                decide=lead,
+            return wake_finished(
+                admission=self.admission, store=store,
+                read_approval=current, decide=lead,
             )
 
         self.assertRaises(Hold, wake)
@@ -270,6 +260,160 @@ class Reopen(LaunchFixture, unittest.TestCase):
             (self.turn.workspace / "codex/calls").read_text().splitlines(),
             [self.turn.prompt],
         )
+
+    def test_finished_nested_siblings_current_authority_and_covered_prefix(self):
+        from scripts.brood_launch import launch
+
+        self.settle()
+        scope = Scope(
+            project=self.grant.project, run=self.grant.run,
+            path=(10, 20), mode="implementation", revision="parent-v2",
+        )
+        store = ParentReturns.create(self.root / "nested", scope)
+        jobs = []
+
+        def child(issue):
+            task = self.request(f"child-{issue}")
+            grant = replace(
+                self.grant, worker=f"worker-{issue}", attempt=f"attempt-{issue}",
+                packet=task.digest(),
+                path=((10, "root"), (20, "parent-v2"), (issue, "child-v9")),
+            )
+            job = launch(
+                admission=self.admission, grant=grant, current=lambda: grant, turn=task,
+            )
+            self.assertEqual(job.process.wait(timeout=5), 0)
+            self.admission.settle(
+                grant, native=job.native, outcome="finished", cost="two minutes",
+                stopped=True, reconciled=True, evidence="process and effects checked",
+            )
+            approval = replace(
+                self.approval, grant=grant, native=job.native, pid=job.process.pid,
+                reply_digest=hashlib.sha256((job.record / "reply").read_bytes()).hexdigest(),
+                summary=json.dumps(dict(json.loads(self.approval.summary), issue=issue)),
+            )
+            jobs.append(task)
+            return ApprovedReply(
+                approval=approval, approved_fingerprint=approval.fingerprint(),
+                no_outside_response=True,
+            )
+
+        first, second = child(21), child(22)
+        batch = FinishedBatch(
+            scope=scope, replies=(first, second), obligations=("verify control",),
+            history=history_ref(store), control_version=0, evidence="both independently checked",
+        )
+        calls = []
+
+        def lead(fresh, brief):
+            calls.append((fresh, brief))
+            self.assertEqual(brief.scope, scope)
+            self.assertEqual(brief.obligations, batch.obligations)
+            self.assertTrue(all(item.contrary == "conflicting report" for item in fresh))
+            return Decision(
+                action="continue", reason="compare", notices=tuple(r.notice for r in fresh),
+                obligations="verify control", follow_up="second case",
+            )
+
+        def wake(read=None):
+            return wake_finished(
+                admission=self.admission, store=store,
+                read_approval=read or (lambda: batch), decide=lead,
+            )
+
+        changed = replace(second.approval, recipient="other")
+        mixed = replace(second, approval=changed, approved_fingerprint=changed.fingerprint())
+        for invalid in (
+            None, replace(batch, replies=()), replace(batch, replies=(first,)),
+            replace(batch, replies=(first, first, second)),
+            replace(batch, replies=(first, mixed)),
+            replace(batch, scope=replace(scope, revision="child-v9")),
+            replace(batch, replies=(replace(first, approved_fingerprint="altered"), second)),
+            replace(batch, replies=(replace(first, no_outside_response=False), second)),
+            replace(batch, control_version=1), replace(batch, history="unreviewed"),
+        ):
+            with self.subTest(invalid=type(invalid).__name__):
+                self.assertRaises(Hold, wake, lambda: invalid)
+                self.assertEqual(calls, [])
+                self.assertEqual(store.history(), [])
+
+        for replacement in (None, replace(batch, evidence="changed authority")):
+            reads = iter((batch, replacement))
+            self.assertRaises(Hold, wake, lambda: next(reads))
+            self.assertEqual(calls, [])
+
+        # The root child from setUp is unrelated to this nested parent.
+        self.assertEqual(wake(), "decided")
+        self.assertEqual(tuple(r.child for r in calls[0][0]), (21, 22))
+        self.assertRaises(Hold, wake)
+        self.assertEqual(len(calls), 1)
+        (saved,) = store.history()
+        decision = Decision(**{**saved["decision"], "notices": tuple(saved["decision"]["notices"])})
+        store.confirm(saved["id"], decision, current=lambda: scope, tracker="checked readback")
+        batch = replace(
+            batch, history=history_ref(store),
+            previous=(EarlierDecision(
+                batch=saved["id"], notices=decision.notices, replaced=(),
+                revision=scope.revision, original_basis="lead", basis="lead",
+                action=decision.action, reason=decision.reason,
+                evidence="independent readback", risks="missing control",
+            ),),
+        )
+        self.assertEqual(wake(), "covered")
+        third = child(23)
+        self.assertRaises(Hold, wake)
+        batch = replace(batch, replies=(first, second, third))
+        self.assertEqual(wake(), "decided")
+        self.assertEqual(tuple(r.child for r in calls[-1][0]), (23,))
+        self.assertEqual(len(calls), 2)
+        self.admission.control(
+            action="replace", issue=21, revision="replaced", expected=0,
+            requested="now", evidence="scope changed",
+        )
+        batch = replace(batch, control_version=1)
+        self.assertRaises(Hold, wake)
+        batch = replace(batch, replies=(second, third))
+        self.assertRaises(Hold, wake)
+        self.assertEqual(len(calls), 2)
+        for task in (self.turn, *jobs):
+            self.assertEqual((task.workspace / "codex/calls").read_text().splitlines(), [task.prompt])
+
+    def test_finished_omission_includes_old_parent_paths(self):
+        from unittest.mock import patch
+
+        self.settle()
+        scope = Scope(
+            project=self.grant.project, run=self.grant.run, path=(10,),
+            mode="implementation", revision="root",
+        )
+        store = ParentReturns.create(self.root / "omitted", scope)
+        batch = FinishedBatch(
+            scope=scope, replies=(ApprovedReply(
+                approval=self.approval, approved_fingerprint=self.pin,
+                no_outside_response=True,
+            ),), obligations=("verify control",), history=history_ref(store),
+            control_version=0, evidence="independent review",
+        )
+        snapshot = self.admission.inspect()
+        original = snapshot["attempts"][0]
+        for path in (
+            [[10, "old-parent"], [16, "old-child"]],
+            [[99, "old-root"], [10, "root"], [16, "old-child"]],
+        ):
+            omitted = dict(
+                original, attempt="omitted", stale=True,
+                grant=dict(original["grant"], attempt="omitted", path=path),
+            )
+            calls = []
+            with patch.object(Admission, "inspect", return_value=dict(
+                snapshot, attempts=[original, omitted],
+            )):
+                self.assertRaises(
+                    Hold, wake_finished, admission=self.admission, store=store,
+                    read_approval=lambda: batch, decide=lambda *args: calls.append(args),
+                )
+            self.assertEqual(calls, [])
+        self.assertEqual((self.turn.workspace / "codex/calls").read_text().splitlines(), [self.turn.prompt])
 
     def test_restart_can_exclude_a_replaced_child_and_deliver_its_sibling(self):
         from scripts.brood_launch import launch
