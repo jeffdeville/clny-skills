@@ -11,10 +11,10 @@ import tempfile
 import time
 import sys
 from threading import Event, Thread
-import unittest
 from unittest.mock import patch
 
 import test_work_map as maps
+from test_mobile_registry import RegistryFixture
 
 sys.path.insert(0, str(maps.recovery.SKILL))
 import mobile
@@ -24,7 +24,7 @@ LOGIN = "reader@example.org"
 PATH = "/api/runs/library"
 
 
-class Phone(unittest.TestCase):
+class Phone(RegistryFixture):
     save = maps.WorkMap.save
     cli = maps.WorkMap.cli
     inspect = maps.WorkMap.inspect
@@ -33,17 +33,7 @@ class Phone(unittest.TestCase):
     adopt = maps.WorkMap.adopt
 
     def setUp(self):
-        base = tempfile.TemporaryDirectory()
-        self.addCleanup(base.cleanup)
-        self.project = Path(base.name).resolve()
-        env = patch.dict(
-            os.environ,
-            CLNY_MOBILE_HOME=str(self.project / "private"),
-            CLNY_PROJECT_ROOT=str(self.project),
-        )
-        env.start()
-        self.addCleanup(env.stop)
-        self.runs = Path(self.configure("enable")["runs"])
+        super().setUp()
         with patch.object(tempfile, "tempdir", str(self.runs)):
             maps.WorkMap.setUp(self)
         self.spec = self.journal["work_map"] = maps.catalog()
@@ -55,23 +45,6 @@ class Phone(unittest.TestCase):
         thread = Thread(target=self.server.serve_forever, args=(0.01,), daemon=True)
         thread.start()
         self.addCleanup(self.server.shutdown)
-
-    def configure(self, action, project=None):
-        return json.loads(
-            subprocess.check_output(
-                [
-                    sys.executable,
-                    "-B",
-                    str(maps.recovery.SKILL / "mobile_registry.py"),
-                    action,
-                    "--project",
-                    str(project or self.project),
-                    "--name",
-                    "Library",
-                ],
-                stderr=subprocess.PIPE,
-            )
-        )
 
     def record(self):
         self.record_original()
@@ -667,25 +640,6 @@ class Phone(unittest.TestCase):
         moved.rename(first)
         self.assertTrue(self.configure("status", second)["visible"])
         self.assertFalse(self.configure("status", first)["visible"])
-
-    def test_alternate_directory_name_cannot_duplicate_or_misreport_a_grant(self):
-        original = self.project / "Books"
-        alternate = self.project / "books"
-        original.mkdir()
-        self.configure("enable", original)
-        # Exercise case folding where available and a rename on case-sensitive volumes.
-        if not alternate.exists():
-            original.rename(alternate)
-        for action in ("disable", "status", "enable"):
-            with self.subTest(action=action):
-                with self.assertRaises(subprocess.CalledProcessError) as caught:
-                    self.configure(action, alternate)
-                self.assertIn(str(original).encode(), caught.exception.stderr)
-        if not original.exists():
-            alternate.rename(original)
-        self.assertTrue(self.configure("status", original)["visible"])
-        self.configure("disable", original)
-        self.assertFalse(self.configure("status", alternate)["visible"])
 
     def test_delayed_registration_cannot_supersede_newer_receipt(self):
         with self.assertRaises(ValueError):

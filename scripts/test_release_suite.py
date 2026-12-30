@@ -219,7 +219,8 @@ class LocalCoverageTests(unittest.TestCase):
                 patch("sys.argv", ["check_suite"]), patch("builtins.print"):
             check_suite.main()
         names = [args[-1] for args in checks.call_args.args[0]]
-        for name in ("test_boundary_surface.py", "test_brood_driver.py", "test_mobile_service.py"):
+        for name in ("test_boundary_surface.py", "test_brood_driver.py",
+                     "test_mobile_registry.py", "test_mobile_service.py"):
             self.assertEqual(names.count(name), 1, name)
         self.assertNotIn("test_integration.py", names)
 
