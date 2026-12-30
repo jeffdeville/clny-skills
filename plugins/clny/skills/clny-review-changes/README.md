@@ -9,7 +9,8 @@ flowchart TD
     C -->|Intent settled| D
     B -->|Yes| D[Identify affected responsibilities from the actual change]
     D --> E[Check guidance, ADRs and evidence from review rounds]
-    E --> F[Trace claims to consumer results, conditions and case provenance]
+    E --> Names[Match each requested test to evidence or an authorized change]
+    Names --> F[Trace claims to consumer results, conditions and case provenance]
     E -->|Substantial rework discovered| R[Start or resume an independent investigation]
     F --> L[Verify diagram links at the current PR head]
     L --> M[Compare source module responsibilities with each other and the code]

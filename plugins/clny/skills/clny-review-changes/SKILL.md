@@ -3,7 +3,7 @@ name: clny-review-changes
 description: >-
   Review an existing PR or proposed code change against established product requirements, repository guidance, documentation, and validation evidence. Does not implement fixes or publish review comments unless separately authorized. Change workflow, step 5: after a change exists.
 metadata:
-  version: "0.25.0"
+  version: "0.26.0"
   status: draft
 ---
 
@@ -21,7 +21,7 @@ Understand the requirement before judging whether a change satisfies it. Assess 
 
 Read the request, PR description, linked requirements, current diff/base/head, existing review context, root instructions, README, and affected guidance. Note the reviewed revisions. Use available repository tools; report missing repositories or access. Review authorization does not itself authorize code edits, external comments, approval, or merge. When the repository has a charter marker, compare it with this skill’s version using "When versions differ" in [the suite changelog](../clny-configure/references/changelog.md).
 
-Read [the shared intent contract](../clny-find-requirements/references/intent-contract.md). Check whether linked requirements establish applicable intent, decision authority, and coverage of the actual change. If adequate, proceed without another interview or separate intent document.
+Read [the shared intent contract](../clny-find-requirements/references/intent-contract.md). Match each requested comparison to the dated agreement and corrections. Check results for each name or cite the authorized scope change. Report missing comparisons, their effect on this increment and who owns the remaining work. Check whether linked requirements establish applicable intent, decision authority, and coverage of the actual change. If adequate, proceed without another interview or separate intent document.
 
 If intent is missing or disputed, use `clny-find-requirements` to investigate existing evidence. It frames unresolved questions; `clny-plan-requirements` handles remaining product decisions. Carry forward context and resume review after resolution. Continue independent technical checks where useful, but do not declare requirement alignment settled while consequential intent is unknown. Do not treat an author's implementation or tests as approval of new behavior.
 

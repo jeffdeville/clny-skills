@@ -3,7 +3,7 @@ name: clny-plan-implementation
 description: >-
   Use when a product contract or agreed feature direction needs a repository-grounded implementation plan with reviewable increments, bounded agent assignments, documentation responsibilities, and validation procedures. Not for the initial product interview, implementing the plan, or a general documentation overhaul. Change workflow, step 3: after requirements are established and before implementation and clny-review-changes.
 metadata:
-  version: "0.25.0"
+  version: "0.26.0"
   status: "draft"
 ---
 
@@ -49,7 +49,7 @@ Carry the adopted components and scoped local exceptions from the engineering ma
 
 Start the strategist in a fresh context with the approved objectives, constraints, neutral evidence and project guidance. Give it the affected charter responsibility and level of ambition, local planning practices and relevant accepted ADRs. Keep the interview transcript and suggested designs in the original context for the second pass. If an independent context is unavailable, surface that limitation and provide the portable brief for a fresh session.
 
-First record feasible approaches, including existing capabilities, their costs and consequences, and what evidence would change the choice. Explain how the responsibility’s ambition influences the investment. Compare credible alternatives in proportion to the decision. Then have the original context automatically reconcile that assessment with the interview and earlier proposals. Recover omitted constraints and bring material differences and the strongest alternative back to the owner in the original chat before settling the plan. After resolving those differences, save the detailed plan at the configured destination, linked to the dated requirements baseline. Choose ordinary mechanisms using project conventions and proportionate investigation. Explain consequential choices with their evidence, rationale, and limitations. Reuse established interfaces where they fit; label proposed interfaces as new work.
+First record feasible approaches, including existing capabilities, their costs and consequences, and what evidence would change the choice. Explain how the responsibility’s ambition influences the investment. Compare credible alternatives in proportion to the decision. Then have the responsible lead [preserve requested comparisons](../clny-find-requirements/references/intent-contract.md#preserve-requested-comparisons) and reconcile the assessment with the dated agreement and available earlier proposals. Use the agreement even when the original chat is unavailable. Recover omitted constraints and bring material differences and the strongest alternative back to the owner before settling the plan. After resolving those differences, save the detailed plan at the configured destination, linked to the dated requirements baseline. Choose ordinary mechanisms using project conventions and proportionate investigation. Explain consequential choices with their evidence, rationale, and limitations. Reuse established interfaces where they fit; label proposed interfaces as new work.
 
 | Discovery | Response |
 | --- | --- |
