@@ -382,8 +382,15 @@ class ParentReturns:
             connection.execute("UPDATE batches SET non_start=? WHERE id=?", (_now(), bid))
         return bid, tuple(fresh), prior
 
-    def wake(self, returns: tuple[Return, ...], *, current: Current, decide: Decide) -> str:
-        """Reserve the exact new results before calling the lead outside the transaction."""
+    def wake(
+        self, returns: tuple[Return, ...], *, current: Current, decide: Decide,
+        recheck_before_save: bool = False,
+    ) -> str:
+        """Reserve new results and call the lead outside the transaction.
+
+        Current-report callers retain the response privately and require live
+        permission to record it. Ordinary callers retain a late answer here.
+        """
         reservation = self._reserve(self._unique(returns), current)
         if reservation is None:
             return "covered"
@@ -402,6 +409,8 @@ class ParentReturns:
         # After admission a crash may have interrupted the callback. Never replay it.
         decision = decide(fresh, callback_context)
         with self._db(write=True) as db:
+            if recheck_before_save:
+                self._authority(current)
             self._record(db, bid, decision, "lead", None)
         self._authority(current)
         return "decided"

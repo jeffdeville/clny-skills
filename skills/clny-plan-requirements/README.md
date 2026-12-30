@@ -19,8 +19,11 @@ flowchart TD
     F --> J[Hand off the investigation with its limits]
     C -->|Essential evidence inaccessible| G[Identify the blocker and complete independent work]
     C -->|Product decisions settled| H[Explain the agreement with a concrete example]
-    H --> I[Send objectives and binding constraints to implementation planning]
+    H --> L[Check each requested test and who can change it]
+    L --> I[Send the dated agreement and remaining permissions to the lead]
 ```
+
+Suppose an owner asks to compare keyword and semantic search against today's search, and invites other ideas. If the criteria, costs and authority are clear, skip further questions. A scout suggests a hybrid. The lead still owes both named tests against today's search. Dropping one requires permission unless the owner delegated that choice. A successful test alone gives no authority to ship.
 
 For a batch import, the owner may need to decide whether one invalid row rejects the batch. The contract records the promised outcome and an example the planner can verify. If recovery feasibility is still unknown, the next authorized step can be an investigation. Contract completion and permission to implement are separate decisions.
 

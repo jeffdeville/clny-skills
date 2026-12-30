@@ -28,7 +28,7 @@ Existing separate public/internal schemas and an exclusion test support honoring
 
 ## Handoff to technical planning
 
-Give the strategist an independently readable baseline at the project’s configured planning destination. Extract binding constraints from any earlier proposal. Link separately to candidate notes for the comparison after exploration, keeping the initial brief usable without opening those notes.
+Give the strategist an independently readable baseline at the project’s configured planning destination. Extract binding constraints from any earlier proposal. Keep required comparisons in the dated agreement read by the lead. Link separately to optional candidate notes for the comparison after exploration, keeping the initial brief usable without opening those notes.
 
 Name the accessible contract reference and recoverable acceptance baseline, require reading it, and state approval and next-stage authority. Explain remaining investigations and the decisions delegated to the recipient. Link discovered project instructions and development, documentation, and validation guidance; make missing guidance visible without fabricating it.
 
@@ -39,6 +39,8 @@ Product planning is complete when no unresolved owner decision prevents technica
 ## Fresh-reader rehearsal
 
 Give a fresh reader the candidate contract and relevant raw evidence without the interview transcript or expected answer. Ask:
+
+- Which baseline and named options must be tested, what discovery is open and who can change the list? Which work survives a correction?
 
 - What outcomes must hold, and what is excluded?
 - What may engineering choose or change, and what remains conditional?

@@ -73,6 +73,206 @@ class LocalMap(unittest.TestCase):
     def view(self):
         return snapshot(self.review, fetch=self.tree.fetch())
 
+    def test_review_task_survives_early_edit_and_renewal(self):
+        issues = self.review["issues"]
+        for n in ("1", "2", "4"):
+            issues[n]["review_task"] = dict(
+                title="Durable task " + n, reviewer="Standing reviewer " + n
+            )
+        current = self.view()
+        self.assertEqual(current["records"]["4"]["title"], "Approved 4")
+        self.assertNotIn("Durable task", render(current))
+        self.assertNotIn("Standing reviewer", render(current))
+        self.tree.edited = 4
+        view = self.view()
+        page = render(view)
+        for n in ("1", "2", "4"):
+            record = view["records"][n]
+            self.assertIn("attention", record)
+            self.assertEqual(record["title"], "Durable task " + n)
+            self.assertEqual(record["reviewer"], "Standing reviewer " + n)
+            self.assertNotIn("review", record)
+            for stale in ("Approved ", "Finding ", "Decision "):
+                self.assertNotIn(stale + n, page)
+            self.assertNotIn("issuecomment-" + n + "000", page)
+        self.assertEqual(view["records"]["3"]["title"], "Approved 3")
+        self.assertIn("Finding 3", page)
+        self.assertNotIn(SENTINEL, page)
+        task = issues["4"]["review_task"]
+        issues["4"] = self.tree.review()["issues"]["4"]
+        issues["4"]["review_task"] = task
+        renewed = self.view()
+        self.assertEqual(renewed["records"]["4"]["title"], "Approved 4")
+        self.assertNotIn("reviewer", renewed["records"]["4"])
+        self.assertNotIn("review_task", renewed["records"]["4"])
+        self.assertIn("attention", renewed["records"]["1"])
+
+    def test_review_task_covers_every_attention_reason(self):
+        original = json.dumps(self.review)
+        cases = (
+            ("null", "No review yet"),
+            ("source", "This issue changed. Review its discussion again."),
+            ("scope", "Related work changed. Check the conclusion again."),
+            ("outside", "A cited issue is outside this map. Check its source."),
+            ("dependencies", "A linked conclusion changed. Review the related branches."),
+            ("citation", "A cited branch changed. Check the evidence again."),
+        )
+        for case, reason in cases:
+            for task in (None, {"title": "Neutral task"},
+                         {"reviewer": "Review lead"},
+                         {"title": "Neutral task", "reviewer": "Review lead"}):
+                with self.subTest(case=case, task=task):
+                    self.review = json.loads(original)
+                    entry = self.review["issues"]["4"]
+                    if task is not None:
+                        entry["review_task"] = task
+                    summary = entry["summary"]
+                    for key in ("title", "role", "finding", "limit", "next", "decision"):
+                        summary[key] = "WITHHELD_" + key
+                    summary["reading"][0]["label"] = "WITHHELD_link"
+                    if case == "null":
+                        entry["summary"] = None
+                    elif case in ("source", "scope"):
+                        entry[case] = "old"
+                    elif case == "outside":
+                        summary["reading"][0]["url"] = identity(99)["url"]
+                    elif case == "dependencies":
+                        entry["dependencies"] = {"3": "old"}
+                    else:
+                        summary["reading"][0]["scope"] = "old"
+                    view = self.view()
+                    record = view["records"]["4"]
+                    self.assertEqual(record["attention"], reason)
+                    self.assertNotIn("review", record)
+                    self.assertNotIn("review_task", record)
+                    if task is None or "title" not in task:
+                        self.assertNotIn("title", record)
+                    else:
+                        self.assertEqual(record["title"], task["title"])
+                    self.assertEqual(record.get("reviewer"), (task or {}).get("reviewer"))
+                    page = render(view)
+                    self.assertNotIn("WITHHELD_", page)
+                    self.assertNotIn("issuecomment-4000", page)
+                    self.assertNotIn(SENTINEL, page)
+                    self.assertIn("Next reviewer unknown", page)
+
+    def test_reviewer_only_survives_edit_and_renewal(self):
+        issues = self.review["issues"]
+        baseline = self.view()["records"]
+        for n in ("1", "2", "4"):
+            issues[n]["review_task"] = {"reviewer": "Standing reviewer " + n}
+        self.assertEqual(self.view()["records"], baseline)
+        self.assertNotIn("Standing reviewer", render(self.view()))
+        self.tree.edited = 4
+        view = self.view()
+        page = render(view)
+        for n in ("1", "2", "4"):
+            record = view["records"][n]
+            self.assertIn("attention", record)
+            self.assertEqual(record["reviewer"], "Standing reviewer " + n)
+            self.assertEqual(record["url"], identity(int(n))["url"])
+            self.assertNotIn("title", record)
+            self.assertNotIn("review", record)
+            self.assertNotIn("review_task", record)
+            for stale in ("Approved ", "Finding ", "Decision "):
+                self.assertNotIn(stale + n, page)
+            self.assertNotIn("issuecomment-" + n + "000", page)
+        self.assertEqual(view["records"]["3"], baseline["3"])
+        self.assertIn("Finding 3", page)
+        self.assertNotIn(SENTINEL, page)
+        self.assertIn('r.title || number(id),"title"', page)
+        self.assertIn('element("h1",r.title || number(id))', page)
+        self.assertIn('r.reviewer || "Next reviewer unknown"', page)
+        task = issues["4"]["review_task"]
+        issues["4"] = self.tree.review()["issues"]["4"]
+        issues["4"]["review_task"] = task
+        renewed = self.view()
+        self.assertEqual(renewed["records"]["4"]["title"], "Approved 4")
+        self.assertNotIn("reviewer", renewed["records"]["4"])
+        self.assertNotIn("review_task", renewed["records"]["4"])
+        self.assertIn("attention", renewed["records"]["1"])
+        self.assertEqual(renewed["records"]["1"]["reviewer"], "Standing reviewer 1")
+
+    def test_reviewer_only_null_summary_escapes_markup(self):
+        entry = self.review["issues"]["4"]
+        entry["summary"] = None
+        reviewer = "<img src=x onerror=reviewer_only_markup()>"
+        entry["review_task"] = {"reviewer": reviewer}
+        view = self.view()
+        record = view["records"]["4"]
+        self.assertEqual(record["attention"], "No review yet")
+        self.assertEqual(record["reviewer"], reviewer)
+        self.assertNotIn("title", record)
+        self.assertNotIn("review", record)
+        page = render(view)
+        self.assertNotIn(reviewer, page)
+        self.assertIn("\\u003cimg src=x onerror=reviewer_only_markup()>", page)
+        self.assertNotIn("Approved 4", page)
+        self.assertNotIn("Finding 4", page)
+        self.assertNotIn("issuecomment-4000", page)
+
+    def test_review_task_is_validated_even_with_current_summary(self):
+        original = json.dumps(self.review)
+        invalid = (
+            None, [], "task", {},
+            {"reviewer": ""}, {"reviewer": " \n"},
+            {"reviewer": None}, {"reviewer": 4},
+            {"reviewer": False}, {"reviewer": []}, {"reviewer": {}},
+            {"reviewer": "Lead", "private": SENTINEL},
+            {"title": ""}, {"title": " \n"}, {"title": 4},
+            {"title": "Task", "reviewer": ""},
+            {"title": "Task", "reviewer": " \t"},
+            {"title": "Task", "reviewer": None},
+            {"title": "Task", "reviewer": []},
+            {"title": "Task", "private": SENTINEL},
+        )
+        for state in ("current", "null", "stale"):
+            for task in invalid:
+                with self.subTest(state=state, task=task):
+                    self.review = json.loads(original)
+                    entry = self.review["issues"]["4"]
+                    entry["review_task"] = task
+                    if state == "null":
+                        entry["summary"] = None
+                    elif state == "stale":
+                        entry["source"] = "old"
+                    self.assertRaises(Hold, self.view)
+
+    def test_current_output_is_unchanged_and_legacy_needs_no_task(self):
+        baseline = self.view()["records"]
+        self.review["issues"]["4"]["review_task"] = {
+            "title": "Neutral task", "reviewer": "Review lead"
+        }
+        self.assertEqual(self.view()["records"], baseline)
+        del self.review["issues"]["4"]["review_task"]
+        self.review["issues"]["4"]["summary"] = None
+        record = self.view()["records"]["4"]
+        self.assertEqual(record["attention"], "No review yet")
+        self.assertNotIn("title", record)
+        self.assertNotIn("reviewer", record)
+
+    def test_review_task_payload_escapes_markup_and_template_uses_text(self):
+        entry = self.review["issues"]["4"]
+        entry["summary"] = None
+        label = "</script><script>task_markup()"
+        reviewer = "<img src=x onerror=reviewer_markup()>"
+        entry["review_task"] = dict(title=label, reviewer=reviewer)
+        view = self.view()
+        self.assertEqual(view["records"]["4"]["title"], label)
+        self.assertEqual(view["records"]["4"]["reviewer"], reviewer)
+        page = render(view)
+        self.assertNotIn(label, page)
+        self.assertNotIn(reviewer, page)
+        self.assertIn("\\u003c/script>", page)
+        self.assertIn("e.textContent = text", page)
+        self.assertNotIn("innerHTML", page)
+        self.assertIn('r.title || number(id),"title"', page)
+        self.assertIn('if (r.title) title.append', page)
+        self.assertIn('element("h1",r.title || number(id))', page)
+        self.assertIn('r.reviewer || "Next reviewer unknown"', page)
+        self.assertIn('section("Review needed",r.attention,"alert")', page)
+        self.assertIn('badge(status(r))', page)
+
     def test_no_unapproved_prose_even_in_hidden_content(self):
         self.review["issues"]["1"]["summary"]["limit"] = "</script><script>unsafe()"
         page = render(self.view())
