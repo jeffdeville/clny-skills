@@ -61,6 +61,31 @@ def correction(identity, contributors, target, rechecks):
                 rechecks=[attempt_key(k) for k in rechecks])
 
 
+def release_history():
+    # Both repairs changed the review materials within ONE approved round.
+    h = history(118)
+    h['external'] = [
+        start('a', ROLES[0], verdict='incomplete'),
+        start('b', ROLES[1], verdict='incomplete'),
+        start('c', ROLES[0]), start('d', ROLES[1], verdict='changes_requested'),
+        start('e', ROLES[0]), start('f', ROLES[1]), start('g', ROLES[2])]
+    for launch, version in zip(h['external'], (1, 1, 2, 2, 3, 3, 3)):
+        launch['annotation']['materials'] = dict(version=version, ref=f'packet-{version}')
+    h['corrections'] = [correction('shared', ['a', 'b'], 1, ['c', 'd']),
+                        correction('later', ['d'], 1, ['e', 'f'])]
+    for repair, version in zip(h['corrections'], (2, 3)):
+        repair['evidence'] = dict(version=version, ref=f'packet-{version}')
+    return h
+
+
+def cli(payload):
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / 'private.json'
+        path.write_text(payload, encoding='utf-8')
+        return subprocess.run([sys.executable, '-m', 'scripts.review_history', str(path)],
+                              capture_output=True, text=True, check=False)
+
+
 class ReviewHistoryTests(unittest.TestCase):
     def test_three_roles_three_passes_unknown_cost(self):
         result = report(document())
@@ -71,24 +96,8 @@ class ReviewHistoryTests(unittest.TestCase):
         self.assertEqual(counts['known_charge_micros'], 0)
         self.assertEqual(counts['missing_launches'], 0)
 
-    def release_history(self):
-        # Both repairs changed the review materials within ONE approved round.
-        h = history(118)
-        h['external'] = [
-            start('a', ROLES[0], verdict='incomplete'),
-            start('b', ROLES[1], verdict='incomplete'),
-            start('c', ROLES[0]), start('d', ROLES[1], verdict='changes_requested'),
-            start('e', ROLES[0]), start('f', ROLES[1]), start('g', ROLES[2])]
-        for launch, version in zip(h['external'], (1, 1, 2, 2, 3, 3, 3)):
-            launch['annotation']['materials'] = dict(version=version, ref=f'packet-{version}')
-        h['corrections'] = [correction('shared', ['a', 'b'], 1, ['c', 'd']),
-                            correction('later', ['d'], 1, ['e', 'f'])]
-        for repair, version in zip(h['corrections'], (2, 3)):
-            repair['evidence'] = dict(version=version, ref=f'packet-{version}')
-        return h
-
     def test_release_seven_launches_two_corrections_one_shared_same_head(self):
-        h = self.release_history()
+        h = release_history()
         h['external'][3]['annotation'].update(stale=True, publication='unpublished')
         result = report(document(h, history()))
         release = next(p for p in result['histories'] if p['counts']['launches'] == 7)
@@ -122,7 +131,7 @@ class ReviewHistoryTests(unittest.TestCase):
 
     def test_conflicting_or_unordered_materials_and_missing_reply_fail_closed(self):
         for case in ('missing', 'backwards', 'conflict', 'wrong_packet', 'missing_reply'):
-            h = self.release_history()
+            h = release_history()
             first = h['external'][0]['annotation']
             if case == 'missing':
                 del first['materials']
@@ -139,13 +148,13 @@ class ReviewHistoryTests(unittest.TestCase):
 
     def test_other_pr_cannot_supply_a_correction_or_recheck(self):
         for field in ('contributors', 'rechecks'):
-            h = self.release_history()
+            h = release_history()
             h['corrections'][0][field] = [attempt_key('157-1')]
             with self.subTest(field=field), self.assertRaises(ValueError):
                 report(document(h, history()))
 
     def test_replay_and_later_rechecks_are_idempotent(self):
-        h = self.release_history()
+        h = release_history()
         expected = report(document(h))
         h['external'] += copy.deepcopy(h['external'])
         original = copy.deepcopy(h['corrections'][0])
@@ -177,15 +186,15 @@ class ReviewHistoryTests(unittest.TestCase):
         altered['scope']['criteria'] = 'd' * 64
         d['histories'][0]['rounds'].append(altered)
         cases.append(d)
-        h = self.release_history()
+        h = release_history()
         duplicate = copy.deepcopy(h['corrections'][0])
         duplicate['evidence'] = dict(version=2, ref='different-repair')
         h['corrections'].append(duplicate)
         cases.append(document(h))
-        h = self.release_history()
+        h = release_history()
         h['corrections'][0]['rechecks'] = [attempt_key('a')]
         cases.append(document(h))
-        h = self.release_history()
+        h = release_history()
         h['corrections'][0]['rechecks'] = [attempt_key('g')]
         cases.append(document(h))
         for case in cases:
@@ -234,17 +243,10 @@ class ReviewHistoryTests(unittest.TestCase):
         self.assertEqual((counts['missing_replies'], counts['missing_verdicts'],
                           counts['publication_gaps'], counts['incomplete']), (1, 1, 2, 1))
 
-    def cli(self, payload):
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / 'private.json'
-            path.write_text(payload, encoding='utf-8')
-            return subprocess.run([sys.executable, '-m', 'scripts.review_history', str(path)],
-                                  capture_output=True, text=True, check=False)
-
     def test_cli_multiple_prs_determinism_and_no_raw_identifiers(self):
-        d = document(self.release_history(), history())
+        d = document(release_history(), history())
         payload = json.dumps(d)
-        first, second = self.cli(payload), self.cli(payload)
+        first, second = cli(payload), cli(payload)
         self.assertEqual(first.returncode, 0, first.stderr)
         self.assertEqual(first.stdout, second.stdout)
         self.assertEqual(json.loads(first.stdout), report(d))
@@ -257,7 +259,7 @@ class ReviewHistoryTests(unittest.TestCase):
         bad['histories'].append(dict(secret='PRIVATE-SENTINEL'))
         for payload in ('{"v":1,"v":1}', '{', 'NaN', json.dumps(bad)):
             with self.subTest(payload=payload):
-                result = self.cli(payload)
+                result = cli(payload)
                 self.assertEqual(result.returncode, 2)
                 self.assertEqual(result.stdout, '')
                 self.assertEqual(result.stderr, '{"error":"invalid review history"}\n')
@@ -332,9 +334,170 @@ class AdmissionInventoryTests(unittest.TestCase):
         counts = result['inventory_counts']
         self.assertEqual((counts['launches'], counts['uncertain_reservations'],
                           counts['not_started'], counts['binding_gaps']), (0, 2, 1, 1))
-        self.assertEqual(counts['unknown_charges'], 0)
+        self.assertEqual(counts['unknown_charges'], 2)
         self.assertEqual((counts['inventory_entries'], counts['launches']), (4, 0))
         self.assertEqual(result['histories'][0]['counts']['missing_launches'], 3)
+
+    def test_corroboration_retains_store_provenance_cost_and_correction_links(self):
+        h = release_history()
+        h['pr'] = 157
+        h['rounds'] = [round_record(157)]
+        self.d['histories'] = [h, history(158)]
+        for issue, launch in enumerate(h['external'], 2):
+            grant = self.grant(launch['attempt'], issue)
+            if issue == 2:
+                self.reserve_uncertain(grant)
+                self.store.settle(grant, native=launch['native'], outcome='finished',
+                                  cost='unknown', evidence='runner-confirmation',
+                                  stopped=True, reconciled=True)
+                launch['annotation']['charge_micros'] = 23
+            else:
+                self.dispatch(grant)
+                launch['annotation']['charge_micros'] = 0
+            self.bind(grant, role=launch['role'], observed=launch['annotation'])
+        self.store.control(expected=0, action='pause', requested='now', evidence='owner')
+        before = self.store.inspect()
+        expected = report(document(h, history(158)))
+        result = report(self.d)
+        summary = result['histories'][0]
+        self.assertEqual(summary['corrections'], expected['histories'][0]['corrections'])
+        self.assertEqual(summary['counts']['launches'], 7)
+        self.assertEqual(summary['counts']['uncertain_reservations'], 1)
+        self.assertEqual(summary['counts']['store_stale'], 7)
+        self.assertEqual((summary['counts']['known_charge_micros'],
+                          summary['counts']['unknown_charges']), (23, 0))
+        self.assertEqual((result['inventory_counts']['launches'],
+                          result['inventory_counts']['known_charge_micros'],
+                          result['inventory_counts']['unknown_charges']), (10, 23, 3))
+        uncertain = next(a for a in summary['attempts'] if a['store_state'] == 'uncertain')
+        self.assertEqual(uncertain['state'], 'launched')
+        self.assertTrue(uncertain['external_verified'])
+        self.assertTrue(uncertain['store_stale'])
+        h['external'] += copy.deepcopy(h['external'])
+        self.d['histories'].append(copy.deepcopy(h))
+        self.d['stores'].append(copy.deepcopy(self.spec))
+        self.assertEqual(report(self.d), result)
+        self.assertEqual(self.store.inspect(), before)
+
+    def test_uncertain_cost_is_independent_of_verified_start(self):
+        grant = self.grant('uncertain', 2)
+        self.reserve_uncertain(grant)
+        self.store.settle(grant, native='native-uncertain', outcome='finished',
+                          cost='unknown', evidence='runner-confirmation',
+                          stopped=True, reconciled=True)
+        self.bind(grant, observed=note())
+        before = self.store.inspect()
+        for charge in (23, None, 0):
+            for verified in (False, True):
+                with self.subTest(charge=charge, verified=verified):
+                    d = copy.deepcopy(self.d)
+                    observed = d['stores'][0]['bindings'][0]['annotation']
+                    observed['charge_micros'] = charge
+                    if verified:
+                        launch = start('uncertain', ROLES[0])
+                        launch['annotation'] = copy.deepcopy(observed)
+                        d['histories'][0]['external'] = [launch, copy.deepcopy(launch)]
+                    d['stores'].append(copy.deepcopy(d['stores'][0]))
+                    result = report(d)
+                    for counts in (result['inventory_counts'], result['histories'][0]['counts']):
+                        self.assertEqual(counts['launches'], int(verified))
+                        self.assertEqual(counts['uncertain_reservations'], 1)
+                        self.assertEqual(counts['known_charge_micros'], charge or 0)
+                        self.assertEqual(counts['unknown_charges'], int(charge is None))
+                    self.assertEqual(self.store.inspect(), before)
+        self.spec['bindings'] = []
+        result = report(self.d)
+        self.assertEqual(result['unmatched_counts']['unknown_charges'], 1)
+        self.assertEqual(result['inventory_counts']['unknown_charges'], 1)
+
+    def test_invalid_packet_version_cannot_hide_behind_a_duplicate_binding(self):
+        grant = self.grant('bound', 2)
+        self.dispatch(grant)
+        launch = start('bound', ROLES[0])
+        launch['annotation']['materials'] = dict(version=1, ref='packet-one')
+        self.d['histories'][0]['external'] = [launch]
+        self.bind(grant, observed=launch['annotation'])
+        valid = self.spec['bindings'][0]
+        for version in (True, 1.0):
+            invalid = copy.deepcopy(valid)
+            invalid['annotation']['materials']['version'] = version
+            for index in (0, 1):
+                with self.subTest(version=version, invalid_index=index):
+                    self.spec['bindings'] = [valid]
+                    self.spec['bindings'].insert(index, invalid)
+                    result = cli(json.dumps(self.d))
+                    self.assertEqual(result.returncode, 2)
+                    self.assertEqual(result.stdout, '')
+
+    def test_cross_source_conflicts_fail_without_partial_cli_output(self):
+        grant = self.grant('bound', 2)
+        self.dispatch(grant)
+        observed = note()
+        observed['materials'] = dict(version=1, ref='packet-one')
+        self.bind(grant, observed=observed)
+        launch = start('bound', ROLES[0])
+        launch['annotation'] = copy.deepcopy(observed)
+        self.d['histories'][0]['external'] = [launch]
+        before = self.store.inspect()
+        for case in ('native', 'role', 'round', 'pr', 'charge', 'materials',
+                     'stale', 'reply', 'unmatched', 'reuse', 'repeated_store'):
+            with self.subTest(case=case):
+                d = copy.deepcopy(self.d)
+                h = d['histories'][0]
+                external = h['external'][0]
+                if case == 'native':
+                    external['native'] = 'different-native'
+                elif case == 'role':
+                    external['role'] = ROLES[1]
+                elif case == 'round':
+                    h['rounds'].append(round_record(157, 2))
+                    external['round'] = 2
+                elif case == 'pr':
+                    other = history(158)
+                    other['external'] = h.pop('external')
+                    h['external'] = []
+                    d['histories'].append(other)
+                elif case == 'charge':
+                    external['annotation']['charge_micros'] = 23
+                elif case == 'materials':
+                    external['annotation']['materials'] = dict(version=2, ref='packet-two')
+                elif case == 'stale':
+                    external['annotation']['stale'] = True
+                elif case == 'reply':
+                    external['annotation'].update(missing())
+                elif case == 'unmatched':
+                    d['stores'][0]['bindings'] = []
+                elif case == 'reuse':
+                    external['attempt'] = 'different-attempt'
+                else:
+                    changed = copy.deepcopy(d['stores'][0])
+                    changed['bindings'][0]['annotation']['charge_micros'] = 23
+                    d['stores'] += [changed, copy.deepcopy(d['stores'][0])]
+                h['external'] += copy.deepcopy(h['external'])
+                with self.assertRaises(ValueError):
+                    report(d)
+                result = cli(json.dumps(d))
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, '')
+                self.assertEqual(result.stderr, '{"error":"invalid review history"}\n')
+                self.assertEqual(self.store.inspect(), before)
+
+    def test_missing_nonstart_and_native_less_store_cannot_corroborate(self):
+        for issue, state in enumerate(('missing', 'not_started', 'uncertain'), 2):
+            grant = self.grant(state, issue)
+            if state != 'missing':
+                self.reserve_uncertain(grant)
+            if state == 'not_started':
+                self.store.settle(grant, native=None, outcome='not_started', cost='unknown',
+                                  evidence='local-confirmation', stopped=True, reconciled=True)
+            self.bind(grant)
+            launch = start(state, ROLES[0])
+            launch['annotation'] = missing()
+            self.d['histories'][0]['external'] = [launch]
+            before = self.store.inspect()
+            with self.subTest(state=state), self.assertRaises(ValueError):
+                report(self.d)
+            self.assertEqual(self.store.inspect(), before)
 
     def test_wrong_approved_grant_is_rejected(self):
         grant = self.grant('bound', 2)

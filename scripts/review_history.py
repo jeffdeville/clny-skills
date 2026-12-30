@@ -116,6 +116,7 @@ class History:
         self.materials = {}
         self.store_identities = {}
         self.grants = {}
+        self.sources = {}
 
     def target(self, project, pr, round_number, role):
         positive(pr)
@@ -136,15 +137,28 @@ class History:
         insert(self.materials, (owner, number, version), identifier)
         insert(self.materials, (owner, number, identifier), version)
 
-    def add_attempt(self, key, *, target, native, state, observed, store_stale=None):
+    def add_attempt(self, key, *, target, native, state, observed, store_stale=None,
+                    external=False):
         if native is not None:
             text(native)
             insert(self.natives, native, key)
         if target is not None:
             self.bind_materials(target[0], target[1], observed.get('materials'))
         row = dict(target=target, native=native, state=state,
-                   annotation=observed, store_stale=store_stale)
-        insert(self.attempts, key, row)
+                   annotation=observed, store_stale=store_stale,
+                   store_state=None if external else state,
+                   external_verified=external)
+        # Validate each source independently before combining corroboration.
+        insert(self.sources, (key, external), row)
+        other = self.sources.get((key, not external))
+        if other is not None:
+            stored = other if external else row
+            require(stored['store_state'] in ('launched', 'uncertain'))
+            require(target is not None and native is not None)
+            require(all(row[name] == other[name]
+                        for name in ('target', 'native', 'annotation')))
+            row = dict(stored, state='launched', external_verified=True)
+        self.attempts[key] = row
 
     def add_history(self, row):
         fields(row, 'project pr rounds external corrections')
@@ -168,7 +182,8 @@ class History:
             key = project, text(item['run']), text(item['attempt'])
             target = self.target(project, pr, item['round'], item['role'])
             self.add_attempt(key, target=target, native=text(item['native']),
-                             state='launched', observed=annotation(item['annotation']))
+                             state='launched', observed=annotation(item['annotation']),
+                             external=True)
         for item in sequence(row['corrections']):
             self.add_correction(owner, item)
 
@@ -207,8 +222,9 @@ class History:
             fields(binding, 'grant pr round role annotation')
             grant = Grant.from_record(binding['grant'])
             require((grant.project, grant.run, grant.path[0][0]) == (project, run, root))
-            self.target(project, binding['pr'], binding['round'], binding['role'])
-            annotation(binding['annotation'])
+            owner, number, _ = self.target(project, binding['pr'], binding['round'], binding['role'])
+            # Validate every packet before Python can equate True or 1.0 with version 1.
+            self.bind_materials(owner, number, annotation(binding['annotation']).get('materials'))
             insert(self.grants, (project, run, grant.attempt), grant)
             insert(bindings, grant.attempt, binding)
         # Admission owns store validation and consistent inventory observation.
@@ -355,7 +371,8 @@ def safe_attempt(key, row):
         round=None if target is None else ref('round', target[0], target[1]),
         role=None if target is None else ref('role', target[0], target[2]),
         native=None if row['native'] is None else ref('native', row['native']),
-        store_stale=row['store_stale'], annotation=observed)
+        store_state=row['store_state'], store_stale=row['store_stale'],
+        external_verified=row['external_verified'], annotation=observed)
 
 
 def totals(attempts):
@@ -370,19 +387,21 @@ def totals(attempts):
         counts['store_stale'] += row['store_stale'] is True
         counts['missing_annotations'] += observed is None
         counts['observer_stale'] += observed is not None and observed['stale'] is True
+        counts['uncertain_reservations'] += row['store_state'] == 'uncertain'
+        if state in ('launched', 'uncertain'):
+            charge = None if observed is None else observed['charge_micros']
+            if charge is None:
+                counts['unknown_charges'] += 1
+            else:
+                counts['known_charge_micros'] += charge
         if state != 'launched':
-            counts[{'uncertain': 'uncertain_reservations', 'missing': 'binding_gaps',
-                    'not_started': 'not_started'}[state]] += 1
+            if state in ('missing', 'not_started'):
+                counts['binding_gaps' if state == 'missing' else 'not_started'] += 1
             continue
         counts['launches'] += 1
         counts['missing_replies'] += observed is None or observed['reply'] == 'missing'
         counts['missing_verdicts'] += observed is None or observed['verdict'] == 'unknown'
         counts['publication_gaps'] += observed is None or observed['publication'] != 'published'
-        charge = None if observed is None else observed['charge_micros']
-        if charge is None:
-            counts['unknown_charges'] += 1
-        else:
-            counts['known_charge_micros'] += charge
         if observed is not None and observed['verdict'] != 'unknown':
             counts['pass_count' if observed['verdict'] == 'pass' else observed['verdict']] += 1
     return counts
