@@ -1,6 +1,6 @@
 # Who reviewed this pull request?
 
-Open **Actions → GitHub review activity** and choose the latest run for the PR. The summary separates outstanding requests, reviews and drafts, open conversations and the history of requests and removals. Check the observation time and the commits at the top. A green job means the reader ran. It gives no permission to merge.
+Open **Actions → GitHub review activity** and choose the latest run for the PR. The summary separates outstanding requests, reviews and drafts, open conversations and the history of requests and removals. Check the observation time and the commits at the top. If the reader is absent on main, the job can finish green without collecting any evidence. Look for the observation time and commit IDs. No activity report gives permission to merge.
 
 For example, a reviewer can approve an early commit and receive another request after a fix. Both entries matter. A comment in the general PR discussion never counts as a review. A removed request leaves no evidence by itself that the reviewer finished. An outdated inline discussion can remain open.
 

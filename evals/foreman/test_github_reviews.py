@@ -67,7 +67,8 @@ class Pages:
 class Activity(unittest.TestCase):
     def test_request_removal_and_new_request_coexist_with_prior_reviews(self):
         pages = Pages(
-            reviewRequests=[{"requestedReviewer": TEAM}, {"requestedReviewer": BOT}],
+            reviewRequests=[{"id": "a", "requestedReviewer": TEAM},
+                            {"id": "b", "requestedReviewer": BOT}],
             timelineItems=[event(1), event(2, "ReviewRequestRemovedEvent"),
                            {"__typename": "IssueComment", "id": "comment"}, event(3)],
             reviews=[review(commit="a"), review("COMMENTED", id="other",
@@ -90,13 +91,21 @@ class Activity(unittest.TestCase):
             self.assertNotIn("body", query)
 
     def test_unknowns_and_pending_are_preserved(self):
-        pages = Pages(reviewRequests=[{"requestedReviewer": None}],
+        pages = Pages(reviewRequests=[{"id": "hidden", "requestedReviewer": None}],
                       reviews=[review("PENDING", author=None, commit=None, submittedAt=None)])
         result = pages.read()
         result["observed"] = WHEN
         shown = reader.summary(result)
         for part in ("unknown reviewer", "unknown commit", "not submitted"):
             self.assertIn(part, shown)
+
+    def test_hidden_reviewers_are_distinguished_by_request_id(self):
+        requests = [{"id": key, "requestedReviewer": None} for key in ("a", "b")]
+        report = Pages(reviewRequests=requests, reviews=[review()]).read()
+        self.assertEqual([r["id"] for r in report["reviewRequests"]["nodes"]], ["a", "b"])
+        self.assertEqual(report["reviews"]["totalCount"], 1)
+        with self.assertRaises(reader.Hold):
+            Pages(reviewRequests=[requests[0], requests[0]]).read()
 
     def test_hidden_timeline_item_marks_request_history_partial(self):
         pages = Pages(reviews=[review("CHANGES_REQUESTED")])

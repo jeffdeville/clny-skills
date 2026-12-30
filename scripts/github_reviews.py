@@ -17,7 +17,7 @@ ACTOR = """__typename ... on Node { id }
 HEADER = """id url number state baseRefName baseRefOid headRefOid
 baseRef { target { oid } }"""
 CONNECTIONS = {
-    "reviewRequests": "requestedReviewer { " + ACTOR + " }",
+    "reviewRequests": "id requestedReviewer { " + ACTOR + " }",
     "timelineItems": """__typename ... on Node { id }
 ... on ReviewRequestedEvent { createdAt requestedReviewer { ACTOR } }
 ... on ReviewRequestRemovedEvent { createdAt requestedReviewer { ACTOR } }""".replace("ACTOR", ACTOR),
@@ -108,9 +108,9 @@ def header(pr, repository, number, connection):
 
 def normalize(node, connection, pr_url):
     if connection == "reviewRequests":
-        keys(node, "requestedReviewer")
-        reviewer = actor(node["requestedReviewer"])
-        return (reviewer["type"], reviewer["id"]), {"requestedReviewer": reviewer}
+        keys(node, "id requestedReviewer")
+        text(node["id"], True)
+        return node["id"], {"id": node["id"], "requestedReviewer": actor(node["requestedReviewer"])}
     require(type(node) is dict)
     text(node["id"], True)
     result = {"id": node["id"]}
