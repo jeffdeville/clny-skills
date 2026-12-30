@@ -74,6 +74,10 @@ class IssueHandoff(unittest.TestCase):
         batch = Batch(scope=w.scope, lineage=w.lineage, recipient=w.recipient,
                       expected=(w.reports[0].expected,))
         self.assertEqual(collect(window=w), match(batch=batch, deliveries=w.deliveries))
+        # Recorded on 8d3b35a before either reader shared the conversion code.
+        self.assertEqual(json.loads(collect(window=w)[0].evidence)["reference"],
+                         "child-delivery-1:sha256:"
+                         "3b40b20e3310863590012b974bdde113e48170269f6abbd00b8bba65212454c8")
 
     def test_non_success_cannot_pass_the_old_success_path(self):
         w = reports_due((501, ["partial"]))
@@ -217,4 +221,54 @@ class IssueHandoff(unittest.TestCase):
         self.assertEqual(self.store.history()[0]["status"], "decided")
         with self.assertRaises(Hold):
             self.send(w)
+        self.assertEqual(len(self.calls), 1)
+
+    def moved(self):
+        w = reports_due((501, ["partial", "finished"]))
+        first, last = w.deliveries
+        return replace(w, recipient="replacement",
+                       assignments=(replace(w.assignments[0], prior_recipients=("lead",)),),
+                       deliveries=(first, replace(last, recipient="replacement")))
+
+    def test_new_inbox_preserves_confirmed_progress_and_decides_only_the_final(self):
+        self.send(reports_due((501, ["partial"])))
+        self.confirm()
+        self.store = ParentReturns(self.path, SCOPE)
+        old, = self.store.history()
+        self.assertEqual(self.send(self.moved()), "decided")
+        fresh, _ = self.calls[-1]
+        self.assertEqual([(r.ordinal, r.outcome) for r in fresh], [(2, "finished")])
+        self.confirm()
+        self.assertEqual(self.send(self.moved()), "covered")
+        self.assertEqual(self.store.history()[0], old)
+        self.assertEqual(len(self.calls), 2)
+
+    def test_old_inbox_needs_a_confirmed_report_before_reservation(self):
+        w = self.moved()
+        with self.assertRaises(Hold):
+            self.send(w)
+        self.assertEqual(self.store.history(), [])
+        self.send(reports_due((501, ["partial"])))
+        with self.assertRaises(Hold):
+            self.send(w)
+        self.confirm()
+        partial, final = w.reports
+        changed = replace(partial, expected=replace(partial.expected, cost="different"))
+        with self.assertRaises(Hold):
+            self.send(replace(w, reports=(changed, final)))
+        with self.assertRaises(Hold):
+            self.send(w, authorized=lambda: None)
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(len(self.store.history()), 1)
+
+    def test_an_inbox_cannot_be_relabelled_without_changing_the_original_report(self):
+        self.send(reports_due((501, ["partial"])))
+        self.confirm()
+        w = self.moved()
+        old, new = w.deliveries
+        with self.assertRaises(Hold):
+            self.send(replace(w, assignments=(replace(w.assignments[0], prior_recipients=()),),
+                              deliveries=(replace(old, recipient=w.recipient), new)))
+        with self.assertRaises(Hold):
+            self.send(replace(w, assignments=(replace(w.assignments[0], prior_recipients=("other",)),)))
         self.assertEqual(len(self.calls), 1)

@@ -43,12 +43,15 @@ class Assignment:
     sender: str
     attempt: int
     notices: tuple[str, ...]
+    prior_recipients: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         _require(type(self.grant) is Grant)
         _text(self.sender)
         _number(self.attempt)
         _texts(self.notices, nonempty=True)
+        _texts(self.prior_recipients)
+        _require(len(self.prior_recipients) < len(self.notices))
         _require(len(set(self.notices)) == len(self.notices))
 
 
@@ -95,6 +98,11 @@ class Window:
             for notice in assignment.notices:
                 _require(notice not in notices)
                 notices.add(notice)
+        _text(self.recipient)
+        _require(self.recipient not in senders)
+        for assignment in self.assignments:
+            for old in assignment.prior_recipients:
+                _require(old != self.recipient and old not in senders)
         for report in self.reports:
             _require(type(report) is Report)
         for delivery in self.deliveries:
@@ -119,6 +127,7 @@ def collect(*, window: Window) -> tuple[Return, ...]:
         _require(due == set(reports) == set(deliveries))
         returns = []
         for assignment in sorted(window.assignments, key=lambda item: item.grant.path[-1][0]):
+            prior = assignment.prior_recipients
             terminal = False
             for ordinal, notice in enumerate(assignment.notices, start=1):
                 _require(not terminal)
@@ -130,7 +139,8 @@ def collect(*, window: Window) -> tuple[Return, ...]:
                 _require(expected.ordinal == ordinal)
                 result = matched_return(
                     scope=window.scope, lineage=window.lineage,
-                    recipient=window.recipient, expected=expected,
+                    recipient=prior[ordinal-1] if ordinal <= len(prior) else window.recipient,
+                    expected=expected,
                     delivery=deliveries[notice], outcome=report.outcome,
                     blocker=report.blocker,
                 )
@@ -191,6 +201,25 @@ def _context(*, prior: dict, scope: Scope,
     )
 
 
+def _previous_inboxes(window: Window) -> dict[str, str]:
+    return {assignment.notices[i]: recipient
+            for assignment in window.assignments
+            for i, recipient in enumerate(assignment.prior_recipients)}
+
+
+def _require_confirmed(store: ParentReturns, prior: dict[str, str],
+                       returns: tuple[Return, ...]) -> None:
+    if not prior:
+        return
+    # Read outside the authority callback. The store checks the original
+    # receipts again under its own lock when reserving fresh work.
+    confirmed = {r["notice"]: r for batch in store.history()
+                 if batch["status"] == "confirmed" for r in batch["returns"]}
+    for item in returns:
+        if item.notice in prior:
+            _require(confirmed.get(item.notice) == asdict(item))
+
+
 LeadDecide = Callable[[tuple[Return, ...], LeadContext], Decision]
 
 
@@ -203,6 +232,8 @@ def wake(*, store: ParentReturns, window: Window,
         returns = collect(window=window)
         scope = Scope(**asdict(window.scope))
         obligations = tuple(window.obligations)
+        previous = _previous_inboxes(window)
+        recipient = window.recipient
 
         def current() -> Scope:
             try:
@@ -213,18 +244,21 @@ def wake(*, store: ParentReturns, window: Window,
                 # and exact body. Obligation text is a separate supervisor input.
                 _require(live == returns and refreshed.scope == scope)
                 _require(refreshed.obligations == obligations)
+                _require(refreshed.recipient == recipient and _previous_inboxes(refreshed) == previous)
                 return scope
             except Exception:
                 raise Hold("issue handoff authority unavailable or changed") from None
 
         def lead(fresh: tuple[Return, ...], prior: dict) -> Decision:
             current()
+            _require(all(item.notice not in previous for item in fresh))
             context = _context(prior=prior, scope=scope, obligations=obligations)
             # The caller must select approved disclosure and recheck authority
             # before effects. No follow-up dispatch belongs in this callback.
             return decide(fresh, context)
 
         current()
+        _require_confirmed(store, previous, returns)
         return store.wake(returns, current=current, decide=lead)
     except Exception:
         raise Hold("parent wake held; reconcile before further action") from None
