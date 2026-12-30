@@ -31,6 +31,8 @@ After committing an increment, use the [local author handoff](../../skills/clny-
 
 ## Planning and decisions
 
+For supervised Brood work, see [what to do when a worker might already have started](supervised-admission.md).
+
 [Check whether a lead has already acted on a queued result](parent-returns.md) before requesting another response during supervised work.
 
 The [clny-skills project board](https://github.com/users/jeffdeville/projects/9) tracks work for this repository. Use GitHub Issues for a work item's agreed outcome, remaining work, next owner and completion evidence. Use GitHub Projects to see status across those issues and PRs. Record a dated agreement or exact criteria revision before handoff. When authorized, record evidence on its issue, update the board and verify each write. A merged PR can finish one slice while the parent issue stays open. Record scope decisions on the issue. Link lasting decisions from the affected guide to a repository ADR when the decision warrants one.
