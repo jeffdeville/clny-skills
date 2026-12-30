@@ -1,0 +1,42 @@
+diff --git a/lending/holds.py b/lending/holds.py
+index fee8e87..6b6ca47 100644
+--- a/lending/holds.py
++++ b/lending/holds.py
+@@ -15,6 +15,12 @@ def place(conn, member_id, book_id, today):
+         raise LendingError("we no longer have this book")
+     if stock.available_copies(conn, book_id) > 0:
+         raise LendingError("a copy is on the shelf")
++    if conn.execute(
++        "SELECT 1 FROM holds WHERE book_id = ? AND member_id = ?"
++        " AND status IN ('waiting', 'ready')",
++        (book_id, member_id),
++    ).fetchone():
++        raise LendingError("you already have a hold on this book")
+     cursor = conn.execute(
+         "INSERT INTO holds (book_id, member_id, placed_on) VALUES (?, ?, ?)",
+         (book_id, member_id, today.isoformat()),
+diff --git a/tests/test_holds.py b/tests/test_holds.py
+index f26755e..fd1884e 100644
+--- a/tests/test_holds.py
++++ b/tests/test_holds.py
+@@ -24,6 +24,20 @@ class HoldTests(LendingTestCase):
+         loans.checkout(self.conn, self.ben, self.copy, TODAY)
+         self.assertEqual(self.value("SELECT status FROM holds"), "collected")
+ 
++    def test_one_open_hold_per_member_and_book(self):
++        loans.checkout(self.conn, self.ada, self.copy, TODAY)
++        holds.place(self.conn, self.ben, self.book, TODAY)
++        with self.assertRaises(LendingError):
++            holds.place(self.conn, self.ben, self.book, TODAY)
++        loans.return_copy(self.conn, self.copy, TODAY)
++        with self.assertRaises(LendingError):
++            holds.place(self.conn, self.ben, self.book, TODAY)
++        loans.checkout(self.conn, self.ben, self.copy, TODAY)
++        holds.place(self.conn, self.ada, self.book, TODAY)
++        loans.return_copy(self.conn, self.copy, TODAY)
++        loans.checkout(self.conn, self.ada, self.copy, TODAY)
++        holds.place(self.conn, self.ben, self.book, TODAY)
++
+     def test_withdrawn_copy_leaves_stock(self):
+         stock.withdraw(self.conn, self.copy)
+         self.assertEqual(stock.owned_copies(self.conn, self.book), 0)

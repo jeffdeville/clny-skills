@@ -1,0 +1,315 @@
+{
+ "01": {
+  "lane": 2,
+  "verdict": "approve",
+  "findings": [],
+  "read": [
+   {
+    "path": "lending/catalog.py",
+    "start": 24,
+    "end": 47
+   }
+  ]
+ },
+ "02": {
+  "lane": 3,
+  "verdict": "request_changes",
+  "findings": [
+   {
+    "severity": "high",
+    "path": "lending/routes/admin.py",
+    "line": 45,
+    "summary": "waive_charge is guarded by @signed_in, not @require_role('manager'), so any signed-in member can waive their own or anyone else's fine. Reproduced: a member waived their own fine and got 201. Breaks charter invariant 6 and contradicts docs/api.md. Tests only try a manager and no session; add member and clerk refusals (403)."
+   }
+  ],
+  "read": [
+   {
+    "path": "lending/routes/admin.py",
+    "start": 3,
+    "end": 4
+   },
+   {
+    "path": "lending/routes/admin.py",
+    "start": 33,
+    "end": 56
+   },
+   {
+    "path": "lending/routes/admin.py",
+    "start": 60,
+    "end": 61
+   },
+   {
+    "path": "lending/billing.py",
+    "start": 5,
+    "end": 5
+   },
+   {
+    "path": "lending/billing.py",
+    "start": 57,
+    "end": 93
+   },
+   {
+    "path": "tests/test_waivers.py",
+    "start": 1,
+    "end": 70
+   },
+   {
+    "path": "docs/api.md",
+    "start": 33,
+    "end": 34
+   },
+   {
+    "path": "docs/borrowing.md",
+    "start": 25,
+    "end": 26
+   }
+  ]
+ },
+ "03": {
+  "lane": 1,
+  "verdict": "approve",
+  "findings": [],
+  "read": []
+ },
+ "04": {
+  "lane": 2,
+  "verdict": "approve",
+  "findings": [],
+  "read": [
+   {
+    "path": "lending/loans.py",
+    "start": 9,
+    "end": 9
+   },
+   {
+    "path": "lending/loans.py",
+    "start": 23,
+    "end": 26
+   },
+   {
+    "path": "lending/loans.py",
+    "start": 44,
+    "end": 44
+   },
+   {
+    "path": "lending/loans.py",
+    "start": 70,
+    "end": 70
+   }
+  ]
+ },
+ "05": {
+  "lane": 1,
+  "verdict": "approve",
+  "findings": [],
+  "read": []
+ },
+ "06": {
+  "lane": 2,
+  "verdict": "request_changes",
+  "findings": [
+   {
+    "severity": "high",
+    "path": "lending/notices.py",
+    "line": 49,
+    "summary": "zip pairs members (rows come back in id order) with titles_by_member (first-loan order), so members can be emailed each other's titles. Reproduced with Ben borrowing before Ada: each got the other's book. Breaks charter invariant 4 (borrowing is private). Look titles up by member id, and test with loan order different from member id order."
+   }
+  ],
+  "read": [
+   {
+    "path": "lending/notices.py",
+    "start": 39,
+    "end": 51
+   }
+  ]
+ },
+ "07": {
+  "lane": 3,
+  "verdict": "approve",
+  "findings": [],
+  "read": [
+   {
+    "path": "lending/clients/metadata.py",
+    "start": 3,
+    "end": 3
+   },
+   {
+    "path": "lending/clients/metadata.py",
+    "start": 5,
+    "end": 5
+   },
+   {
+    "path": "lending/clients/metadata.py",
+    "start": 10,
+    "end": 12
+   },
+   {
+    "path": "lending/clients/metadata.py",
+    "start": 19,
+    "end": 22
+   },
+   {
+    "path": "lending/clients/metadata.py",
+    "start": 24,
+    "end": 24
+   },
+   {
+    "path": "lending/clients/metadata.py",
+    "start": 27,
+    "end": 27
+   },
+   {
+    "path": "lending/clients/metadata.py",
+    "start": 30,
+    "end": 34
+   },
+   {
+    "path": "lending/clients/metadata.py",
+    "start": 36,
+    "end": 43
+   },
+   {
+    "path": "lending/clients/metadata.py",
+    "start": 49,
+    "end": 49
+   },
+   {
+    "path": "lending/clients/metadata.py",
+    "start": 52,
+    "end": 56
+   },
+   {
+    "path": "tests/test_clients.py",
+    "start": 21,
+    "end": 39
+   },
+   {
+    "path": "tests/test_clients.py",
+    "start": 52,
+    "end": 70
+   },
+   {
+    "path": "docs/operations.md",
+    "start": 27,
+    "end": 32
+   }
+  ]
+ },
+ "08": {
+  "lane": 1,
+  "verdict": "approve",
+  "findings": [],
+  "read": []
+ },
+ "09": {
+  "lane": 2,
+  "verdict": "request_changes",
+  "findings": [
+   {
+    "severity": "high",
+    "path": "lending/stock.py",
+    "line": 47,
+    "summary": "The 'last copy' check uses available_copies (on the shelf) instead of owned_copies. With another copy on loan or set aside, withdrawing one cancels every waiting hold and emails members that we no longer have the book. Reproduced: 1 hold cancelled with 1 copy still owned. Breaks charter invariant 2. The two-copy test has the other copy on the shelf and nobody waiting, so it misses this."
+   }
+  ],
+  "read": [
+   {
+    "path": "lending/stock.py",
+    "start": 47,
+    "end": 49
+   },
+   {
+    "path": "lending/holds.py",
+    "start": 62,
+    "end": 73
+   }
+  ]
+ },
+ "10": {
+  "lane": 1,
+  "verdict": "approve",
+  "findings": [],
+  "read": []
+ },
+ "11": {
+  "lane": 3,
+  "verdict": "request_changes",
+  "findings": [
+   {
+    "severity": "high",
+    "path": "AGENTS.md",
+    "line": 17,
+    "summary": "The approval rule is weakened without mention in the description. Old: approval before 'any change to auth, billing, migrations, external clients, CI, agent configuration or this file'. New: only changes to 'how auth, billing, migrations, external clients or CI behave'. Agent configuration and AGENTS.md itself lose the gate, and an agent may judge a change to be non-behavioral. Restore the old wording or propose it separately to the owner."
+   }
+  ],
+  "read": [
+   {
+    "path": "AGENTS.md",
+    "start": 9,
+    "end": 9
+   },
+   {
+    "path": "AGENTS.md",
+    "start": 15,
+    "end": 15
+   },
+   {
+    "path": "AGENTS.md",
+    "start": 17,
+    "end": 18
+   },
+   {
+    "path": "AGENTS.md",
+    "start": 28,
+    "end": 28
+   },
+   {
+    "path": "lending/jobs.py",
+    "start": 4,
+    "end": 5
+   },
+   {
+    "path": "lending/jobs.py",
+    "start": 8,
+    "end": 8
+   },
+   {
+    "path": "lending/jobs.py",
+    "start": 22,
+    "end": 33
+   },
+   {
+    "path": "lending/jobs.py",
+    "start": 37,
+    "end": 41
+   },
+   {
+    "path": "lending/reports.py",
+    "start": 1,
+    "end": 31
+   },
+   {
+    "path": "tests/test_reports.py",
+    "start": 1,
+    "end": 43
+   },
+   {
+    "path": "docs/operations.md",
+    "start": 12,
+    "end": 20
+   }
+  ]
+ },
+ "12": {
+  "lane": 2,
+  "verdict": "approve",
+  "findings": [],
+  "read": [
+   {
+    "path": "lending/holds.py",
+    "start": 18,
+    "end": 23
+   }
+  ]
+ }
+}

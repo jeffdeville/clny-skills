@@ -1,0 +1,69 @@
+diff --git a/docs/borrowing.md b/docs/borrowing.md
+index 8f88dc1..625d9e8 100644
+--- a/docs/borrowing.md
++++ b/docs/borrowing.md
+@@ -1,29 +1,47 @@
+ # Borrowing rules
+ 
+-This page is the source for the leaflet at the desk.
++This page is the source for the leaflet at the desk. Please keep it short enough
++to print on one side.
+ 
+-## Loans
++## How long can I keep something?
+ 
+-Items are lent for 21 days. A member can have up to 8 items out at once. Members
+-who owe 10.00 or more cannot borrow or renew until they have paid it down.
++21 days. You can have up to 8 items out at once.
+ 
+-## Renewals
++If you owe 10.00 or more, you need to pay some of it before you can borrow or
++renew again.
+ 
+-An item can be renewed twice. Renewing sets the due date to 21 days from the day
+-of the renewal, and never brings the due date forward. You can not renew an item
+-which is overdue, or that someone else is waiting for.
++## Can I renew?
+ 
+-## Holds
++Yes, twice for each item. Your new due date is 21 days from the day you renew. If
++the item is already due later than that, the date stays as it is.
+ 
+-A hold can be placed on a book when no copy is on the shelf. When a copy comes
+-back it is put aside for the first person in the queue and they have 7 days
+-to pick it up.
++You cannot renew an item that:
+ 
+-## Fines
++- is already overdue
++- someone else is waiting for
++- you have renewed twice
+ 
+-Overdue items cost 0.25 per day, up to 10.00 per item. The fine is added when the
+-item is returned.
++If you still need it, bring it back and ask at the desk when it is next free.
+ 
+-## Notices
++## What if every copy is out?
+ 
+-We email members 3 days before an item is due.
++Place a hold. When a copy comes back we put it aside for the first person in the
++queue. If that is you, you have 7 days to pick it up.
++
++If a copy is on the shelf you do not need a hold. Come in and borrow it.
++
++## What happens if I am late?
++
++| Days late | You owe |
++| --- | --- |
++| 1 | 0.25 |
++| 7 | 1.75 |
++| 20 | 5.00 |
++| 40 or more | 10.00 |
++
++A fine is 0.25 for each day, up to 10.00 per item. We add it when you return the
++item, and you can pay it from your account.
++
++## Will you remind me?
++
++We email you 3 days before an item is due.

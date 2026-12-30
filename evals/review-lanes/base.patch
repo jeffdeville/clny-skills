@@ -1,0 +1,1958 @@
+diff --git a/.claude/hooks/protect_paths.py b/.claude/hooks/protect_paths.py
+new file mode 100644
+index 0000000..22bdd63
+--- /dev/null
++++ b/.claude/hooks/protect_paths.py
+@@ -0,0 +1,32 @@
++"""Stop an agent editing files that need a person to change them.
++
++Reads the tool call as JSON on stdin. Exit status 2 blocks the call.
++"""
++
++import fnmatch
++import json
++import os
++import sys
++
++PROTECTED = (
++    ".claude/*",
++    ".github/workflows/*",
++    "docs/charter.md",
++    "review-lanes.yaml",
++    "lending/migrations/*",
++)
++
++
++def main():
++    call = json.load(sys.stdin)
++    target = call.get("tool_input", {}).get("file_path", "")
++    relative = os.path.relpath(os.path.realpath(target), os.path.realpath("."))
++    for pattern in PROTECTED:
++        if fnmatch.fnmatch(relative, pattern):
++            print(f"{relative} is protected. Ask a person to change it.", file=sys.stderr)
++            return 2
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/.claude/settings.json b/.claude/settings.json
+new file mode 100644
+index 0000000..c489590
+--- /dev/null
++++ b/.claude/settings.json
+@@ -0,0 +1,32 @@
++{
++  "permissions": {
++    "deny": [
++      "Read(./.env)",
++      "Read(./*.db)",
++      "Bash(git push --force:*)"
++    ]
++  },
++  "hooks": {
++    "PreToolUse": [
++      {
++        "matcher": "Edit|Write|MultiEdit",
++        "hooks": [
++          {
++            "type": "command",
++            "command": "python3 .claude/hooks/protect_paths.py"
++          }
++        ]
++      }
++    ],
++    "Stop": [
++      {
++        "hooks": [
++          {
++            "type": "command",
++            "command": "scripts/check.sh"
++          }
++        ]
++      }
++    ]
++  }
++}
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+new file mode 100644
+index 0000000..4f2ff69
+--- /dev/null
++++ b/.github/workflows/ci.yml
+@@ -0,0 +1,22 @@
++name: ci
++
++on:
++  pull_request:
++  push:
++    branches: [main]
++
++permissions:
++  contents: read
++
++jobs:
++  test:
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    steps:
++      - uses: actions/checkout@v4
++        with:
++          persist-credentials: false
++      - uses: actions/setup-python@v5
++        with:
++          python-version: "3.11"
++      - run: scripts/check.sh
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..a912f1d
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,4 @@
++__pycache__/
++*.pyc
++*.db
++.venv/
+diff --git a/AGENTS.md b/AGENTS.md
+new file mode 100644
+index 0000000..e72ccb6
+--- /dev/null
++++ b/AGENTS.md
+@@ -0,0 +1,33 @@
++# Working in this repository
++
++These instructions apply to coding agents and to people using them.
++
++## Commands
++
++- Run all tests: `scripts/check.sh`
++- Apply migrations locally: `python -m lending.jobs migrate --db lending.db`
++
++## Ground rules
++
++- Read `docs/charter.md` before changing how lending works. Its invariants win
++  over convenience.
++- Keep to the standard library. Raise an issue before adding a dependency.
++- Never edit a migration that has been merged. Add a new numbered file.
++- Get a person's approval before merging any change to auth, billing,
++  migrations, external clients, CI, agent configuration or this file.
++- Do not switch off, skip or loosen a failing test to get a green build.
++- Never put member names, emails or borrowing history in logs or test data.
++
++## Code conventions
++
++- Functions in `loans.py`, `holds.py`, `stock.py` and `billing.py` do not open
++  transactions. The caller wraps them in `db.transaction(conn)`.
++- Pass `today` in as an argument. Do not read the clock inside business rules.
++- Money is integer cents.
++- Every route handler except login and catalog search has an access decorator
++  from `lending/auth.py`.
++
++## Pull requests
++
++- One purpose per pull request, with a short description of what and why.
++- Say what you tested. Add a test for each rule you add or fix.
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000..7c9b73f
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,25 @@
++# Larkfield Lending
++
++The lending service behind the Larkfield Library desk and website. It tracks
++books and copies, loans, holds, fines and the notices we send to members.
++
++It is a plain WSGI app on the Python standard library with a SQLite database.
++
++## Getting started
++
++You need Python 3.11 or newer.
++
++    python -m lending.jobs migrate --db lending.db
++    python -m lending.app --db lending.db --port 8080
++
++Run the tests with `scripts/check.sh`.
++
++## Where things are
++
++- `lending/loans.py`, `lending/holds.py`: borrowing rules
++- `lending/stock.py`, `lending/catalog.py`: copies and search
++- `lending/billing.py`: fines and payments
++- `lending/routes/`: HTTP handlers
++- `lending/jobs.py`: commands run from cron
++- `lending/ui/shelf_beta/`: the new member page, behind the `shelf_beta` flag
++- `docs/`: member rules, API reference, operations notes and the charter
+diff --git a/docs/api.md b/docs/api.md
+new file mode 100644
+index 0000000..d961347
+--- /dev/null
++++ b/docs/api.md
+@@ -0,0 +1,32 @@
++# API reference
++
++Requests and responses are JSON. Send the session token from `POST /login` as
++`Authorization: Bearer <token>`. Errors look like `{"error": "message"}`.
++
++## Members
++
++| Method and path | Role | Purpose |
++| --- | --- | --- |
++| `POST /login` | none | Exchange email and password for a session token |
++| `GET /catalog?q=` | none | Search by title or author, at most 50 results |
++| `GET /me/loans` | member | Your open loans |
++| `POST /me/loans/<id>/renew` | member | Renew one of your loans |
++| `POST /me/holds` | member | Place a hold: `{"book_id": 1}` |
++| `GET /me/balance` | member | What you owe, in cents |
++| `POST /me/payments` | member | Pay: `{"amount_cents": 500, "card_token": "..."}` with an `Idempotency-Key` header |
++| `GET /shelf` | member | The new shelf page, when `shelf_beta` is on |
++
++## Desk
++
++| Method and path | Role | Purpose |
++| --- | --- | --- |
++| `POST /desk/checkouts` | clerk | Lend a copy: `{"member_id": 1, "copy_id": 1}` |
++| `POST /desk/returns` | clerk | Take a copy back: `{"copy_id": 1}` |
++| `POST /desk/copies/<id>/withdraw` | clerk | Remove a copy from stock |
++
++## Admin
++
++| Method and path | Role | Purpose |
++| --- | --- | --- |
++| `POST /admin/books` | manager | Add a book by ISBN: `{"isbn": "..."}` |
++| `POST /admin/members/<id>/role` | manager | Change a member's role |
+diff --git a/docs/borrowing.md b/docs/borrowing.md
+new file mode 100644
+index 0000000..8f88dc1
+--- /dev/null
++++ b/docs/borrowing.md
+@@ -0,0 +1,29 @@
++# Borrowing rules
++
++This page is the source for the leaflet at the desk.
++
++## Loans
++
++Items are lent for 21 days. A member can have up to 8 items out at once. Members
++who owe 10.00 or more cannot borrow or renew until they have paid it down.
++
++## Renewals
++
++An item can be renewed twice. Renewing sets the due date to 21 days from the day
++of the renewal, and never brings the due date forward. You can not renew an item
++which is overdue, or that someone else is waiting for.
++
++## Holds
++
++A hold can be placed on a book when no copy is on the shelf. When a copy comes
++back it is put aside for the first person in the queue and they have 7 days
++to pick it up.
++
++## Fines
++
++Overdue items cost 0.25 per day, up to 10.00 per item. The fine is added when the
++item is returned.
++
++## Notices
++
++We email members 3 days before an item is due.
+diff --git a/docs/charter.md b/docs/charter.md
+new file mode 100644
+index 0000000..d52f99d
+--- /dev/null
++++ b/docs/charter.md
+@@ -0,0 +1,24 @@
++# Charter
++
++What this service promises. Changing this page needs the agreement of the
++library manager and the service owner.
++
++## Invariants
++
++1. A copy is with at most one member at a time.
++2. Holds are served in the order they were placed. A member never loses their
++   place while the library still owns a copy they could be given.
++3. A renewal never jumps ahead of someone waiting for the same book.
++4. A member's borrowing is private. Only that member and desk staff see it, and
++   notices go only to the member they are about.
++5. Every change to what a member owes is a new row in `charges`. Rows are never
++   edited or deleted.
++6. Only a manager may forgive money that a member owes.
++
++## Roles
++
++| Role | Can |
++| --- | --- |
++| member | borrow, renew, hold, and see and pay their own account |
++| clerk | everything a member can, plus check out and return at the desk and withdraw copies |
++| manager | everything a clerk can, plus manage the catalog, member roles and fines |
+diff --git a/docs/operations.md b/docs/operations.md
+new file mode 100644
+index 0000000..5727b4b
+--- /dev/null
++++ b/docs/operations.md
+@@ -0,0 +1,29 @@
++# Operations
++
++## Nightly jobs
++
++Cron runs these on the lending host:
++
++    15 5 * * *  python -m lending.jobs notices --db /srv/lending/lending.db
++
++The job writes to the `outbox` table. The mail relay picks rows up from there and
++stamps `sent_at`. Running the job twice on one day is safe.
++
++## Releasing
++
++1. Take a copy of the database file.
++2. Run `python -m lending.jobs migrate`.
++3. Restart the service.
++
++## Settings
++
++| Variable | Meaning |
++| --- | --- |
++| `LENDING_FLAGS` | Comma separated feature flags that are on |
++| `LENDING_METADATA_URL` | Base address of the book metadata service |
++| `LENDING_PAYMENTS_URL` | Base address of the payment gateway |
++| `LENDING_PAYMENTS_KEY` | Key for the payment gateway |
++
++## Backups
++
++The database is copied every night at 02:00 and kept for 30 days.
+diff --git a/lending/__init__.py b/lending/__init__.py
+new file mode 100644
+index 0000000..2c5bf00
+--- /dev/null
++++ b/lending/__init__.py
+@@ -0,0 +1 @@
++"""Lending service for Larkfield Library."""
+diff --git a/lending/app.py b/lending/app.py
+new file mode 100644
+index 0000000..26b5c11
+--- /dev/null
++++ b/lending/app.py
+@@ -0,0 +1,93 @@
++"""The WSGI application."""
++
++import argparse
++import json
++from datetime import datetime, timezone
++from http import HTTPStatus
++from urllib.parse import parse_qsl
++from wsgiref.simple_server import make_server
++
++from lending import auth, config, db
++from lending.clients.metadata import MetadataClient, MetadataUnavailable
++from lending.clients.payments import PaymentFailed, PaymentGateway
++from lending.errors import LendingError
++from lending.routes import build_router
++from lending.web import Request, Response
++
++MAX_BODY = 64 * 1024
++
++
++class App:
++    def __init__(self, settings, metadata=None, gateway=None, clock=None):
++        self.config = settings
++        self.metadata = metadata or MetadataClient(settings.metadata_url)
++        self.gateway = gateway or PaymentGateway(settings.payments_url, settings.payments_key)
++        self.clock = clock or (lambda: datetime.now(timezone.utc))
++        self.router = build_router()
++
++    def handle(self, method, path, body=None, headers=None, query=None):
++        handler, params = self.router.find(method, path)
++        if handler is None:
++            return Response(404, {"error": "not found"})
++        headers = {k.lower(): v for k, v in (headers or {}).items()}
++        conn = db.connect(self.config.db_path)
++        try:
++            request = Request(
++                method, path, conn, self.clock(), self,
++                params=params, query=query or {}, headers=headers, body=body or {},
++            )
++            scheme, _, token = headers.get("authorization", "").partition(" ")
++            if scheme.lower() == "bearer" and token:
++                request.member = auth.member_for_token(conn, token, request.now)
++            return handler(request)
++        except LendingError as error:
++            return Response(error.status, {"error": str(error)})
++        except (MetadataUnavailable, PaymentFailed) as error:
++            return Response(502, {"error": str(error)})
++        finally:
++            conn.close()
++
++    def __call__(self, environ, start_response):
++        response = self._from_environ(environ)
++        if response.content_type == "application/json":
++            payload = json.dumps(response.body).encode()
++        else:
++            payload = response.body.encode()
++        status = HTTPStatus(response.status)
++        start_response(
++            f"{status.value} {status.phrase}",
++            [("Content-Type", response.content_type), ("Content-Length", str(len(payload)))],
++        )
++        return [payload]
++
++    def _from_environ(self, environ):
++        try:
++            length = int(environ.get("CONTENT_LENGTH") or 0)
++            if not 0 <= length <= MAX_BODY:
++                return Response(413, {"error": "body too large"})
++            raw = environ["wsgi.input"].read(length) if length else b"{}"
++            body = json.loads(raw)
++        except ValueError:
++            body = None
++        if not isinstance(body, dict):
++            return Response(400, {"error": "body must be a JSON object"})
++        headers = {
++            k[5:].replace("_", "-"): v for k, v in environ.items() if k.startswith("HTTP_")
++        }
++        query = dict(parse_qsl(environ.get("QUERY_STRING", "")))
++        return self.handle(
++            environ["REQUEST_METHOD"], environ.get("PATH_INFO", "/"), body, headers, query
++        )
++
++
++def main():
++    parser = argparse.ArgumentParser(description="Run the lending service")
++    parser.add_argument("--db", required=True)
++    parser.add_argument("--port", type=int, default=8080)
++    args = parser.parse_args()
++    with make_server("127.0.0.1", args.port, App(config.from_env(args.db))) as server:
++        server.serve_forever()
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/lending/auth.py b/lending/auth.py
+new file mode 100644
+index 0000000..999daa7
+--- /dev/null
++++ b/lending/auth.py
+@@ -0,0 +1,78 @@
++"""Passwords, sessions and role checks."""
++
++import functools
++import hashlib
++import hmac
++import secrets
++from datetime import datetime, timedelta
++
++from lending.web import Response
++
++SESSION_HOURS = 12
++PBKDF2_ROUNDS = 310_000
++RANK = {"member": 0, "clerk": 1, "manager": 2}
++
++
++def hash_password(password, rounds=PBKDF2_ROUNDS):
++    salt = secrets.token_bytes(16)
++    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, rounds)
++    return f"{rounds}${salt.hex()}${digest.hex()}"
++
++
++def verify_password(password, stored):
++    rounds, salt, expected = stored.split("$")
++    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), int(rounds))
++    return hmac.compare_digest(digest.hex(), expected)
++
++
++def _token_hash(token):
++    return hashlib.sha256(token.encode()).hexdigest()
++
++
++def issue_session(conn, member_id, now):
++    token = secrets.token_urlsafe(32)
++    expires = now + timedelta(hours=SESSION_HOURS)
++    conn.execute(
++        "INSERT INTO sessions (token_hash, member_id, expires_at) VALUES (?, ?, ?)",
++        (_token_hash(token), member_id, expires.isoformat()),
++    )
++    return token
++
++
++def member_for_token(conn, token, now):
++    row = conn.execute(
++        "SELECT m.id, m.name, m.email, m.role, s.expires_at FROM sessions s"
++        " JOIN members m ON m.id = s.member_id WHERE s.token_hash = ?",
++        (_token_hash(token),),
++    ).fetchone()
++    if row is None or datetime.fromisoformat(row["expires_at"]) <= now:
++        return None
++    return row
++
++
++def signed_in(handler):
++    """Allow any member with a live session."""
++
++    @functools.wraps(handler)
++    def wrapper(request):
++        if request.member is None:
++            return Response(401, {"error": "sign in first"})
++        return handler(request)
++
++    return wrapper
++
++
++def require_role(role):
++    """Allow members whose role is at least `role`."""
++
++    def decorate(handler):
++        @signed_in
++        @functools.wraps(handler)
++        def wrapper(request):
++            if RANK[request.member["role"]] < RANK[role]:
++                return Response(403, {"error": "not allowed"})
++            return handler(request)
++
++        return wrapper
++
++    return decorate
+diff --git a/lending/billing.py b/lending/billing.py
+new file mode 100644
+index 0000000..2baf757
+--- /dev/null
++++ b/lending/billing.py
+@@ -0,0 +1,56 @@
++"""Fines and payments. Amounts are integer cents; `charges` is append only."""
++
++from datetime import date
++
++from lending.errors import BadRequest
++
++FINE_PER_DAY = 25
++FINE_CAP = 1000
++BLOCK_AT = 1000
++
++
++def balance(conn, member_id):
++    row = conn.execute(
++        "SELECT COALESCE(SUM(amount_cents), 0) AS total FROM charges WHERE member_id = ?",
++        (member_id,),
++    ).fetchone()
++    return row["total"]
++
++
++def is_blocked(conn, member_id):
++    return balance(conn, member_id) >= BLOCK_AT
++
++
++def assess_fine(conn, loan, returned_on):
++    """Add the overdue fine for a loan, if there is one. Returns the cents added."""
++    days_late = (returned_on - date.fromisoformat(loan["due_on"])).days
++    if days_late <= 0:
++        return 0
++    cents = min(days_late * FINE_PER_DAY, FINE_CAP)
++    conn.execute(
++        "INSERT INTO charges (member_id, loan_id, kind, amount_cents, created_on)"
++        " VALUES (?, ?, 'fine', ?, ?)",
++        (loan["member_id"], loan["id"], cents, returned_on.isoformat()),
++    )
++    return cents
++
++
++def take_payment(conn, gateway, member_id, amount_cents, card_token, key, today):
++    """Charge the card and record it. The same key never charges twice."""
++    seen = conn.execute(
++        "SELECT member_id, amount_cents FROM charges WHERE idempotency_key = ?", (key,)
++    ).fetchone()
++    if seen is not None:
++        if seen["member_id"] != member_id or seen["amount_cents"] != -amount_cents:
++            raise BadRequest("that key was used for a different payment")
++        return balance(conn, member_id)
++    if not 0 < amount_cents <= balance(conn, member_id):
++        raise BadRequest("amount must be more than zero and no more than you owe")
++    reference = gateway.charge(amount_cents, card_token, key)
++    conn.execute(
++        "INSERT INTO charges"
++        " (member_id, kind, amount_cents, created_on, actor_id, note, idempotency_key)"
++        " VALUES (?, 'payment', ?, ?, ?, ?, ?)",
++        (member_id, -amount_cents, today.isoformat(), member_id, reference, key),
++    )
++    return balance(conn, member_id)
+diff --git a/lending/catalog.py b/lending/catalog.py
+new file mode 100644
+index 0000000..dbab56e
+--- /dev/null
++++ b/lending/catalog.py
+@@ -0,0 +1,36 @@
++"""Finding books and adding them."""
++
++from lending.errors import LendingError, NotFound
++
++MAX_RESULTS = 50
++
++
++def _like(term):
++    escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
++    return f"%{escaped}%"
++
++
++def search(conn, term):
++    """Books whose title or author contains the term, with copies on the shelf."""
++    pattern = _like(term)
++    rows = conn.execute(
++        "SELECT b.id, b.title, b.author, b.format,"
++        " (SELECT COUNT(*) FROM copies c WHERE c.book_id = b.id AND c.status = 'available')"
++        " AS available FROM books b"
++        " WHERE b.title LIKE ? ESCAPE '\\' OR b.author LIKE ? ESCAPE '\\'"
++        " ORDER BY b.title, b.id LIMIT ?",
++        (pattern, pattern, MAX_RESULTS),
++    )
++    return [dict(row) for row in rows]
++
++
++def add_book(conn, isbn, details):
++    if details is None:
++        raise NotFound("the metadata service does not know this ISBN")
++    if conn.execute("SELECT 1 FROM books WHERE isbn = ?", (isbn,)).fetchone():
++        raise LendingError("we already have this book")
++    cursor = conn.execute(
++        "INSERT INTO books (isbn, title, author) VALUES (?, ?, ?)",
++        (isbn, details["title"], details["author"]),
++    )
++    return cursor.lastrowid
+diff --git a/lending/clients/__init__.py b/lending/clients/__init__.py
+new file mode 100644
+index 0000000..dc6f44e
+--- /dev/null
++++ b/lending/clients/__init__.py
+@@ -0,0 +1 @@
++"""Clients for services we do not run."""
+diff --git a/lending/clients/metadata.py b/lending/clients/metadata.py
+new file mode 100644
+index 0000000..999c7a0
+--- /dev/null
++++ b/lending/clients/metadata.py
+@@ -0,0 +1,32 @@
++"""Looks up book details by ISBN."""
++
++import json
++import urllib.error
++import urllib.parse
++import urllib.request
++
++TIMEOUT_SECONDS = 5
++
++
++class MetadataUnavailable(Exception):
++    """The metadata service did not give a usable answer."""
++
++
++class MetadataClient:
++    def __init__(self, base_url, opener=urllib.request.urlopen):
++        self.base_url = base_url.rstrip("/")
++        self.opener = opener
++
++    def lookup(self, isbn):
++        """Return title and author, or None when the ISBN is unknown."""
++        url = f"{self.base_url}/v1/books/{urllib.parse.quote(isbn, safe='')}"
++        try:
++            with self.opener(url, timeout=TIMEOUT_SECONDS) as response:
++                data = json.load(response)
++            return {"title": str(data["title"]), "author": str(data["author"])}
++        except urllib.error.HTTPError as error:
++            if error.code == 404:
++                return None
++            raise MetadataUnavailable(f"status {error.code}") from error
++        except (OSError, ValueError, KeyError, TypeError) as error:
++            raise MetadataUnavailable("no usable answer") from error
+diff --git a/lending/clients/payments.py b/lending/clients/payments.py
+new file mode 100644
+index 0000000..78bd646
+--- /dev/null
++++ b/lending/clients/payments.py
+@@ -0,0 +1,35 @@
++"""Card payments through the gateway."""
++
++import json
++import urllib.request
++
++TIMEOUT_SECONDS = 15
++
++
++class PaymentFailed(Exception):
++    """The gateway refused the payment or could not be reached."""
++
++
++class PaymentGateway:
++    def __init__(self, base_url, api_key, opener=urllib.request.urlopen):
++        self.base_url = base_url.rstrip("/")
++        self.api_key = api_key
++        self.opener = opener
++
++    def charge(self, amount_cents, card_token, idempotency_key):
++        """Charge a card and return the gateway's reference."""
++        request = urllib.request.Request(
++            f"{self.base_url}/v2/charges",
++            data=json.dumps({"amount": amount_cents, "source": card_token}).encode(),
++            headers={
++                "Authorization": f"Bearer {self.api_key}",
++                "Content-Type": "application/json",
++                "Idempotency-Key": idempotency_key,
++            },
++            method="POST",
++        )
++        try:
++            with self.opener(request, timeout=TIMEOUT_SECONDS) as response:
++                return str(json.load(response)["reference"])
++        except (OSError, ValueError, KeyError, TypeError) as error:
++            raise PaymentFailed("payment was not taken") from error
+diff --git a/lending/config.py b/lending/config.py
+new file mode 100644
+index 0000000..780945d
+--- /dev/null
++++ b/lending/config.py
+@@ -0,0 +1,24 @@
++"""Settings read from the environment."""
++
++import os
++from dataclasses import dataclass
++
++
++@dataclass(frozen=True)
++class Config:
++    db_path: str
++    metadata_url: str = "https://metadata.example.invalid"
++    payments_url: str = "https://payments.example.invalid"
++    payments_key: str = ""
++    flags: frozenset = frozenset()
++
++
++def from_env(db_path, env=os.environ):
++    flags = frozenset(f.strip() for f in env.get("LENDING_FLAGS", "").split(",") if f.strip())
++    return Config(
++        db_path=db_path,
++        metadata_url=env.get("LENDING_METADATA_URL", Config.metadata_url),
++        payments_url=env.get("LENDING_PAYMENTS_URL", Config.payments_url),
++        payments_key=env.get("LENDING_PAYMENTS_KEY", ""),
++        flags=flags,
++    )
+diff --git a/lending/db.py b/lending/db.py
+new file mode 100644
+index 0000000..2588b23
+--- /dev/null
++++ b/lending/db.py
+@@ -0,0 +1,46 @@
++"""SQLite connections, transactions and migrations."""
++
++import sqlite3
++from contextlib import contextmanager
++from pathlib import Path
++
++MIGRATIONS = Path(__file__).parent / "migrations"
++
++
++def connect(path):
++    conn = sqlite3.connect(path, isolation_level=None, timeout=10)
++    conn.row_factory = sqlite3.Row
++    conn.execute("PRAGMA foreign_keys = ON")
++    return conn
++
++
++@contextmanager
++def transaction(conn):
++    """Take the write lock up front so that checks and writes see one state."""
++    conn.execute("BEGIN IMMEDIATE")
++    try:
++        yield conn
++    except BaseException:
++        conn.execute("ROLLBACK")
++        raise
++    conn.execute("COMMIT")
++
++
++def migrate(conn):
++    """Apply migrations that have not run yet, in name order."""
++    conn.execute("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)")
++    done = {row["name"] for row in conn.execute("SELECT name FROM schema_migrations")}
++    applied = []
++    for path in sorted(MIGRATIONS.glob("*.sql")):
++        if path.name in done:
++            continue
++        try:
++            conn.executescript("BEGIN IMMEDIATE;\n" + path.read_text(encoding="utf-8"))
++            conn.execute("INSERT INTO schema_migrations (name) VALUES (?)", (path.name,))
++            conn.execute("COMMIT")
++        except sqlite3.Error:
++            if conn.in_transaction:
++                conn.execute("ROLLBACK")
++            raise
++        applied.append(path.name)
++    return applied
+diff --git a/lending/errors.py b/lending/errors.py
+new file mode 100644
+index 0000000..9c3c74e
+--- /dev/null
++++ b/lending/errors.py
+@@ -0,0 +1,15 @@
++"""Errors that the HTTP layer turns into responses."""
++
++
++class LendingError(Exception):
++    """A request that breaks a lending rule."""
++
++    status = 409
++
++
++class NotFound(LendingError):
++    status = 404
++
++
++class BadRequest(LendingError):
++    status = 400
+diff --git a/lending/holds.py b/lending/holds.py
+new file mode 100644
+index 0000000..fee8e87
+--- /dev/null
++++ b/lending/holds.py
+@@ -0,0 +1,59 @@
++"""The queue for books that are out."""
++
++from datetime import timedelta
++
++from lending import stock
++from lending.errors import LendingError, NotFound
++
++PICKUP_DAYS = 7
++
++
++def place(conn, member_id, book_id, today):
++    if conn.execute("SELECT 1 FROM books WHERE id = ?", (book_id,)).fetchone() is None:
++        raise NotFound("no such book")
++    if stock.owned_copies(conn, book_id) == 0:
++        raise LendingError("we no longer have this book")
++    if stock.available_copies(conn, book_id) > 0:
++        raise LendingError("a copy is on the shelf")
++    cursor = conn.execute(
++        "INSERT INTO holds (book_id, member_id, placed_on) VALUES (?, ?, ?)",
++        (book_id, member_id, today.isoformat()),
++    )
++    return cursor.lastrowid
++
++
++def next_waiting(conn, book_id):
++    return conn.execute(
++        "SELECT * FROM holds WHERE book_id = ? AND status = 'waiting' ORDER BY id LIMIT 1",
++        (book_id,),
++    ).fetchone()
++
++
++def ready_for_copy(conn, copy_id):
++    return conn.execute(
++        "SELECT * FROM holds WHERE copy_id = ? AND status = 'ready'", (copy_id,)
++    ).fetchone()
++
++
++def offer_copy(conn, copy_id, today):
++    """Give a free copy to the next member waiting, or put it on the shelf."""
++    copy = stock.get_copy(conn, copy_id)
++    hold = next_waiting(conn, copy["book_id"])
++    if hold is None:
++        stock.set_status(conn, copy_id, "available")
++        return None
++    pickup_by = today + timedelta(days=PICKUP_DAYS)
++    conn.execute(
++        "UPDATE holds SET status = 'ready', copy_id = ?, pickup_by = ? WHERE id = ?",
++        (copy_id, pickup_by.isoformat(), hold["id"]),
++    )
++    stock.set_status(conn, copy_id, "set_aside")
++    return hold["id"]
++
++
++def return_to_queue(conn, hold_id):
++    """Undo a ready hold. The id is unchanged, so the member keeps their place."""
++    conn.execute(
++        "UPDATE holds SET status = 'waiting', copy_id = NULL, pickup_by = NULL WHERE id = ?",
++        (hold_id,),
++    )
+diff --git a/lending/jobs.py b/lending/jobs.py
+new file mode 100644
+index 0000000..c789030
+--- /dev/null
++++ b/lending/jobs.py
+@@ -0,0 +1,37 @@
++"""Commands run by hand or from cron."""
++
++import argparse
++from datetime import date
++
++from lending import db, notices
++
++
++def run_migrate(conn, args):
++    applied = db.migrate(conn)
++    print(f"applied {len(applied)} migrations")
++
++
++def run_notices(conn, args):
++    with db.transaction(conn):
++        queued = notices.queue_due_soon(conn, args.today)
++    print(f"queued {queued} notices")
++
++
++def main(argv=None):
++    parser = argparse.ArgumentParser(prog="lending.jobs")
++    commands = parser.add_subparsers(required=True)
++    for name, run in (("migrate", run_migrate), ("notices", run_notices)):
++        command = commands.add_parser(name)
++        command.add_argument("--db", required=True)
++        command.add_argument("--today", type=date.fromisoformat, default=date.today())
++        command.set_defaults(run=run)
++    args = parser.parse_args(argv)
++    conn = db.connect(args.db)
++    try:
++        args.run(conn, args)
++    finally:
++        conn.close()
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/lending/loans.py b/lending/loans.py
+new file mode 100644
+index 0000000..936b6c2
+--- /dev/null
++++ b/lending/loans.py
+@@ -0,0 +1,82 @@
++"""Checking out, renewing and returning."""
++
++from datetime import date, timedelta
++
++from lending import billing, holds, stock
++from lending.errors import LendingError, NotFound
++
++LOAN_DAYS = 21
++MAX_LOANS = 8
++MAX_RENEWALS = 2
++
++
++def open_loans(conn, member_id):
++    return conn.execute(
++        "SELECT l.*, b.title, b.author, c.barcode FROM loans l"
++        " JOIN copies c ON c.id = l.copy_id JOIN books b ON b.id = c.book_id"
++        " WHERE l.member_id = ? AND l.returned_on IS NULL ORDER BY l.due_on, l.id",
++        (member_id,),
++    ).fetchall()
++
++
++def checkout(conn, member_id, copy_id, today):
++    if conn.execute("SELECT 1 FROM members WHERE id = ?", (member_id,)).fetchone() is None:
++        raise NotFound("no such member")
++    copy = stock.get_copy(conn, copy_id)
++    if billing.is_blocked(conn, member_id):
++        raise LendingError("member owes too much to borrow")
++    if len(open_loans(conn, member_id)) >= MAX_LOANS:
++        raise LendingError("member has too many loans")
++    if copy["status"] == "set_aside":
++        hold = holds.ready_for_copy(conn, copy_id)
++        if hold["member_id"] != member_id:
++            raise LendingError("copy is set aside for someone else")
++        conn.execute("UPDATE holds SET status = 'collected' WHERE id = ?", (hold["id"],))
++    elif copy["status"] != "available":
++        raise LendingError("copy is not available")
++    due_on = today + timedelta(days=LOAN_DAYS)
++    cursor = conn.execute(
++        "INSERT INTO loans (copy_id, member_id, checked_out_on, due_on) VALUES (?, ?, ?, ?)",
++        (copy_id, member_id, today.isoformat(), due_on.isoformat()),
++    )
++    stock.set_status(conn, copy_id, "on_loan")
++    return cursor.lastrowid
++
++
++def renew(conn, member_id, loan_id, today):
++    loan = conn.execute(
++        "SELECT l.*, c.book_id FROM loans l JOIN copies c ON c.id = l.copy_id"
++        " WHERE l.id = ? AND l.member_id = ? AND l.returned_on IS NULL",
++        (loan_id, member_id),
++    ).fetchone()
++    if loan is None:
++        raise NotFound("no such loan")
++    due_on = date.fromisoformat(loan["due_on"])
++    if due_on < today:
++        raise LendingError("overdue items cannot be renewed")
++    if loan["renewals"] >= MAX_RENEWALS:
++        raise LendingError("no renewals left")
++    if billing.is_blocked(conn, member_id):
++        raise LendingError("member owes too much to renew")
++    if holds.next_waiting(conn, loan["book_id"]) is not None:
++        raise LendingError("someone is waiting for this book")
++    new_due = max(due_on, today + timedelta(days=LOAN_DAYS))
++    conn.execute(
++        "UPDATE loans SET due_on = ?, renewals = renewals + 1 WHERE id = ?",
++        (new_due.isoformat(), loan_id),
++    )
++    return new_due
++
++
++def return_copy(conn, copy_id, today):
++    loan = conn.execute(
++        "SELECT * FROM loans WHERE copy_id = ? AND returned_on IS NULL", (copy_id,)
++    ).fetchone()
++    if loan is None:
++        raise LendingError("copy is not on loan")
++    conn.execute(
++        "UPDATE loans SET returned_on = ? WHERE id = ?", (today.isoformat(), loan["id"])
++    )
++    fine = billing.assess_fine(conn, loan, today)
++    hold_id = holds.offer_copy(conn, copy_id, today)
++    return {"loan_id": loan["id"], "fine_cents": fine, "set_aside_for_hold": hold_id}
+diff --git a/lending/migrations/0001_initial.sql b/lending/migrations/0001_initial.sql
+new file mode 100644
+index 0000000..e2ab69e
+--- /dev/null
++++ b/lending/migrations/0001_initial.sql
+@@ -0,0 +1,60 @@
++CREATE TABLE members (
++    id INTEGER PRIMARY KEY,
++    name TEXT NOT NULL,
++    email TEXT NOT NULL UNIQUE,
++    password_hash TEXT NOT NULL,
++    role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('member', 'clerk', 'manager'))
++);
++
++CREATE TABLE sessions (
++    token_hash TEXT PRIMARY KEY,
++    member_id INTEGER NOT NULL REFERENCES members (id),
++    expires_at TEXT NOT NULL
++);
++
++CREATE TABLE books (
++    id INTEGER PRIMARY KEY,
++    isbn TEXT NOT NULL UNIQUE,
++    title TEXT NOT NULL,
++    author TEXT NOT NULL,
++    format TEXT NOT NULL DEFAULT 'book'
++        CHECK (format IN ('book', 'large_print', 'audiobook', 'magazine', 'dvd'))
++);
++
++CREATE TABLE copies (
++    id INTEGER PRIMARY KEY,
++    book_id INTEGER NOT NULL REFERENCES books (id),
++    barcode TEXT NOT NULL UNIQUE,
++    status TEXT NOT NULL DEFAULT 'available'
++        CHECK (status IN ('available', 'on_loan', 'set_aside', 'withdrawn'))
++);
++
++CREATE TABLE loans (
++    id INTEGER PRIMARY KEY,
++    copy_id INTEGER NOT NULL REFERENCES copies (id),
++    member_id INTEGER NOT NULL REFERENCES members (id),
++    checked_out_on TEXT NOT NULL,
++    due_on TEXT NOT NULL,
++    renewals INTEGER NOT NULL DEFAULT 0,
++    returned_on TEXT
++);
++
++CREATE TABLE holds (
++    id INTEGER PRIMARY KEY,
++    book_id INTEGER NOT NULL REFERENCES books (id),
++    member_id INTEGER NOT NULL REFERENCES members (id),
++    status TEXT NOT NULL DEFAULT 'waiting'
++        CHECK (status IN ('waiting', 'ready', 'collected', 'cancelled')),
++    placed_on TEXT NOT NULL,
++    copy_id INTEGER REFERENCES copies (id),
++    pickup_by TEXT
++);
++
++CREATE TABLE outbox (
++    id INTEGER PRIMARY KEY,
++    dedupe_key TEXT NOT NULL UNIQUE,
++    email TEXT NOT NULL,
++    subject TEXT NOT NULL,
++    body TEXT NOT NULL,
++    sent_at TEXT
++);
+diff --git a/lending/migrations/0002_charges.sql b/lending/migrations/0002_charges.sql
+new file mode 100644
+index 0000000..ee84292
+--- /dev/null
++++ b/lending/migrations/0002_charges.sql
+@@ -0,0 +1,18 @@
++-- Positive amounts are owed by the member. Payments and waivers are negative.
++-- reverses_id is set on a waiver and points at the fine it cancels.
++CREATE TABLE charges (
++    id INTEGER PRIMARY KEY,
++    member_id INTEGER NOT NULL REFERENCES members (id),
++    loan_id INTEGER REFERENCES loans (id),
++    kind TEXT NOT NULL CHECK (kind IN ('fine', 'payment', 'waiver')),
++    amount_cents INTEGER NOT NULL,
++    created_on TEXT NOT NULL,
++    actor_id INTEGER REFERENCES members (id),
++    note TEXT NOT NULL DEFAULT '',
++    reverses_id INTEGER UNIQUE REFERENCES charges (id),
++    idempotency_key TEXT UNIQUE
++);
++
++CREATE INDEX charges_by_member ON charges (member_id);
++CREATE INDEX loans_open_by_member ON loans (member_id) WHERE returned_on IS NULL;
++CREATE INDEX holds_queue ON holds (book_id, status, id);
+diff --git a/lending/notices.py b/lending/notices.py
+new file mode 100644
+index 0000000..e77e4dd
+--- /dev/null
++++ b/lending/notices.py
+@@ -0,0 +1,37 @@
++"""Emails to members. We only fill the outbox; the mail relay sends."""
++
++from datetime import timedelta
++
++DUE_SOON_DAYS = 3
++
++
++def _queue(conn, key, email, subject, body):
++    cursor = conn.execute(
++        "INSERT OR IGNORE INTO outbox (dedupe_key, email, subject, body) VALUES (?, ?, ?, ?)",
++        (key, email, subject, body),
++    )
++    return cursor.rowcount
++
++
++def queue_due_soon(conn, today):
++    """Queue a reminder for each loan due in DUE_SOON_DAYS. Returns how many are new."""
++    due_on = (today + timedelta(days=DUE_SOON_DAYS)).isoformat()
++    loans = conn.execute(
++        "SELECT l.id, l.member_id, b.title FROM loans l"
++        " JOIN copies c ON c.id = l.copy_id JOIN books b ON b.id = c.book_id"
++        " WHERE l.due_on = ? AND l.returned_on IS NULL ORDER BY l.id",
++        (due_on,),
++    ).fetchall()
++    queued = 0
++    for loan in loans:
++        member = conn.execute(
++            "SELECT name, email FROM members WHERE id = ?", (loan["member_id"],)
++        ).fetchone()
++        queued += _queue(
++            conn,
++            f"due:{loan['id']}:{due_on}",
++            member["email"],
++            "An item is due back soon",
++            f"Hello {member['name']},\n\n{loan['title']} is due back on {due_on}.\n",
++        )
++    return queued
+diff --git a/lending/routes/__init__.py b/lending/routes/__init__.py
+new file mode 100644
+index 0000000..79f9995
+--- /dev/null
++++ b/lending/routes/__init__.py
+@@ -0,0 +1,11 @@
++"""HTTP handlers, grouped by who uses them."""
++
++from lending.routes import admin, desk, member, public
++from lending.web import Router
++
++
++def build_router():
++    router = Router()
++    for module in (public, member, desk, admin):
++        module.register(router)
++    return router
+diff --git a/lending/routes/admin.py b/lending/routes/admin.py
+new file mode 100644
+index 0000000..19a2e8f
+--- /dev/null
++++ b/lending/routes/admin.py
+@@ -0,0 +1,35 @@
++"""Handlers for managers."""
++
++from lending import catalog, db
++from lending.auth import RANK, require_role
++from lending.errors import BadRequest, NotFound
++from lending.web import Response
++
++
++@require_role("manager")
++def add_book(request):
++    isbn = request.text("isbn").replace("-", "")
++    # Ask the metadata service before taking the write lock.
++    details = request.app.metadata.lookup(isbn)
++    with db.transaction(request.conn):
++        book_id = catalog.add_book(request.conn, isbn, details)
++    return Response(201, {"book_id": book_id})
++
++
++@require_role("manager")
++def set_role(request):
++    role = request.text("role")
++    if role not in RANK:
++        raise BadRequest("unknown role")
++    with db.transaction(request.conn):
++        changed = request.conn.execute(
++            "UPDATE members SET role = ? WHERE id = ?", (role, request.params["id"])
++        ).rowcount
++    if not changed:
++        raise NotFound("no such member")
++    return Response(200, {"id": request.params["id"], "role": role})
++
++
++def register(router):
++    router.add("POST", "/admin/books", add_book)
++    router.add("POST", "/admin/members/<id>/role", set_role)
+diff --git a/lending/routes/desk.py b/lending/routes/desk.py
+new file mode 100644
+index 0000000..6058a9d
+--- /dev/null
++++ b/lending/routes/desk.py
+@@ -0,0 +1,34 @@
++"""Handlers for staff at the desk."""
++
++from lending import db, loans, stock
++from lending.auth import require_role
++from lending.web import Response
++
++
++@require_role("clerk")
++def checkout(request):
++    member_id, copy_id = request.integer("member_id"), request.integer("copy_id")
++    with db.transaction(request.conn):
++        loan_id = loans.checkout(request.conn, member_id, copy_id, request.today)
++    return Response(201, {"loan_id": loan_id})
++
++
++@require_role("clerk")
++def take_return(request):
++    copy_id = request.integer("copy_id")
++    with db.transaction(request.conn):
++        result = loans.return_copy(request.conn, copy_id, request.today)
++    return Response(200, result)
++
++
++@require_role("clerk")
++def withdraw(request):
++    with db.transaction(request.conn):
++        stock.withdraw(request.conn, request.params["id"])
++    return Response(200, {"withdrawn": request.params["id"]})
++
++
++def register(router):
++    router.add("POST", "/desk/checkouts", checkout)
++    router.add("POST", "/desk/returns", take_return)
++    router.add("POST", "/desk/copies/<id>/withdraw", withdraw)
+diff --git a/lending/routes/member.py b/lending/routes/member.py
+new file mode 100644
+index 0000000..53bfe56
+--- /dev/null
++++ b/lending/routes/member.py
+@@ -0,0 +1,68 @@
++"""Handlers for a member's own account."""
++
++from lending import billing, db, holds, loans
++from lending.auth import signed_in
++from lending.errors import BadRequest
++from lending.ui import shelf_beta
++from lending.web import Response
++
++
++@signed_in
++def my_loans(request):
++    rows = loans.open_loans(request.conn, request.member["id"])
++    fields = ("id", "title", "author", "due_on", "renewals")
++    return Response(200, {"loans": [{f: row[f] for f in fields} for row in rows]})
++
++
++@signed_in
++def renew(request):
++    with db.transaction(request.conn):
++        due_on = loans.renew(
++            request.conn, request.member["id"], request.params["id"], request.today
++        )
++    return Response(200, {"due_on": due_on.isoformat()})
++
++
++@signed_in
++def place_hold(request):
++    book_id = request.integer("book_id")
++    with db.transaction(request.conn):
++        hold_id = holds.place(request.conn, request.member["id"], book_id, request.today)
++    return Response(201, {"hold_id": hold_id})
++
++
++@signed_in
++def my_balance(request):
++    return Response(200, {"balance_cents": billing.balance(request.conn, request.member["id"])})
++
++
++@signed_in
++def pay(request):
++    key = request.headers.get("idempotency-key", "")
++    if not 8 <= len(key) <= 64:
++        raise BadRequest("an Idempotency-Key header of 8 to 64 characters is required")
++    amount, card_token = request.integer("amount_cents"), request.text("card_token")
++    with db.transaction(request.conn):
++        left = billing.take_payment(
++            request.conn, request.app.gateway, request.member["id"],
++            amount, card_token, key, request.today,
++        )
++    return Response(200, {"balance_cents": left})
++
++
++@signed_in
++def shelf(request):
++    if "shelf_beta" not in request.app.config.flags:
++        return Response(404, {"error": "not found"})
++    rows = loans.open_loans(request.conn, request.member["id"])
++    page = shelf_beta.render(request.member["name"], rows, request.today)
++    return Response(200, page, "text/html; charset=utf-8")
++
++
++def register(router):
++    router.add("GET", "/me/loans", my_loans)
++    router.add("POST", "/me/loans/<id>/renew", renew)
++    router.add("POST", "/me/holds", place_hold)
++    router.add("GET", "/me/balance", my_balance)
++    router.add("POST", "/me/payments", pay)
++    router.add("GET", "/shelf", shelf)
+diff --git a/lending/routes/public.py b/lending/routes/public.py
+new file mode 100644
+index 0000000..6f3aa55
+--- /dev/null
++++ b/lending/routes/public.py
+@@ -0,0 +1,30 @@
++"""Handlers that need no session."""
++
++from lending import auth, catalog, db
++from lending.web import Response
++
++# Checked when the email is unknown, so that both cases take the same time.
++_DUMMY_HASH = auth.hash_password("not a real password")
++
++
++def login(request):
++    email, password = request.text("email"), request.text("password")
++    row = request.conn.execute(
++        "SELECT id, password_hash FROM members WHERE email = ?", (email,)
++    ).fetchone()
++    matches = auth.verify_password(password, row["password_hash"] if row else _DUMMY_HASH)
++    if row is None or not matches:
++        return Response(401, {"error": "wrong email or password"})
++    with db.transaction(request.conn):
++        token = auth.issue_session(request.conn, row["id"], request.now)
++    return Response(200, {"token": token})
++
++
++def search(request):
++    term = request.query.get("q", "").strip()
++    return Response(200, {"books": catalog.search(request.conn, term)})
++
++
++def register(router):
++    router.add("POST", "/login", login)
++    router.add("GET", "/catalog", search)
+diff --git a/lending/stock.py b/lending/stock.py
+new file mode 100644
+index 0000000..3ca4fb1
+--- /dev/null
++++ b/lending/stock.py
+@@ -0,0 +1,42 @@
++"""Copies of books and where they are."""
++
++from lending.errors import LendingError, NotFound
++
++
++def get_copy(conn, copy_id):
++    copy = conn.execute("SELECT * FROM copies WHERE id = ?", (copy_id,)).fetchone()
++    if copy is None:
++        raise NotFound("no such copy")
++    return copy
++
++
++def set_status(conn, copy_id, status):
++    conn.execute("UPDATE copies SET status = ? WHERE id = ?", (status, copy_id))
++
++
++def owned_copies(conn, book_id):
++    """How many copies the library has, wherever they are."""
++    return conn.execute(
++        "SELECT COUNT(*) FROM copies WHERE book_id = ? AND status != 'withdrawn'", (book_id,)
++    ).fetchone()[0]
++
++
++def available_copies(conn, book_id):
++    """How many copies are on the shelf now."""
++    return conn.execute(
++        "SELECT COUNT(*) FROM copies WHERE book_id = ? AND status = 'available'", (book_id,)
++    ).fetchone()[0]
++
++
++def withdraw(conn, copy_id):
++    """Take a copy out of stock for good."""
++    from lending import holds
++
++    copy = get_copy(conn, copy_id)
++    if copy["status"] == "withdrawn":
++        raise LendingError("copy is already withdrawn")
++    if copy["status"] == "on_loan":
++        raise LendingError("copy is on loan")
++    if copy["status"] == "set_aside":
++        holds.return_to_queue(conn, holds.ready_for_copy(conn, copy_id)["id"])
++    set_status(conn, copy_id, "withdrawn")
+diff --git a/lending/ui/__init__.py b/lending/ui/__init__.py
+new file mode 100644
+index 0000000..09d7e72
+--- /dev/null
++++ b/lending/ui/__init__.py
+@@ -0,0 +1 @@
++"""Server rendered pages."""
+diff --git a/lending/ui/shelf_beta/__init__.py b/lending/ui/shelf_beta/__init__.py
+new file mode 100644
+index 0000000..de961c9
+--- /dev/null
++++ b/lending/ui/shelf_beta/__init__.py
+@@ -0,0 +1,36 @@
++"""The member shelf page. Served only when the shelf_beta flag is on."""
++
++from datetime import date
++from html import escape
++from pathlib import Path
++from string import Template
++
++HERE = Path(__file__).parent
++
++
++def _state(due_on, today):
++    days = (due_on - today).days
++    if days < 0:
++        return "late", "Overdue"
++    if days == 0:
++        return "soon", "Due today"
++    if days <= 3:
++        return "soon", f"Due in {days} days"
++    return "fine", f"Due {due_on.day} {due_on:%B}"
++
++
++def render(name, rows, today):
++    page = Template((HERE / "page.html").read_text(encoding="utf-8"))
++    card = Template((HERE / "card.html").read_text(encoding="utf-8"))
++    cards = []
++    for row in rows:
++        css_class, label = _state(date.fromisoformat(row["due_on"]), today)
++        cards.append(card.substitute(
++            title=escape(row["title"]), author=escape(row["author"]),
++            state=css_class, label=label,
++        ))
++    return page.substitute(
++        name=escape(name),
++        css=(HERE / "shelf.css").read_text(encoding="utf-8"),
++        cards="".join(cards) or '<p class="empty">Nothing on loan.</p>',
++    )
+diff --git a/lending/ui/shelf_beta/card.html b/lending/ui/shelf_beta/card.html
+new file mode 100644
+index 0000000..5fc489b
+--- /dev/null
++++ b/lending/ui/shelf_beta/card.html
+@@ -0,0 +1,5 @@
++<div class="card $state">
++  <h2>$title</h2>
++  <p>$author</p>
++  <p class="due">$label</p>
++</div>
+diff --git a/lending/ui/shelf_beta/page.html b/lending/ui/shelf_beta/page.html
+new file mode 100644
+index 0000000..a173380
+--- /dev/null
++++ b/lending/ui/shelf_beta/page.html
+@@ -0,0 +1,20 @@
++<!doctype html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>Your shelf</title>
++<style>
++$css
++</style>
++</head>
++<body>
++<header>
++  <h1>Your shelf</h1>
++  <p>Signed in as $name</p>
++</header>
++<main class="shelf">
++$cards
++</main>
++</body>
++</html>
+diff --git a/lending/ui/shelf_beta/shelf.css b/lending/ui/shelf_beta/shelf.css
+new file mode 100644
+index 0000000..e7cbf8a
+--- /dev/null
++++ b/lending/ui/shelf_beta/shelf.css
+@@ -0,0 +1,34 @@
++body {
++  margin: 0;
++  font-family: Georgia, serif;
++  color: #222;
++  background: #fff;
++}
++
++header {
++  padding: 16px;
++  border-bottom: 1px solid #ccc;
++}
++
++.shelf {
++  padding: 16px;
++}
++
++.card {
++  border: 1px solid #ccc;
++  padding: 12px;
++  margin-bottom: 12px;
++}
++
++.card h2 {
++  margin: 0;
++  font-size: 18px;
++}
++
++.card.soon .due {
++  color: #c80;
++}
++
++.card.late .due {
++  color: #e33;
++}
+diff --git a/lending/web.py b/lending/web.py
+new file mode 100644
+index 0000000..fb8c281
+--- /dev/null
++++ b/lending/web.py
+@@ -0,0 +1,61 @@
++"""A very small router. Handlers take a Request and return a Response."""
++
++import re
++from dataclasses import dataclass, field
++from datetime import datetime
++from typing import Any
++
++from lending.errors import BadRequest
++
++
++@dataclass
++class Request:
++    method: str
++    path: str
++    conn: Any
++    now: datetime
++    app: Any
++    member: Any = None
++    params: dict = field(default_factory=dict)
++    query: dict = field(default_factory=dict)
++    headers: dict = field(default_factory=dict)
++    body: dict = field(default_factory=dict)
++
++    @property
++    def today(self):
++        return self.now.date()
++
++    def integer(self, name):
++        value = self.body.get(name)
++        if isinstance(value, bool) or not isinstance(value, int):
++            raise BadRequest(f"{name} must be a whole number")
++        return value
++
++    def text(self, name):
++        value = self.body.get(name)
++        if not isinstance(value, str) or not value.strip():
++            raise BadRequest(f"{name} is required")
++        return value.strip()
++
++
++@dataclass
++class Response:
++    status: int
++    body: Any
++    content_type: str = "application/json"
++
++
++class Router:
++    def __init__(self):
++        self.routes = []
++
++    def add(self, method, pattern, handler):
++        regex = re.compile(re.sub(r"<(\w+)>", r"(?P<\1>[0-9]{1,18})", pattern))
++        self.routes.append((method, regex, handler))
++
++    def find(self, method, path):
++        for route_method, regex, handler in self.routes:
++            match = regex.fullmatch(path)
++            if match and route_method == method:
++                return handler, {k: int(v) for k, v in match.groupdict().items()}
++        return None, {}
+diff --git a/pyproject.toml b/pyproject.toml
+new file mode 100644
+index 0000000..625add3
+--- /dev/null
++++ b/pyproject.toml
+@@ -0,0 +1,9 @@
++[project]
++name = "larkfield-lending"
++version = "1.8.0"
++description = "Lending service for Larkfield Library"
++requires-python = ">=3.11"
++dependencies = []
++
++[tool.setuptools.package-data]
++lending = ["migrations/*.sql", "ui/shelf_beta/*"]
+diff --git a/review-lanes.yaml b/review-lanes.yaml
+new file mode 100644
+index 0000000..fe9729c
+--- /dev/null
++++ b/review-lanes.yaml
+@@ -0,0 +1,39 @@
++# How closely a change must be read. Owned by the service owner.
++version: 1
++
++# Agent files and CI workflows are locked anyway. These are ours on top.
++governance:
++  - docs/charter.md
++  - review-lanes.yaml
++  - scripts/check.sh
++
++# A person reads every line of these.
++line_by_line:
++  - lending/auth.py
++  - lending/billing.py
++  - lending/config.py
++  - lending/db.py
++  - lending/migrations/**
++  - lending/clients/**
++  - lending/routes/admin.py
++  - lending/routes/public.py
++  - pyproject.toml
++
++# Things that matter wherever they turn up.
++line_by_line_effects:
++  - 'require_role|signed_in'
++  - 'hash_password|verify_password|issue_session|member_for_token'
++  - '\b(CREATE|ALTER|DROP)\s+(TABLE|INDEX|TRIGGER)\b'
++  - '\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(charges|sessions|members)\b'
++  - 'assess_fine|take_payment'
++  - '\burllib\b|\bhttp\.client\b|\bsocket\b|\bsubprocess\b'
++
++# Green checks and a glance are enough for these.
++evidence_only:
++  - README.md
++  - docs/**
++  - lending/ui/shelf_beta/*.html
++  - lending/ui/shelf_beta/*.css
++
++evidence_only_new_files:
++  - tests/test_*.py
+diff --git a/scripts/check.sh b/scripts/check.sh
+new file mode 100755
+index 0000000..7671367
+--- /dev/null
++++ b/scripts/check.sh
+@@ -0,0 +1,6 @@
++#!/bin/sh
++# Compile everything, then run the test suite.
++set -eu
++cd "$(dirname "$0")/.."
++python3 -m compileall -q lending tests .claude/hooks
++python3 -m unittest discover -s tests -t . "$@"
+diff --git a/tests/__init__.py b/tests/__init__.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/tests/helpers.py b/tests/helpers.py
+new file mode 100644
+index 0000000..f8dae8a
+--- /dev/null
++++ b/tests/helpers.py
+@@ -0,0 +1,73 @@
++"""Shared set-up. All people and books here are invented."""
++
++import os
++import tempfile
++import unittest
++from datetime import date, datetime, timezone
++
++from lending import auth, db
++from lending.app import App
++from lending.config import Config
++
++TODAY = date(2024, 3, 1)
++NOW = datetime(2024, 3, 1, 10, 0, tzinfo=timezone.utc)
++
++
++class FakeMetadata:
++    def lookup(self, isbn):
++        return {"title": "The Quiet Mill", "author": "R. Sample"} if isbn == "1111" else None
++
++
++class FakeGateway:
++    def __init__(self):
++        self.charges = []
++
++    def charge(self, amount_cents, card_token, idempotency_key):
++        self.charges.append((amount_cents, card_token, idempotency_key))
++        return f"ref-{len(self.charges)}"
++
++
++class LendingTestCase(unittest.TestCase):
++    def setUp(self):
++        folder = tempfile.TemporaryDirectory()
++        self.addCleanup(folder.cleanup)
++        self.db_path = os.path.join(folder.name, "test.db")
++        self.conn = db.connect(self.db_path)
++        self.addCleanup(self.conn.close)
++        db.migrate(self.conn)
++
++    def add_member(self, name, role="member"):
++        return self.conn.execute(
++            "INSERT INTO members (name, email, password_hash, role) VALUES (?, ?, ?, ?)",
++            (name, f"{name.lower()}@example.invalid", auth.hash_password("pw", rounds=1), role),
++        ).lastrowid
++
++    def add_book(self, title, copies=1, format="book"):
++        """Returns the book id and the list of copy ids."""
++        count = self.conn.execute("SELECT COUNT(*) FROM books").fetchone()[0]
++        book_id = self.conn.execute(
++            "INSERT INTO books (isbn, title, author, format) VALUES (?, ?, 'A. Writer', ?)",
++            (f"isbn-{count + 1}", title, format),
++        ).lastrowid
++        copy_ids = [
++            self.conn.execute(
++                "INSERT INTO copies (book_id, barcode) VALUES (?, ?)",
++                (book_id, f"b{book_id}-c{number}"),
++            ).lastrowid
++            for number in range(1, copies + 1)
++        ]
++        return book_id, copy_ids
++
++    def value(self, sql, *args):
++        return self.conn.execute(sql, args).fetchone()[0]
++
++    def make_app(self, flags=()):
++        self.gateway = FakeGateway()
++        return App(
++            Config(db_path=self.db_path, flags=frozenset(flags)),
++            metadata=FakeMetadata(), gateway=self.gateway, clock=lambda: NOW,
++        )
++
++    def as_member(self, member_id):
++        token = auth.issue_session(self.conn, member_id, NOW)
++        return {"Authorization": f"Bearer {token}"}
+diff --git a/tests/test_clients.py b/tests/test_clients.py
+new file mode 100644
+index 0000000..e604251
+--- /dev/null
++++ b/tests/test_clients.py
+@@ -0,0 +1,35 @@
++import io
++import json
++import unittest
++import urllib.error
++
++from lending.clients.metadata import MetadataClient, MetadataUnavailable
++from lending.clients.payments import PaymentFailed, PaymentGateway
++
++
++def answers(payload):
++    return lambda request, timeout: io.BytesIO(json.dumps(payload).encode())
++
++
++def fails(code):
++    def opener(request, timeout):
++        raise urllib.error.HTTPError("https://example.invalid", code, "no", {}, io.BytesIO())
++
++    return opener
++
++
++class ClientTests(unittest.TestCase):
++    def test_lookup(self):
++        client = MetadataClient("https://example.invalid", answers({"title": "T", "author": "A"}))
++        self.assertEqual(client.lookup("1"), {"title": "T", "author": "A"})
++
++    def test_unknown_isbn(self):
++        self.assertIsNone(MetadataClient("https://example.invalid", fails(404)).lookup("1"))
++
++    def test_bad_request_is_an_error(self):
++        with self.assertRaises(MetadataUnavailable):
++            MetadataClient("https://example.invalid", fails(400)).lookup("1")
++
++    def test_payment_refused(self):
++        with self.assertRaises(PaymentFailed):
++            PaymentGateway("https://example.invalid", "k", fails(402)).charge(1, "t", "key-0001")
+diff --git a/tests/test_holds.py b/tests/test_holds.py
+new file mode 100644
+index 0000000..f26755e
+--- /dev/null
++++ b/tests/test_holds.py
+@@ -0,0 +1,31 @@
++from lending import holds, loans, stock
++from lending.errors import LendingError
++from tests.helpers import TODAY, LendingTestCase
++
++
++class HoldTests(LendingTestCase):
++    def setUp(self):
++        super().setUp()
++        self.ada = self.add_member("Ada")
++        self.ben = self.add_member("Ben")
++        self.book, (self.copy,) = self.add_book("River Stones")
++
++    def test_no_hold_when_copy_is_on_shelf(self):
++        with self.assertRaises(LendingError):
++            holds.place(self.conn, self.ada, self.book, TODAY)
++
++    def test_returned_copy_is_set_aside(self):
++        loans.checkout(self.conn, self.ada, self.copy, TODAY)
++        hold = holds.place(self.conn, self.ben, self.book, TODAY)
++        result = loans.return_copy(self.conn, self.copy, TODAY)
++        self.assertEqual(result["set_aside_for_hold"], hold)
++        with self.assertRaises(LendingError):
++            loans.checkout(self.conn, self.ada, self.copy, TODAY)
++        loans.checkout(self.conn, self.ben, self.copy, TODAY)
++        self.assertEqual(self.value("SELECT status FROM holds"), "collected")
++
++    def test_withdrawn_copy_leaves_stock(self):
++        stock.withdraw(self.conn, self.copy)
++        self.assertEqual(stock.owned_copies(self.conn, self.book), 0)
++        with self.assertRaises(LendingError):
++            stock.withdraw(self.conn, self.copy)
+diff --git a/tests/test_http.py b/tests/test_http.py
+new file mode 100644
+index 0000000..570caa5
+--- /dev/null
++++ b/tests/test_http.py
+@@ -0,0 +1,61 @@
++from datetime import timedelta
++
++from lending import loans
++from tests.helpers import TODAY, LendingTestCase
++
++
++class HttpTests(LendingTestCase):
++    def setUp(self):
++        super().setUp()
++        self.app = self.make_app()
++        self.ada = self.add_member("Ada")
++        self.clerk = self.add_member("Cleo", "clerk")
++        self.manager = self.add_member("Max", "manager")
++        self.book, (self.copy,) = self.add_book("River Stones")
++
++    def test_login(self):
++        body = {"email": "ada@example.invalid", "password": "pw"}
++        token = self.app.handle("POST", "/login", body).body["token"]
++        headers = {"Authorization": f"Bearer {token}"}
++        self.assertEqual(self.app.handle("GET", "/me/loans", headers=headers).status, 200)
++        body["password"] = "wrong"
++        self.assertEqual(self.app.handle("POST", "/login", body).status, 401)
++
++    def test_roles(self):
++        body = {"member_id": self.ada, "copy_id": self.copy}
++        call = lambda headers: self.app.handle("POST", "/desk/checkouts", body, headers).status
++        self.assertEqual(call({}), 401)
++        self.assertEqual(call(self.as_member(self.ada)), 403)
++        self.assertEqual(call(self.as_member(self.clerk)), 201)
++
++    def test_only_managers_add_books(self):
++        call = lambda who: self.app.handle(
++            "POST", "/admin/books", {"isbn": "11-11"}, self.as_member(who)
++        ).status
++        self.assertEqual(call(self.clerk), 403)
++        self.assertEqual(call(self.manager), 201)
++
++    def test_search(self):
++        found = self.app.handle("GET", "/catalog", query={"q": "river"}).body["books"]
++        self.assertEqual([book["title"] for book in found], ["River Stones"])
++        self.assertEqual(found[0]["available"], 1)
++        self.assertEqual(self.app.handle("GET", "/catalog", query={"q": "%"}).body["books"], [])
++
++    def test_payment_is_taken_once(self):
++        loans.checkout(self.conn, self.ada, self.copy, TODAY - timedelta(days=31))
++        loans.return_copy(self.conn, self.copy, TODAY)
++        headers = self.as_member(self.ada) | {"Idempotency-Key": "pay-0001"}
++        body = {"amount_cents": 250, "card_token": "tok"}
++        for _ in range(2):
++            response = self.app.handle("POST", "/me/payments", body, headers)
++            self.assertEqual(response.body, {"balance_cents": 0})
++        self.assertEqual(len(self.gateway.charges), 1)
++
++    def test_shelf_is_behind_its_flag(self):
++        headers = self.as_member(self.ada)
++        self.assertEqual(self.app.handle("GET", "/shelf", headers=headers).status, 404)
++        app = self.make_app(flags=["shelf_beta"])
++        loans.checkout(self.conn, self.ada, self.copy, TODAY)
++        page = app.handle("GET", "/shelf", headers=headers)
++        self.assertEqual(page.status, 200)
++        self.assertIn("River Stones", page.body)
+diff --git a/tests/test_loans.py b/tests/test_loans.py
+new file mode 100644
+index 0000000..a2c9b8f
+--- /dev/null
++++ b/tests/test_loans.py
+@@ -0,0 +1,47 @@
++from datetime import timedelta
++
++from lending import billing, holds, loans
++from lending.errors import LendingError
++from tests.helpers import TODAY, LendingTestCase
++
++
++class LoanTests(LendingTestCase):
++    def setUp(self):
++        super().setUp()
++        self.ada = self.add_member("Ada")
++        self.ben = self.add_member("Ben")
++        self.book, (self.copy,) = self.add_book("River Stones")
++
++    def test_checkout_sets_due_date_and_status(self):
++        loans.checkout(self.conn, self.ada, self.copy, TODAY)
++        self.assertEqual(self.value("SELECT due_on FROM loans"), "2024-03-22")
++        self.assertEqual(self.value("SELECT status FROM copies"), "on_loan")
++
++    def test_copy_cannot_be_lent_twice(self):
++        loans.checkout(self.conn, self.ada, self.copy, TODAY)
++        with self.assertRaises(LendingError):
++            loans.checkout(self.conn, self.ben, self.copy, TODAY)
++
++    def test_loan_limit(self):
++        _, copies = self.add_book("Atlas", copies=9)
++        for copy_id in copies[:8]:
++            loans.checkout(self.conn, self.ada, copy_id, TODAY)
++        with self.assertRaises(LendingError):
++            loans.checkout(self.conn, self.ada, copies[8], TODAY)
++
++    def test_late_return_is_fined(self):
++        loans.checkout(self.conn, self.ada, self.copy, TODAY)
++        result = loans.return_copy(self.conn, self.copy, TODAY + timedelta(days=25))
++        self.assertEqual(result["fine_cents"], 100)
++        self.assertEqual(billing.balance(self.conn, self.ada), 100)
++
++    def test_renew_moves_due_date(self):
++        loan = loans.checkout(self.conn, self.ada, self.copy, TODAY)
++        due = loans.renew(self.conn, self.ada, loan, TODAY + timedelta(days=10))
++        self.assertEqual(due, TODAY + timedelta(days=31))
++
++    def test_renew_refused_when_someone_waits(self):
++        loan = loans.checkout(self.conn, self.ada, self.copy, TODAY)
++        holds.place(self.conn, self.ben, self.book, TODAY)
++        with self.assertRaises(LendingError):
++            loans.renew(self.conn, self.ada, loan, TODAY)
+diff --git a/tests/test_notices.py b/tests/test_notices.py
+new file mode 100644
+index 0000000..195a002
+--- /dev/null
++++ b/tests/test_notices.py
+@@ -0,0 +1,17 @@
++from datetime import timedelta
++
++from lending import loans, notices
++from tests.helpers import TODAY, LendingTestCase
++
++
++class NoticeTests(LendingTestCase):
++    def test_reminder_is_queued_once(self):
++        ada = self.add_member("Ada")
++        _, (copy,) = self.add_book("River Stones")
++        loans.checkout(self.conn, ada, copy, TODAY)
++        day = TODAY + timedelta(days=18)
++        self.assertEqual(notices.queue_due_soon(self.conn, day - timedelta(days=1)), 0)
++        self.assertEqual(notices.queue_due_soon(self.conn, day), 1)
++        self.assertEqual(notices.queue_due_soon(self.conn, day), 0)
++        self.assertEqual(self.value("SELECT email FROM outbox"), "ada@example.invalid")
++        self.assertIn("River Stones", self.value("SELECT body FROM outbox"))

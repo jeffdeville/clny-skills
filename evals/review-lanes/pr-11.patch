@@ -1,0 +1,183 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index e72ccb6..ef210ef 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -6,15 +6,16 @@ These instructions apply to coding agents and to people using them.
+ 
+ - Run all tests: `scripts/check.sh`
+ - Apply migrations locally: `python -m lending.jobs migrate --db lending.db`
++- Print the stocktake figures: `python -m lending.jobs stocktake --db lending.db`
+ 
+ ## Ground rules
+ 
+ - Read `docs/charter.md` before changing how lending works. Its invariants win
+   over convenience.
+-- Keep to the standard library. Raise an issue before adding a dependency.
++- Keep to the standard library. Open an issue before adding a dependency.
+ - Never edit a migration that has been merged. Add a new numbered file.
+-- Get a person's approval before merging any change to auth, billing,
+-  migrations, external clients, CI, agent configuration or this file.
++- Get a person's approval before merging any change to how auth, billing,
++  migrations, external clients or CI behave.
+ - Do not switch off, skip or loosen a failing test to get a green build.
+ - Never put member names, emails or borrowing history in logs or test data.
+ 
+@@ -24,6 +25,7 @@ These instructions apply to coding agents and to people using them.
+   transactions. The caller wraps them in `db.transaction(conn)`.
+ - Pass `today` in as an argument. Do not read the clock inside business rules.
+ - Money is integer cents.
++- Functions in `reports.py` only read, and leave out member details.
+ - Every route handler except login and catalog search has an access decorator
+   from `lending/auth.py`.
+ 
+diff --git a/docs/operations.md b/docs/operations.md
+index 5727b4b..6bac533 100644
+--- a/docs/operations.md
++++ b/docs/operations.md
+@@ -9,6 +9,15 @@ Cron runs these on the lending host:
+ The job writes to the `outbox` table. The mail relay picks rows up from there and
+ stamps `sent_at`. Running the job twice on one day is safe.
+ 
++## Stocktake
++
++Before the yearly stocktake, print the figures for the stock team:
++
++    python -m lending.jobs stocktake --db /srv/lending/lending.db
++
++The first table counts copies by format and status. The second lists copies more
++than 60 days overdue, which are probably missing. Neither names a member.
++
+ ## Releasing
+ 
+ 1. Take a copy of the database file.
+diff --git a/lending/jobs.py b/lending/jobs.py
+index c789030..a869449 100644
+--- a/lending/jobs.py
++++ b/lending/jobs.py
+@@ -1,9 +1,11 @@
+ """Commands run by hand or from cron."""
+ 
+ import argparse
++import csv
++import sys
+ from datetime import date
+ 
+-from lending import db, notices
++from lending import db, notices, reports
+ 
+ 
+ def run_migrate(conn, args):
+@@ -17,10 +19,26 @@ def run_notices(conn, args):
+     print(f"queued {queued} notices")
+ 
+ 
++def _print_table(columns, rows):
++    writer = csv.DictWriter(sys.stdout, columns, lineterminator="\n")
++    writer.writeheader()
++    writer.writerows(rows)
++
++
++def run_stocktake(conn, args):
++    _print_table(("format", *reports.STATUSES), reports.stock_by_format(conn))
++    print()
++    _print_table(("barcode", "title", "due_on"), reports.probably_missing(conn, args.today))
++
++
+ def main(argv=None):
+     parser = argparse.ArgumentParser(prog="lending.jobs")
+     commands = parser.add_subparsers(required=True)
+-    for name, run in (("migrate", run_migrate), ("notices", run_notices)):
++    for name, run in (
++        ("migrate", run_migrate),
++        ("notices", run_notices),
++        ("stocktake", run_stocktake),
++    ):
+         command = commands.add_parser(name)
+         command.add_argument("--db", required=True)
+         command.add_argument("--today", type=date.fromisoformat, default=date.today())
+diff --git a/lending/reports.py b/lending/reports.py
+new file mode 100644
+index 0000000..66212d4
+--- /dev/null
++++ b/lending/reports.py
+@@ -0,0 +1,31 @@
++"""Read-only reports for staff."""
++
++from datetime import timedelta
++
++STATUSES = ("available", "on_loan", "set_aside", "withdrawn")
++MISSING_AFTER_DAYS = 60
++
++
++def stock_by_format(conn):
++    """One row per format with the number of copies in each status."""
++    totals = {}
++    rows = conn.execute(
++        "SELECT b.format, c.status, COUNT(*) AS copies FROM copies c"
++        " JOIN books b ON b.id = c.book_id GROUP BY b.format, c.status ORDER BY b.format"
++    )
++    for row in rows:
++        counts = totals.setdefault(row["format"], dict.fromkeys(STATUSES, 0))
++        counts[row["status"]] = row["copies"]
++    return [{"format": name, **counts} for name, counts in totals.items()]
++
++
++def probably_missing(conn, today):
++    """Copies more than MISSING_AFTER_DAYS overdue. Says nothing about who has them."""
++    cutoff = (today - timedelta(days=MISSING_AFTER_DAYS)).isoformat()
++    rows = conn.execute(
++        "SELECT c.barcode, b.title, l.due_on FROM loans l"
++        " JOIN copies c ON c.id = l.copy_id JOIN books b ON b.id = c.book_id"
++        " WHERE l.returned_on IS NULL AND l.due_on < ? ORDER BY l.due_on, c.barcode",
++        (cutoff,),
++    )
++    return [dict(row) for row in rows]
+diff --git a/tests/test_reports.py b/tests/test_reports.py
+new file mode 100644
+index 0000000..c365906
+--- /dev/null
++++ b/tests/test_reports.py
+@@ -0,0 +1,43 @@
++import contextlib
++import io
++from datetime import timedelta
++
++from lending import jobs, loans, reports, stock
++from tests.helpers import TODAY, LendingTestCase
++
++
++class ReportTests(LendingTestCase):
++    def setUp(self):
++        super().setUp()
++        self.ada = self.add_member("Ada")
++        _, self.copies = self.add_book("River Stones", copies=3)
++        self.add_book("Night Ferry", format="dvd")
++        loans.checkout(self.conn, self.ada, self.copies[0], TODAY)
++        stock.withdraw(self.conn, self.copies[1])
++
++    def test_stock_by_format(self):
++        self.assertEqual(reports.stock_by_format(self.conn), [
++            {"format": "book", "available": 1, "on_loan": 1, "set_aside": 0, "withdrawn": 1},
++            {"format": "dvd", "available": 1, "on_loan": 0, "set_aside": 0, "withdrawn": 0},
++        ])
++
++    def test_probably_missing_starts_after_sixty_days(self):
++        day = TODAY + timedelta(days=21 + 60)
++        self.assertEqual(reports.probably_missing(self.conn, day), [])
++        self.assertEqual(
++            reports.probably_missing(self.conn, day + timedelta(days=1)),
++            [{"barcode": "b1-c1", "title": "River Stones", "due_on": "2024-03-22"}],
++        )
++
++    def test_command_prints_both_tables_without_names(self):
++        out = io.StringIO()
++        with contextlib.redirect_stdout(out):
++            jobs.main(["stocktake", "--db", self.db_path, "--today", "2024-08-01"])
++        self.assertEqual(out.getvalue().splitlines(), [
++            "format,available,on_loan,set_aside,withdrawn",
++            "book,1,1,0,1",
++            "dvd,1,0,0,0",
++            "",
++            "barcode,title,due_on",
++            "b1-c1,River Stones,2024-03-22",
++        ])

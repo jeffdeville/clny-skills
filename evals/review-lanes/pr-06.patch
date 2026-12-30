@@ -1,0 +1,94 @@
+diff --git a/docs/borrowing.md b/docs/borrowing.md
+index 8f88dc1..d3947d6 100644
+--- a/docs/borrowing.md
++++ b/docs/borrowing.md
+@@ -26,4 +26,5 @@ item is returned.
+ 
+ ## Notices
+ 
+-We email members 3 days before an item is due.
++We email members 3 days before an item is due. Items due on the same day are
++listed in one email.
+diff --git a/lending/notices.py b/lending/notices.py
+index e77e4dd..3b35664 100644
+--- a/lending/notices.py
++++ b/lending/notices.py
+@@ -13,8 +13,22 @@ def _queue(conn, key, email, subject, body):
+     return cursor.rowcount
+ 
+ 
++def _digest(name, titles, due_on):
++    if len(titles) == 1:
++        return "An item is due back soon", (
++            f"Hello {name},\n\n{titles[0]} is due back on {due_on}.\n"
++        )
++    lines = "".join(f"  - {title}\n" for title in titles)
++    return f"{len(titles)} items are due back soon", (
++        f"Hello {name},\n\nThese items are due back on {due_on}:\n\n{lines}"
++    )
++
++
+ def queue_due_soon(conn, today):
+-    """Queue a reminder for each loan due in DUE_SOON_DAYS. Returns how many are new."""
++    """Queue one reminder per member with loans due in DUE_SOON_DAYS.
++
++    Returns how many are new.
++    """
+     due_on = (today + timedelta(days=DUE_SOON_DAYS)).isoformat()
+     loans = conn.execute(
+         "SELECT l.id, l.member_id, b.title FROM loans l"
+@@ -22,16 +36,17 @@ def queue_due_soon(conn, today):
+         " WHERE l.due_on = ? AND l.returned_on IS NULL ORDER BY l.id",
+         (due_on,),
+     ).fetchall()
+-    queued = 0
++    titles_by_member = {}
+     for loan in loans:
+-        member = conn.execute(
+-            "SELECT name, email FROM members WHERE id = ?", (loan["member_id"],)
+-        ).fetchone()
+-        queued += _queue(
+-            conn,
+-            f"due:{loan['id']}:{due_on}",
+-            member["email"],
+-            "An item is due back soon",
+-            f"Hello {member['name']},\n\n{loan['title']} is due back on {due_on}.\n",
+-        )
++        titles_by_member.setdefault(loan["member_id"], []).append(loan["title"])
++
++    # One query for all members, instead of one for each loan.
++    marks = ", ".join("?" * len(titles_by_member))
++    members = conn.execute(
++        f"SELECT id, name, email FROM members WHERE id IN ({marks})", tuple(titles_by_member)
++    ).fetchall()
++    queued = 0
++    for member, titles in zip(members, titles_by_member.values()):
++        subject, body = _digest(member["name"], titles, due_on)
++        queued += _queue(conn, f"digest:{member['id']}:{due_on}", member["email"], subject, body)
+     return queued
+diff --git a/tests/test_notices.py b/tests/test_notices.py
+index 195a002..57d0992 100644
+--- a/tests/test_notices.py
++++ b/tests/test_notices.py
+@@ -15,3 +15,21 @@ class NoticeTests(LendingTestCase):
+         self.assertEqual(notices.queue_due_soon(self.conn, day), 0)
+         self.assertEqual(self.value("SELECT email FROM outbox"), "ada@example.invalid")
+         self.assertIn("River Stones", self.value("SELECT body FROM outbox"))
++
++    def test_items_due_together_share_one_email(self):
++        ada, ben = self.add_member("Ada"), self.add_member("Ben")
++        for title, member in (("River Stones", ada), ("Old Maps", ada), ("Night Ferry", ben)):
++            _, (copy,) = self.add_book(title)
++            loans.checkout(self.conn, member, copy, TODAY)
++        day = TODAY + timedelta(days=18)
++        self.assertEqual(notices.queue_due_soon(self.conn, day), 2)
++        self.assertEqual(notices.queue_due_soon(self.conn, day), 0)
++        first, second = self.conn.execute("SELECT * FROM outbox ORDER BY id").fetchall()
++        self.assertEqual(first["email"], "ada@example.invalid")
++        self.assertEqual(first["subject"], "2 items are due back soon")
++        self.assertIn("  - River Stones\n  - Old Maps\n", first["body"])
++        self.assertEqual(second["email"], "ben@example.invalid")
++        self.assertIn("Night Ferry is due back on 2024-03-22", second["body"])
++
++    def test_nothing_due(self):
++        self.assertEqual(notices.queue_due_soon(self.conn, TODAY), 0)

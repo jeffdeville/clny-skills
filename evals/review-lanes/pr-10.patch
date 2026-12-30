@@ -1,0 +1,75 @@
+diff --git a/README.md b/README.md
+index 7c9b73f..dec9a13 100644
+--- a/README.md
++++ b/README.md
+@@ -22,4 +22,5 @@ Run the tests with `scripts/check.sh`.
+ - `lending/routes/`: HTTP handlers
+ - `lending/jobs.py`: commands run from cron
+ - `lending/ui/shelf_beta/`: the new member page, behind the `shelf_beta` flag
+-- `docs/`: member rules, API reference, operations notes and the charter
++- `docs/`: member rules, API reference, operations notes (releasing,
++  restoring a backup) and the charter
+diff --git a/docs/api.md b/docs/api.md
+index d961347..fea7c6c 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -3,6 +3,16 @@
+ Requests and responses are JSON. Send the session token from `POST /login` as
+ `Authorization: Bearer <token>`. Errors look like `{"error": "message"}`.
+ 
++| Status | Meaning |
++| --- | --- |
++| 400 | The body or a field is missing or malformed |
++| 401 | No live session, or a wrong email or password |
++| 403 | Your role does not allow this |
++| 404 | No such page or record |
++| 409 | A lending rule refuses it. The message says which |
++| 413 | The body is over 64 KB |
++| 502 | The payment gateway or metadata service did not answer properly |
++
+ ## Members
+ 
+ | Method and path | Role | Purpose |
+diff --git a/docs/operations.md b/docs/operations.md
+index 5727b4b..b7c47f4 100644
+--- a/docs/operations.md
++++ b/docs/operations.md
+@@ -12,7 +12,7 @@ stamps `sent_at`. Running the job twice on one day is safe.
+ ## Releasing
+ 
+ 1. Take a copy of the database file.
+-2. Run `python -m lending.jobs migrate`.
++2. Run `python -m lending.jobs migrate --db /srv/lending/lending.db`.
+ 3. Restart the service.
+ 
+ ## Settings
+@@ -27,3 +27,29 @@ stamps `sent_at`. Running the job twice on one day is safe.
+ ## Backups
+ 
+ The database is copied every night at 02:00 and kept for 30 days.
++
++### Restoring a copy
++
++Anything that happened after the copy was taken is lost, so agree this with the
++library manager first.
++
++1. Stop the service and comment out the cron line.
++2. Move the current `lending.db` aside, with `lending.db-journal` if there is one.
++   Do not delete them.
++3. Put the copy in place as `/srv/lending/lending.db` and check it:
++
++       sqlite3 /srv/lending/lending.db "PRAGMA integrity_check"
++
++   It should print `ok`.
++4. Run the migrate command from the release steps. It does nothing when the copy
++   is already up to date.
++5. Start the service and put the cron line back.
++
++Afterwards:
++
++- Ask the desk to go through the day's paper slips and enter missing loans and
++  returns again.
++- Compare payments taken since the copy with the gateway's own list.
++- Members who signed in since the copy have to sign in again.
++- Notices sent since the copy may go out a second time, because the restored
++  `outbox` does not know that they were sent.

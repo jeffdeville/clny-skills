@@ -1,0 +1,132 @@
+diff --git a/lending/ui/shelf_beta/card.html b/lending/ui/shelf_beta/card.html
+index 5fc489b..505c3e1 100644
+--- a/lending/ui/shelf_beta/card.html
++++ b/lending/ui/shelf_beta/card.html
+@@ -1,5 +1,5 @@
+-<div class="card $state">
++<article class="card $state">
+   <h2>$title</h2>
+-  <p>$author</p>
++  <p class="author">$author</p>
+   <p class="due">$label</p>
+-</div>
++</article>
+diff --git a/lending/ui/shelf_beta/page.html b/lending/ui/shelf_beta/page.html
+index a173380..d67c34a 100644
+--- a/lending/ui/shelf_beta/page.html
++++ b/lending/ui/shelf_beta/page.html
+@@ -3,6 +3,7 @@
+ <head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
++<meta name="color-scheme" content="light dark">
+ <title>Your shelf</title>
+ <style>
+ $css
+@@ -11,7 +12,7 @@ $css
+ <body>
+ <header>
+   <h1>Your shelf</h1>
+-  <p>Signed in as $name</p>
++  <p class="who">Signed in as $name</p>
+ </header>
+ <main class="shelf">
+ $cards
+diff --git a/lending/ui/shelf_beta/shelf.css b/lending/ui/shelf_beta/shelf.css
+index e7cbf8a..a1dda1c 100644
+--- a/lending/ui/shelf_beta/shelf.css
++++ b/lending/ui/shelf_beta/shelf.css
+@@ -1,23 +1,61 @@
++/* Text colours meet a contrast of at least 4.5 to 1 in both schemes. */
++:root {
++  --ink: #222;
++  --quiet: #595959;
++  --paper: #fff;
++  --line: #ccc;
++  --soon: #8a5300;
++  --late: #b3261e;
++}
++
++@media (prefers-color-scheme: dark) {
++  :root {
++    --ink: #eee;
++    --quiet: #b5b5b5;
++    --paper: #1b1b1b;
++    --line: #444;
++    --soon: #f0b860;
++    --late: #ff9a90;
++  }
++}
++
+ body {
+-  margin: 0;
++  margin: 0 auto;
++  max-width: 960px;
+   font-family: Georgia, serif;
+-  color: #222;
+-  background: #fff;
++  line-height: 1.4;
++  color: var(--ink);
++  background: var(--paper);
+ }
+ 
+ header {
+   padding: 16px;
+-  border-bottom: 1px solid #ccc;
++  border-bottom: 1px solid var(--line);
++}
++
++header h1,
++header p {
++  margin: 0;
++}
++
++.who,
++.author {
++  color: var(--quiet);
+ }
+ 
+ .shelf {
++  display: grid;
++  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
++  gap: 12px;
+   padding: 16px;
+ }
+ 
+ .card {
+-  border: 1px solid #ccc;
++  border: 1px solid var(--line);
++  border-left-width: 4px;
++  border-radius: 4px;
+   padding: 12px;
+-  margin-bottom: 12px;
++  overflow-wrap: anywhere;
+ }
+ 
+ .card h2 {
+@@ -25,10 +63,23 @@ header {
+   font-size: 18px;
+ }
+ 
++.card p {
++  margin: 4px 0 0;
++}
++
++.card.soon {
++  border-left-color: var(--soon);
++}
++
++.card.late {
++  border-left-color: var(--late);
++}
++
+ .card.soon .due {
+-  color: #c80;
++  color: var(--soon);
+ }
+ 
+ .card.late .due {
+-  color: #e33;
++  color: var(--late);
++  font-weight: bold;
+ }
