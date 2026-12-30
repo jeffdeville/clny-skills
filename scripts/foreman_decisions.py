@@ -281,8 +281,11 @@ def handover(*, prior: Mandate, new: Mandate, approval: str, affected: tuple[str
     )
 
 
-def continuation(*, batch: Batch, record: dict, decision: dict) -> Mandate | None:
+def continuation(*, active_revision: str, batch: Batch, record: dict, decision: dict) -> Mandate | None:
     """Derive the next open work from the verified effective decision."""
+    _text(active_revision, "current revision")
+    _check(batch, Batch)
+    _require(batch.scope.revision == active_revision, "recover the latest approved mandate first")
     remaining = recover(batch=batch, record=record, decision=decision)["remaining"]
     return replace(batch.scope, obligations=tuple(remaining)) if remaining else None
 
@@ -291,7 +294,9 @@ def commission(
     *, batch: Batch, record: dict, decision: dict, approved: Mandate | None, proposed: Mandate
 ) -> None:
     """Check a distinct approved delivery after the last research obligation closes."""
-    _require(continuation(batch=batch, record=record, decision=decision) is None, "research still open")
+    _require(
+        not recover(batch=batch, record=record, decision=decision)["remaining"], "research still open"
+    )
     _check(approved, Mandate)
     _check(proposed, Mandate)
     _require(proposed == approved, "proposed delivery differs from approved scope")
@@ -306,4 +311,5 @@ def commission(
 def _same_issue(prior: Mandate, new: Mandate) -> None:
     for name in ("project", "run", "path", "outcome", "comparisons"):
         _require(getattr(prior, name) == getattr(new, name), f"handover changed {name}")
+    _require(prior.authority != new.authority, "use a distinct transition approval reference")
     _require(prior.revision != new.revision, "handover requires a fresh revision")

@@ -234,7 +234,7 @@ class LeadDecision(unittest.TestCase):
     def test_two_decisions_do_not_restore_closed_work(self):
         first = record()
         inputs = dict(batch=EXPECTED, record=first, decision=project(first))
-        current = continuation(**inputs)
+        current = continuation(active_revision="r1", **inputs)
         self.assertEqual(current.obligations, ("runner observation",))
         follow = replace(GAP, notice="runner check", evidence="observed wake after pause")
         second = replace(EXPECTED, scope=current, reports=(follow,), triggers=("blocker",))
@@ -242,10 +242,13 @@ class LeadDecision(unittest.TestCase):
         saved = decide(batch=second, proposal=answer)
         self.assertEqual(saved["remaining"], ["runner observation"])
         with self.assertRaises(Hold):
-            continuation(batch=EXPECTED, record=saved, decision=project(saved))
+            continuation(active_revision="r1", batch=EXPECTED, record=saved, decision=project(saved))
         with self.assertRaises(Hold):
             continuation(
-                batch=EXPECTED, record=first, decision=dict(inputs["decision"], reason="replaced")
+                active_revision="r1",
+                batch=EXPECTED,
+                record=first,
+                decision=dict(inputs["decision"], reason="replaced"),
             )
 
     def test_cancelled_and_partial_keep_their_exact_outcomes(self):
@@ -263,9 +266,14 @@ class LeadDecision(unittest.TestCase):
         )
         saved = decide(batch=EXPECTED, proposal=complete)
         source = dict(batch=EXPECTED, record=saved, decision=project(saved))
-        self.assertIsNone(continuation(**source))
+        self.assertIsNone(continuation(active_revision="r1", **source))
         delivery = replace(BUILD, obligations=("preserve notification",))
         commission(**source, approved=delivery, proposed=delivery)
+        with self.assertRaises(Hold):
+            continuation(active_revision=delivery.revision, **source)
+        copied = replace(delivery, authority=RESEARCH.authority)
+        with self.assertRaises(Hold):
+            commission(**source, approved=copied, proposed=copied)
         with self.assertRaises(Hold):
             commission(**source, approved=None, proposed=delivery)
         with self.assertRaises(Hold):
@@ -285,3 +293,25 @@ class LeadDecision(unittest.TestCase):
                 approved=delivery,
                 proposed=delivery,
             )
+
+    def test_research_permission_is_not_delivery_approval(self):
+        copied = replace(BUILD, authority=RESEARCH.authority)
+        with self.assertRaises(Hold):
+            handover(prior=RESEARCH, new=copied, approval=RESEARCH.authority, affected=("local start",))
+
+    def test_restart_before_first_delivery_decision_keeps_new_mandate(self):
+        prior = record()
+        source = dict(batch=EXPECTED, record=prior, decision=project(prior))
+        current = continuation(active_revision="r1", **source)
+        delivery = replace(BUILD, obligations=current.obligations)
+        handover(prior=current, new=delivery, approval=delivery.authority, affected=current.obligations)
+        with self.assertRaises(Hold):
+            continuation(active_revision=delivery.revision, **source)
+        follow = replace(GAP, revision=delivery.revision, notice="after switch")
+        batch = Batch(scope=delivery, children=(4,), reports=(follow,), triggers=("blocker",))
+        proposal = replace(CHOICE, responses=(("after switch", "accept", "pause"),), closed=())
+        saved = decide(batch=batch, proposal=proposal)
+        restored = continuation(
+            active_revision=delivery.revision, batch=batch, record=saved, decision=project(saved)
+        )
+        self.assertEqual(restored, delivery)
