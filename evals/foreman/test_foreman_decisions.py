@@ -1,0 +1,205 @@
+"""A supervisor reconciles a real decision with the lead's narrower summary."""
+
+import json
+import unittest
+from dataclasses import replace
+from scripts.foreman_decisions import (
+    Batch,
+    Hold,
+    Mandate,
+    Proposal,
+    Report,
+    decide,
+    handover,
+    project,
+    recover,
+)
+
+RESEARCH = Mandate(
+    project="sample/tools",
+    run="delivery",
+    path=(1, 2),
+    revision="r1",
+    mode="research",
+    role="lead",
+    authority="approved research brief",
+    outcome="Change one worker's instructions without losing other work",
+    comparisons=("local supervisor", "runner control"),
+    obligations=("local start", "runner observation"),
+    duties=(
+        ("question", "Can we prevent duplicate starts?"),
+        ("alternatives", "local and runner"),
+        ("evidence", "observe actual processes"),
+        ("allocation", "two isolated starts"),
+    ),
+)
+BUILD = replace(
+    RESEARCH,
+    mode="implementation",
+    revision="r2",
+    authority="approval for local start",
+    duties=(
+        ("accepted behavior", "reject uncertain retries"),
+        ("dependencies", "local store"),
+        ("verification", "crash before launch reply"),
+        ("review", "independent provider"),
+        ("documentation", "recovery steps"),
+    ),
+)
+START = Report(
+    notice="launch",
+    child=3,
+    revision="r1",
+    evidence="two starts held before release",
+    outcome="finished",
+    blocker="none",
+)
+GAP = Report(
+    notice="inside",
+    child=4,
+    revision="r1",
+    evidence="an existing process can start inference",
+    outcome="stuck",
+    blocker="no acknowledgement inside the runner",
+)
+EXPECTED = Batch(scope=RESEARCH, children=(3, 4), reports=(START, GAP), triggers=("success", "blocker"))
+CHOICE = Proposal(
+    action="redirect",
+    reason="local launch control does not cover delayed inference",
+    responses=(
+        ("inside", "accept", "inspect the later boundary"),
+        ("launch", "accept", "retain the check"),
+    ),
+    closed=(("local start", "process monitor confirms no start before release"),),
+    next_step="ask for a runner acknowledgement",
+    rival="test more local retries",
+    reversal="the runner already observes every pause before inference",
+)
+
+
+def record():
+    return decide(batch=EXPECTED, proposal=CHOICE)
+
+
+class LeadDecision(unittest.TestCase):
+    def test_fresh_lead_sees_the_open_question(self):
+        saved = json.loads(json.dumps(record()))
+        self.assertEqual(saved["remaining"], ["runner observation"])
+        decision = project(saved)
+        self.assertEqual(decision["notices"], ("launch", "inside"))
+        self.assertIn(CHOICE.next_step, decision["follow_up"])
+        recovered = recover(batch=EXPECTED, record=saved, decision=decision)
+        self.assertEqual(recovered["notification"], "pending")
+        self.assertEqual(recovered["next_step"], CHOICE.next_step)
+        self.assertEqual(recovered["remaining"], ["runner observation"])
+        self.assertEqual(
+            recover(batch=EXPECTED, record=saved, decision=decision, notified="parent receipt 17")[
+                "notification"
+            ],
+            "parent receipt 17",
+        )
+
+    def test_rejected_evidence_still_needs_a_reason(self):
+        for answers in (
+            CHOICE.responses[1:],
+            CHOICE.responses * 2,
+            (("inside", "decline", " "), CHOICE.responses[1]),
+            (("unknown", "defer", "later"), CHOICE.responses[1]),
+        ):
+            with self.assertRaises(Hold):
+                decide(batch=EXPECTED, proposal=replace(CHOICE, responses=answers))
+
+    def test_leaf_cannot_decide_and_research_cannot_omit_its_question(self):
+        for bad in (
+            dict(role="leaf"),
+            dict(duties=BUILD.duties),
+            dict(path=(1, True)),
+            dict(path=(1, 2, 1)),
+        ):
+            with self.assertRaises(Hold):
+                decide(batch=replace(EXPECTED, scope=replace(RESEARCH, **bad)), proposal=CHOICE)
+
+    def test_stale_and_unassigned_children_cannot_supply_the_decision(self):
+        for bad in (dict(child=2), dict(child=99), dict(revision="old"), dict(notice="inside")):
+            with self.assertRaises(Hold):
+                decide(batch=replace(EXPECTED, reports=(replace(START, **bad), GAP)), proposal=CHOICE)
+        with self.assertRaises(Hold):
+            decide(batch=replace(EXPECTED, triggers=("success",)), proposal=CHOICE)
+
+    def test_continuation_requires_a_reason_to_reconsider(self):
+        for trigger in ("success", "blocker", "contrary", "resources"):
+            batch = replace(EXPECTED, reports=(START,), triggers=(trigger,))
+            keep = replace(
+                CHOICE,
+                action="continue",
+                responses=CHOICE.responses[1:],
+                closed=(),
+                reason="verify restart before relying on local control",
+            )
+            self.assertEqual(
+                decide(batch=batch, proposal=keep)["remaining"], list(RESEARCH.obligations)
+            )
+            for bad in (dict(reversal=" "), dict(rival=""), dict(no_rival="none")):
+                with self.assertRaises(Hold):
+                    decide(batch=batch, proposal=replace(keep, **bad))
+            decide(
+                batch=batch,
+                proposal=replace(keep, rival="", no_rival="only the agreed fix is in scope"),
+            )
+
+    def test_stop_cannot_silently_erase_open_work(self):
+        stop = replace(CHOICE, action="stop", closed=())
+        self.assertEqual(decide(batch=EXPECTED, proposal=stop)["remaining"], list(RESEARCH.obligations))
+        for closure in ((("unknown", "checked"),), CHOICE.closed * 2, (("local start", " "),)):
+            with self.assertRaises(Hold):
+                decide(batch=EXPECTED, proposal=replace(stop, closed=closure))
+
+    def test_replacement_requires_the_effective_decision_and_full_record(self):
+        saved = record()
+        summary = project(saved)
+        for key in summary:
+            with self.assertRaises(Hold):
+                recover(batch=EXPECTED, record=saved, decision=dict(summary, **{key: "corrected"}))
+        for bad in (None, {}, dict(saved, remaining=[]), dict(saved, extra=True)):
+            with self.assertRaises(Hold):
+                recover(batch=EXPECTED, record=bad, decision=summary)
+        other = replace(EXPECTED, reports=(replace(START, evidence="changed"), GAP))
+        with self.assertRaises(Hold):
+            recover(batch=other, record=saved, decision=summary)
+
+    def test_only_an_authorized_handoff_can_change_the_mandate(self):
+        handover(prior=RESEARCH, new=BUILD, approval=BUILD.authority, affected=("local start",))
+        revisit = replace(RESEARCH, revision="r3", authority="reopen runner question")
+        handover(prior=BUILD, new=revisit, approval=revisit.authority, affected=("runner observation",))
+        for bad in (
+            dict(revision="r1"),
+            dict(path=(1, 5)),
+            dict(project="other/tools"),
+            dict(comparisons=("local supervisor",)),
+            dict(obligations=("local start",)),
+            dict(role="leaf"),
+        ):
+            with self.assertRaises(Hold):
+                handover(
+                    prior=RESEARCH,
+                    new=replace(BUILD, **bad),
+                    approval=BUILD.authority,
+                    affected=("local start",),
+                )
+        for approval, affected in [
+            ("prototype passed", ("local start",)),
+            (BUILD.authority, ()),
+            (BUILD.authority, ("unrelated",)),
+        ]:
+            with self.assertRaises(Hold):
+                handover(prior=RESEARCH, new=BUILD, approval=approval, affected=affected)
+
+    def test_one_child_can_report_twice_while_another_is_working(self):
+        follow = replace(START, notice="second", evidence="restart replay held")
+        batch = replace(EXPECTED, reports=(START, follow), triggers=("success",))
+        proposal = replace(CHOICE, responses=(CHOICE.responses[1], ("second", "defer", "verify costs")))
+        self.assertEqual(
+            project(decide(batch=batch, proposal=proposal))["notices"], ("launch", "second")
+        )
+        with self.assertRaises(Hold):
+            decide(batch=batch, proposal=replace(proposal, responses=proposal.responses[:1]))

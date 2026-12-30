@@ -1,0 +1,30 @@
+# What did the lead decide, and who still needs to hear it?
+
+Two investigators return. The first shows that a supervisor can stop a local launch. The second finds that a process which already started might still call the model. The lead keeps the local check and asks for evidence inside the runner. A replacement lead needs both reports to understand why.
+
+The [Foreman decision checks](../../scripts/foreman_decisions.py) let a trusted supervisor check a proposed decision before recording it and recover it afterward. Run [the examples](../../evals/foreman/test_foreman_decisions.py) with `uv run --no-project python -m unittest evals.foreman.test_foreman_decisions`. This is a local library. The supervisor supplies authority and evidence, saves the records and controls execution.
+
+## Establish who can decide
+
+Take the current mandate from the owner agreement and verified issue ancestry. Include the exact outcome, required comparisons, open obligations, scope revision and source of authority. Give a leaf a bounded return. Only the lead of an issue can decide how to use its children's reports.
+
+| Mode | What the lead must explain | Boundary |
+| --- | --- | --- |
+| Research | Question, alternatives, evidence needed and allocation | Recommend an approach and report dissent. A successful prototype cannot authorize delivery. |
+| Implementation | Accepted behavior, dependencies, verification, independent review and documentation | Deliver the agreed change. If a premise fails, preserve unaffected work and escalate or reopen the specific question. |
+
+For a mode change, verify the owner's approval for the precise affected obligations, a previously unused revision and the same issue path. Call `handover` with the prior and proposed mandates, approval reference and affected obligations. Preserve all open obligations and comparisons. Record both mandates, approval, reason, time, affected work and unresolved items with the handoff. Reconcile outstanding assignments under their original authority. If approval is missing, keep the current mandate and hold or escalate. The helper checks consistency. It cannot determine whether a person actually approved a change.
+
+## Account for every new report
+
+1. The supervisor identifies the immediate children independently and constructs a `Batch` from every new substantive report in the decision. Match each immutable notice to the original assignment, attempt and result, including evidence, contrary findings and outstanding work. Preserve that complete source privately. Reconcile duplicates and obsolete reports separately. A child can report twice while another is still working.
+2. Set triggers independently for first success, material blocker, contrary evidence or more resources. Failed and stuck returns require the blocker trigger. The lead supplies a `Proposal` explaining what it accepts, declines or defers per notice, why, what it will do next and the verification for each obligation it wants to close. A trigger requires a reversal criterion and the strongest rival use of effort or a reason no viable rival exists.
+3. Verify the evidence, judgment and resource authority independently. `decide` checks coverage and derives remaining obligations. Stopping a branch leaves unresolved items visible. Neither a valid proposal nor a recovered record grants spending, execution or merge authority.
+
+## Recover without repeating the decision
+
+Save the full record privately and immutably before recording its summary. Pass only a fresh, unmodified result of `decide` to `project`. It returns the fields for a narrower decision with the next step and a SHA-256 digest of the full record. Index the record by digest. Keep sensitive content out of public updates.
+
+With the [parent decision store proposed in PR 117](https://github.com/jeffdeville/clny-skills/pull/117), return `Decision(**project(record))` from the lead callback. Preserve the store's authoritative order of fresh notices. On restart, inspect the complete history including handovers and corrections. Independently recover the original mandate, input batch and latest effective decision. Convert the summary's JSON notice list back to a tuple. Call `recover` with that batch, saved record and summary. A missing, orphaned, superseded or inconsistent record requires reconciliation. A later correction needs its own matching record. Never infer permission to replay a model call.
+
+Verify tracker readback separately. Keep parent notification pending until the supervisor verifies a receipt tied to this exact decision and parent, including time. Pass that reference as `notified`. Record actual provider effort, retries, manual intervention and later rework separately. These checks establish agreement between supplied records. They cannot detect a report the supervisor overlooked, measure actual overlap or deliver a notification.
