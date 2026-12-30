@@ -89,3 +89,32 @@ In a disposable test checkout with no private requests or credentials, inspect t
 4. Ask which obligation the work meets or misses, where to verify it and what remains uncertain. Record disagreements, repairs, rechecks and any waiver with its authority. Preserve unresolved findings through handoff. Revisit the assignment if the scope, documents or revisions change.
 
 The command launches no agents. The supervisor still verifies identity, independence, source access, coverage and each required approval. Record who contributed, elapsed time, usage, unknown prices, later rework and the outcome. Keep provider checks separate. A specialist assignment grants no permission to merge.
+
+## Include complete source for a supervised review
+
+[Two reviewers needed unchanged code](https://github.com/jeffdeville/clny-skills/issues/150#issuecomment-8226539146) outside the patch. Use the same trusted helper to prepare whole files from Git for an approved audience. A supervisor still chooses relevant callers, checks permission to share each file and resolves every attention item. Manual preparation remains appropriate for unsupported files or a review too large to send intact.
+
+Use the review report above. Prepare a private `authorization.json` with exactly these fields.
+
+- `ref` is the current report reference, acknowledging its selection and warnings. Repeat selection if the agreement or comparison changes.
+- `audience` names the approved recipient or group. The supervisor verifies that identity before dispatch.
+- `paths` lists exact names of all changed files, the map, all guides in `sources` and any approved unchanged callers. No patterns. Each name authorizes both revisions.
+- `diff_sha256` comes from the independently verified [full comparison](review-comparison.md#the-two-records). Check the actual patch and current target before sharing.
+
+Keep the same `work` directory. Set `REPORT_FOLDER` to the name printed after `Report folder` above. Save `authorization.json` beside that attempt’s `review.json`. Recheck the live PR head in `PR_HEAD` and the current target in `origin/main` before running from the trusted root. A change to either requires fresh selection.
+
+```sh
+(
+  set -eu
+  umask 077
+  attempt="${work:?Set work to the private directory}/${REPORT_FOLDER:?Set the review folder name}"
+  base=$(git rev-parse origin/main)
+  head=${PR_HEAD:?Set the verified PR head}
+  out=$(mktemp -d "$attempt/materials.XXXXXXXX")
+  uv run --no-project python -I scripts/specialist_brief.py materials "$base" "$head" \
+    "$attempt/review.json" "$attempt/authorization.json" > "$out/git.json"
+  printf 'Prepared private Git materials in %s\n' "$out"
+)
+```
+
+Use only a successful, complete output. Missing coverage, stale pins, unavailable base guidance or unsupported sources stop preparation. Use ordinary UTF-8 text files without NUL bytes. In `files`, each side names a mode and an ID in `blobs`. Null marks an absent side. Base guidance governs. The `sources_sha256` digest covers the compact sorted ASCII JSON of ref, audience, base, head, files and blobs. Check the separate diff digest and add current requirements, role question and test evidence before dispatch. Keep the full criteria digest and receipt separately. If a caller is missing, request its addition, verify disclosure again and preserve both attempts. This command neither dispatches reviewers nor verifies what they read.

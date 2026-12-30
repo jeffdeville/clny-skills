@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build private specialist briefs from assigned responsibilities and pinned Git guidance without dispatching reviewers or granting approval."""
+"""Build private specialist briefs and explicitly allowed review materials from pinned Git sources without dispatching reviewers or granting approval."""
 
 import hashlib
 import json
@@ -129,13 +129,17 @@ def canonical_json(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(',', ':'), allow_nan=False)
 
 
+def read_json(filename):
+    with open(filename, encoding='utf-8') as stream:
+        return json.load(stream, object_pairs_hook=unique_object,
+                         parse_constant=lambda _: require(False))
+
+
 def read_request(argv):
     require(len(argv) in (3, 4) and argv[0] in ('plan', 'review'))
     phase = argv[0]
     require(len(argv) == (3 if phase == 'plan' else 4))
-    with open(argv[-1], encoding='utf-8') as stream:
-        request = json.load(stream, object_pairs_hook=unique_object,
-                            parse_constant=lambda _: require(False))
+    request = read_json(argv[-1])
     validate(request, phase)
     require(git('rev-parse', '--is-inside-work-tree') == b'true\n')
     require(git('rev-parse', '--show-prefix') == b'\n')
@@ -201,8 +205,7 @@ def check_unselected_guides(roles, unselected, paths):
     return affected
 
 
-def main(argv):
-    phase, request, base, head = read_request(argv)
+def build_report(phase, request, *, base, head):
     paths = changed_paths(base=base, head=head) if head else sorted(request['planned'])
     selected, unselected, unassigned, documents = select_roles(request, paths)
     affected = check_unselected_guides(request['roles'], unselected, paths)
@@ -221,8 +224,103 @@ def main(argv):
                   attention=list(dict.fromkeys(attention)))
     evidence = {'request': request, 'report': report}
     report['ref'] = hashlib.sha256(canonical_json(evidence).encode('utf-8')).hexdigest()
+    return report
+
+
+def material_path(value):
+    path(value)
+    require('*' not in value and '?' not in value and '[' not in value)
+
+
+def source_text(data):
+    require(b'\x00' not in data)
+    try:
+        return data.decode('utf-8')
+    except UnicodeError:
+        raise Invalid('Unsupported source encoding.') from None
+
+
+def approved_paths(request, authorization, *, base, head):
+    validate(request, 'review')
+    fields(authorization, 'ref audience paths diff_sha256')
+    nonblank(authorization['audience'])
+    require('\x00' not in authorization['audience'])
+    string_list(authorization['paths'], material_path)
+    for key in ('ref', 'diff_sha256'):
+        require(isinstance(authorization[key], str)
+                and re.fullmatch(r'[0-9a-f]{64}', authorization[key]))
+    require(git('rev-parse', '--is-inside-work-tree') == b'true\n')
+    require(git('rev-parse', '--show-prefix') == b'\n')
+    base, head = commit(base), commit(head)
+    require(len(request['map_blob']) == len(base))
+    report = build_report('review', request, base=base, head=head)
+    require(authorization['ref'] == report['ref'])
+    require(report['selected'] and not report['unassigned'])
+    require(report['sources'][request['map']]['base'] == request['map_blob'])
+    require(all(source['base'] is not None for source in report['sources'].values()))
+    allowed = set(authorization['paths'])
+    changed = set(report['paths'])
+    require(changed.union(report['sources']).issubset(allowed))
+    return allowed, changed
+
+
+def approved_diff(*, base, head, expected):
+    diff_bytes = git('diff', '--no-color', '--no-ext-diff', '--no-textconv',
+                     '--full-index', '--binary', base + '...' + head)
+    diff_sha256 = hashlib.sha256(diff_bytes).hexdigest()
+    require(diff_sha256 == expected)
+    diff = source_text(diff_bytes)
+    # Git attributes can classify even NUL-free UTF-8 files as binary.
+    stats = git('diff', '--numstat', '-z', '--no-renames', '--no-ext-diff',
+                '--no-textconv', '--ignore-submodules=none', base, head, '--')
+    require(not any(record.startswith(b'-\t-\t')
+                    for record in stats.split(b'\x00')))
+    return diff
+
+
+def collect_sources(allowed, changed, *, base, head):
+    files, blobs = {}, {}
+    for filename in sorted(allowed):
+        sides = {}
+        for side, revision in (('base', base), ('head', head)):
+            item = entry(revision, filename)
+            if item is None:
+                require(filename in changed)
+                sides[side] = None
+                continue
+            oid = blob(item)
+            require(oid is not None)
+            sides[side] = {'mode': item[0], 'oid': oid}
+            if oid not in blobs:
+                blobs[oid] = source_text(git('cat-file', 'blob', oid))
+        require(any(value is not None for value in sides.values()))
+        files[filename] = sides
+    return files, blobs
+
+
+def build_materials(request, authorization, *, base, head):
+    """Prepare Git evidence for one authorized audience. The supervisor checks live authority."""
+    allowed, changed = approved_paths(request, authorization, base=base, head=head)
+    diff = approved_diff(base=base, head=head, expected=authorization['diff_sha256'])
+    files, blobs = collect_sources(allowed, changed, base=base, head=head)
+    sources = dict(ref=authorization['ref'], audience=authorization['audience'],
+                   base=base, head=head, files=files, blobs=blobs)
+    digest = hashlib.sha256(canonical_json(sources).encode('utf-8')).hexdigest()
+    return dict(sources, sources_sha256=digest, diff=diff, diff_sha256=authorization['diff_sha256'])
+
+
+def main(argv):
+    if argv and argv[0] == 'materials':
+        require(len(argv) == 5)
+        _, base, head, request, authorization = argv
+        materials = build_materials(read_json(request), read_json(authorization),
+                                    base=base, head=head)
+        print(canonical_json(materials))
+        return 0
+    phase, request, base, head = read_request(argv)
+    report = build_report(phase, request, base=base, head=head)
     print(canonical_json(report))
-    return 1 if attention else 0
+    return 1 if report['attention'] else 0
 
 
 if __name__ == '__main__':
