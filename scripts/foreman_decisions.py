@@ -303,8 +303,6 @@ def late_decision(
         if batch.scope.revision == active.revision:
             _require(remaining is None, "same-revision late report requires completion")
             _require(batch.scope == active, "late source must equal the completed mandate")
-        else:
-            _require(len(batch.reports) == 1, "prior-revision late batch requires one notice")
         seen = {report.notice for entry in history for report in entry.batch.reports}
         _require(
             not seen.intersection(report.notice for report in batch.reports),

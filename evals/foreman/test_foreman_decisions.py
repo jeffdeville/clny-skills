@@ -543,6 +543,67 @@ class LeadDecision(unittest.TestCase):
         self.assertEqual(check_history(active=RESEARCH, history=partial), (prior, False))
         self.assertEqual(check_history(active=RESEARCH, history=finished), (None, False))
 
+    def test_supervisor_resolves_an_interrupted_pair_under_new_instructions(self):
+        from dataclasses import asdict
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from scripts.parent_returns import Decision, ParentReturns, Return, Scope
+
+        def scope(mandate):
+            return Scope(**{k: getattr(mandate, k) for k in Scope.__dataclass_fields__})
+
+        def interrupted(fresh, prior):
+            raise TimeoutError
+
+        old, new = scope(RESEARCH), scope(BUILD)
+        pair = tuple(
+            Return(
+                **asdict(report),
+                attempt=1,
+                ordinal=1,
+                contrary="check the runner",
+                cost="unknown",
+                remaining="investigate",
+                proposed="pause",
+                completed="2026-12-30T01:00:00Z",
+            )
+            for report in EXPECTED.reports
+        )
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "returns.db"
+            store = ParentReturns.create(path, old)
+            with self.assertRaises(TimeoutError):
+                store.wake(pair, current=lambda: old, decide=interrupted)
+            (row,) = store.history()
+            self.assertEqual(row["status"], "reserved")
+            store.handover(
+                new,
+                current=lambda: new,
+                evidence=BUILD.authority,
+                obligations=json.dumps(BUILD.obligations),
+            )
+            current = ParentReturns(path, new)
+            reply = replace(CHOICE, action="escalate", closed=())
+            record = late_decision(active=BUILD, history=(), batch=EXPECTED, proposal=reply)
+            decision = Decision(**project(record))
+            current.resolve(
+                row["id"],
+                decision,
+                current=lambda: new,
+                basis="supervisor",
+                evidence="both reports verified, original caller stopped without an answer",
+            )
+            current.confirm(row["id"], decision, current=lambda: new, tracker="issue/2")
+            reopened = ParentReturns(path, new)
+            (saved,) = reopened.history()
+            self.assertEqual(saved["decision"], json.loads(json.dumps(asdict(decision))))
+            self.assertEqual(saved["decision"]["notices"], ["launch", "inside"])
+            self.assertEqual(saved["deciding_revision"], BUILD.revision)
+            self.assertEqual(saved["status"], "confirmed")
+            self.assertEqual(
+                reopened.wake(pair, current=lambda: new, decide=interrupted), "covered"
+            )
+
     def test_late_clearance_cannot_release_an_ordinary_escalation(self):
         held = (evidence(EXPECTED, replace(CHOICE, action="escalate", closed=())),)
         new = replace(RESEARCH, revision="next", authority="owner response")
