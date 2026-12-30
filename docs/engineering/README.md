@@ -69,6 +69,8 @@ The scope map above adopts the repository's tracked guides at the revision under
 
 [Match child reports to the right lead](child-delivery.md) before asking a parent to act on Brood deliveries.
 
+[Check gaps in project history](history-coverage.md) before drawing conclusions from recorded assignments.
+
 ## Work carried forward
 
 The [project board](https://github.com/users/jeffdeville/projects/9) tracks owner review of [the merger PR](https://github.com/jeffdeville/clny-skills/pull/7) and the following verification and adoption work. Each issue names the evidence or decision needed to close it.
