@@ -113,11 +113,11 @@ For a current, finished child with one reply and no other delivery route, the [s
 
 Use `wake_finished` for the supervised finished-only route. It rebuilds the complete window on every authorization check and delegates reservation, history validation and decision recording to `wake_with_exits`. Every recorded direct child of the parent must have an independent approval. The check includes old revisions and moved ancestor paths before checking staleness. All supplied grants must share the exact parent lineage and recipient. The parent revision comes from that lineage. Distinct children may include covered replies and fresh replies together.
 
-Serialize the entire call with grants, controls, approval changes and every other parent caller using the same supervisor coordination. Keep grant paths as ordered issue and revision pairs when serializing private records. Restore grants with `Grant.from_record`. Preserve reply order across reads. Do not run parallel callers or automatically retry a held call.
+Coordinate one parent writer and additions to the due set for the entire call, not controls. Never delay a pause. Pauses, replacements, revocation, withdrawal and invalidation must remain immediately available across a slow lead, without acquiring this coordination. Approval invalidation must not wait either. Keep grant paths as ordered issue and revision pairs when serializing private records. Restore grants with `Grant.from_record`. Preserve reply order across reads. Do not run parallel callers or automatically retry a held call.
 
 On every invocation, `read_approval` must independently reread local approvals, original pins, reviewed prior decisions, current permission and exclusive ownership of the response route. Review all sources for omitted work, unknown external action, disclosures, costs and remaining obligations. Unknown external action requires a hold. Keep approvals and raw replies private. Approve disclosure of summaries, contrary evidence, cost and reply digests. A matching record supplies local consistency proof only. The supervisor remains responsible for authenticating approval and checking external effects.
 
-Prepare the reviewed history digest and control version outside the call. The callback must verify their current local authorization on each read. It must perform no network requests or parent-store calls because it also runs under the parent lock. Preserve exact evidence and obligations. A changed authorization during dispatch holds the operation.
+Prepare the reviewed history digest and control version outside the call. The callback must verify their current local authorization on each read. It must perform no network requests or parent-store calls because it also runs under the parent lock. Preserve exact evidence and obligations. Recheck current authority at the last local cutoff before any effect, including reservation, lead dispatch, decision recording and separately supervised follow-up. An observed authorization change holds the operation. An effect may already be in flight when permission changes. This check grants no authority to run in the background. Record requested and observed changes, retain the reservation and reconcile any privately saved response and external effects without repeating the lead call. Recovery requires current authorization and independent readback.
 
 ```python
 from scripts.supervised_reply import ApprovedReply, FinishedBatch, wake_finished
@@ -140,7 +140,9 @@ def read_approval():
         previous=review.reviewed_decisions,
     )
 
-# Hold the supervisor coordination for this entire call.
+# Coordinate one parent writer and due-set additions for this entire call.
+# Never block controls or authority invalidation, even while the lead waits.
+# The lead callback saves its answer privately and dispatches no follow-up.
 result = wake_finished(
     admission=store, store=parent_store,
     read_approval=read_approval, decide=save_lead_response_privately,
@@ -149,7 +151,7 @@ result = wake_finished(
 
 The local review callbacks in this example are project-supplied supervision. They must raise on missing or uncertain authorization. The lead callback must save its response privately and perform no follow-up dispatch. `decided` means the parent decision was saved. Independent tracker readback and `ParentReturns.confirm` remain required. `covered` requires unchanged reviewed history and fresh authorization. A lost acknowledgement requires reconciliation of the existing reservation.
 
-This route holds stale, unfinished, repeated-child, omitted or ambiguous work and histories requiring handovers or exclusions. It provides no fallback, scheduler, new permissions or storage format. Existing manual exclusion review remains separately supervised. Repeated local reply inspection adds I/O cost. Record review time, manual relays, worker costs, completion, receipt and decision times, missed wakes and stale work. The stand-in tests provide local evidence. Real-worker and unattended recovery remain separate verification work.
+This route holds stale, unfinished, repeated-child, repeated-worker, omitted or ambiguous work and histories requiring handovers or exclusions. It provides no fallback, scheduler, new permissions or storage format. Existing manual exclusion review remains separately supervised. Repeated local reply inspection adds I/O cost. Record review time, manual relays, worker costs, completion, receipt and decision times, missed wakes and stale work. The stand-in tests provide local evidence. Real-worker and unattended recovery remain separate verification work.
 
 ### Keep an unaffected sibling moving
 

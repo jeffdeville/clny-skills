@@ -378,6 +378,64 @@ class Reopen(LaunchFixture, unittest.TestCase):
         for task in (self.turn, *jobs):
             self.assertEqual((task.workspace / "codex/calls").read_text().splitlines(), [task.prompt])
 
+    def test_finished_pause_during_lead_keeps_reservation(self):
+        self.settle()
+        scope = Scope(
+            project=self.grant.project, run=self.grant.run, path=(10,),
+            mode="implementation", revision="root",
+        )
+        path = self.root / "paused-parent"
+        store = ParentReturns.create(path, scope)
+        batch = FinishedBatch(
+            scope=scope, replies=(ApprovedReply(
+                approval=self.approval, approved_fingerprint=self.pin,
+                no_outside_response=True,
+            ),), obligations=("verify control",), history=history_ref(store),
+            control_version=0, evidence="independent review",
+        )
+        responses = []
+        private = self.root / "private-lead-answer.json"
+
+        def lead(fresh, brief):
+            decision = Decision(
+                action="continue", reason="compare",
+                notices=tuple(item.notice for item in fresh),
+                obligations="verify control", follow_up="second case",
+            )
+            responses.append(decision)
+            with open(private, "x", opener=lambda p, flags: os.open(p, flags, 0o600)) as saved:
+                json.dump(dict(
+                    action=decision.action, reason=decision.reason,
+                    notices=decision.notices, obligations=decision.obligations,
+                    follow_up=decision.follow_up,
+                ), saved)
+            self.admission.control(
+                action='pause', requested='now', evidence='owner pause', expected=0,
+            )
+            return decision
+
+        def wake():
+            return wake_finished(
+                admission=self.admission, store=store,
+                read_approval=lambda: batch, decide=lead,
+            )
+
+        self.assertRaises(Hold, wake)
+        self.assertTrue(self.admission.inspect()["paused"])
+        self.assertEqual(len(responses), 1)
+        self.assertEqual(json.loads(private.read_text())["action"], "continue")
+        (reserved,) = store.history()
+        self.assertEqual(reserved["status"], "reserved")
+        self.assertIsNone(reserved.get("decision"))
+        store = ParentReturns(path, scope)
+        self.assertRaises(Hold, wake)
+        self.assertEqual(len(responses), 1)
+        self.assertEqual(store.history(), [reserved])
+        self.assertEqual(
+            (self.turn.workspace / "codex/calls").read_text().splitlines(),
+            [self.turn.prompt],
+        )
+
     def test_finished_omission_includes_old_parent_paths(self):
         from unittest.mock import patch
 
@@ -396,23 +454,59 @@ class Reopen(LaunchFixture, unittest.TestCase):
         )
         snapshot = self.admission.inspect()
         original = snapshot["attempts"][0]
-        for path in (
+        for index, path in enumerate((
             [[10, "old-parent"], [16, "old-child"]],
-            [[99, "old-root"], [10, "root"], [16, "old-child"]],
-        ):
+            [[99, "old-root"], [10, "root"], [17, "old-child"]],
+        )):
+            attempt = f"omitted-{index}"
             omitted = dict(
-                original, attempt="omitted", stale=True,
-                grant=dict(original["grant"], attempt="omitted", path=path),
+                original, attempt=attempt, native=f"omitted-native-{index}", stale=True,
+                worker=f"omitted-worker-{index}", issue=path[-1][0],
+                grant=dict(
+                    original["grant"], attempt=attempt,
+                    worker=f"omitted-worker-{index}", path=path,
+                ),
             )
             calls = []
+
+            def lead(fresh, brief):
+                calls.append(fresh)
+                return Decision(
+                    action="continue", reason="compare",
+                    notices=tuple(item.notice for item in fresh),
+                    obligations="verify control", follow_up="second case",
+                )
+
             with patch.object(Admission, "inspect", return_value=dict(
                 snapshot, attempts=[original, omitted],
             )):
+                self.prepare()
                 self.assertRaises(
                     Hold, wake_finished, admission=self.admission, store=store,
-                    read_approval=lambda: batch, decide=lambda *args: calls.append(args),
+                    read_approval=lambda: batch, decide=lead,
                 )
             self.assertEqual(calls, [])
+            self.assertEqual(store.history(), [])
+
+            # Change only the omitted row's parent: it is now unrelated due work.
+            unrelated_path = [pair[:] for pair in path]
+            unrelated_path[-2][0] = 98
+            unrelated = dict(
+                omitted, grant=dict(omitted["grant"], path=unrelated_path),
+            )
+            control = ParentReturns.create(self.root / f"unrelated-{index}", scope)
+            control_batch = replace(batch, history=history_ref(control))
+            with patch.object(Admission, "inspect", return_value=dict(
+                snapshot, attempts=[original, unrelated],
+            )):
+                self.assertEqual(wake_finished(
+                    admission=self.admission, store=control,
+                    read_approval=lambda: control_batch, decide=lead,
+                ), "decided")
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(tuple(item.child for item in calls[0]), (15,))
+            (saved,) = control.history()
+            self.assertIsNotNone(saved["decision"])
         self.assertEqual((self.turn.workspace / "codex/calls").read_text().splitlines(), [self.turn.prompt])
 
     def test_restart_can_exclude_a_replaced_child_and_deliver_its_sibling(self):

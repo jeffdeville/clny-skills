@@ -72,10 +72,16 @@ class FinishedBatch:
 def wake_finished(*, admission, store, read_approval, decide) -> str:
     """Reread independent local authority for every check on the exclusive route.
 
-    The supervisor serializes grants and authority changes with this entire call.
+    Coordinate one parent writer and additions to the due set across this call,
+    not controls. Never delay a pause. Pauses, replacements, revocation,
+    withdrawal and invalidation must remain available even during a slow lead.
     read_approval verifies all sources, original pins, prior reviewed decisions,
     current permission and exclusivity without network or parent-store access.
-    Records alone never establish approval. Unknown outside action requires Hold.
+    Recheck current authority at the last local cutoff before any effect.
+    If authority changes after that cutoff, reconcile the
+    existing reservation and privately saved response without another lead call.
+    Records alone never establish approval or background authority. Unknown
+    outside action requires Hold. Repeated children and workers are unsupported.
     """
     def current():
         try:
