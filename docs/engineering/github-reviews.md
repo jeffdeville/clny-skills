@@ -1,6 +1,6 @@
 # Who reviewed this pull request?
 
-Open **Actions → GitHub review activity** and choose the latest run for the PR. The summary separates outstanding requests, reviews and drafts, open conversations and the history of requests and removals. Check the observation time and the commits at the top. If the reader is absent on main, the job can finish green without collecting any evidence. Look for the observation time and commit IDs. No activity report gives permission to merge.
+Open **Actions → GitHub review activity** and choose the latest run for the PR. The summary separates outstanding requests, reviews and drafts, open conversations and the history of requests and removals. Open **observe** to see the observation time and the exact commit each reviewer saw. If GitHub no longer identifies a commit, the report says so. When main lacks the reader, **availability** explains why **observe** was skipped. A successful availability check only confirms the lookup ran. No activity report gives permission to merge.
 
 For example, a reviewer can approve an early commit and receive another request after a fix. Both entries matter. A comment in the general PR discussion never counts as a review. A removed request leaves no evidence by itself that the reviewer finished. An outdated inline discussion can remain open.
 
@@ -16,7 +16,7 @@ uv run --no-project python -m scripts.github_reviews OWNER/REPO 123
 
 Add `--json` for the project, PR and commit references, visible request events, current requests, review IDs, links, authors, reported states and thread resolution flags. Treat reviewer identities as project data. Keep local exports private. The reader requests no review bodies and makes no GitHub writes.
 
-The [reader](../../scripts/github_reviews.py) compares two full reads with up to 200 pages per list. Exit 0 means both reads matched and the visible counts agreed with GitHub. Exit 2 means GitHub reported more timeline entries than it exposed. The other lists remain available. Keep past requests marked incomplete. Exit 1 means no usable report. Check access and the repository spelling, then refresh. Matching reads still cannot detect every omitted event.
+The [reader](../../scripts/github_reviews.py) compares two full reads with up to 200 pages per list. Exit 0 means both reads matched and the visible counts agreed with GitHub. A red **observe** job can still have a partial report. Exit 2 means GitHub reported more timeline entries than it exposed. The other lists remain available. Keep past requests marked incomplete. Exit 1 means no usable report. Check access and the repository spelling, then refresh. Matching reads still cannot detect every omitted event.
 
 ## What still needs verification
 

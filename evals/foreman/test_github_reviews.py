@@ -84,7 +84,8 @@ class Activity(unittest.TestCase):
         result["observed"] = WHEN
         shown = reader.summary(result)
         for part in ("Outstanding requests (2)", "example/data", "reviewer[bot]",
-                     "request removed", "different head", "COMMENTED", "1 of 2",
+                     "request removed", "different head `" + "a"*40 + "`",
+                     "current head `" + "c"*40 + "`", "COMMENTED", "1 of 2",
                      "1 on outdated lines"):
             self.assertIn(part, shown)
         for query in pages.calls:

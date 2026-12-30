@@ -19,7 +19,10 @@ permissions:
   issues: read
 
 jobs:
-  observe:
+  availability:
+    outputs:
+      reader: ${{ steps.probe.outputs.reader }}
+      revision: ${{ steps.checkout.outputs.commit }}
     if: >-
       github.event.repository.private == false &&
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
@@ -27,10 +30,33 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Load the reader from main
+      - name: Check the main branch
+        id: checkout
         uses: actions/checkout@v4
         with:
           ref: refs/heads/main
+          persist-credentials: false
+      - name: Check whether the reader is installed
+        id: probe
+        shell: bash
+        run: |
+          if [[ -f scripts/github_reviews.py ]]; then
+            echo "reader=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "reader=false" >> "$GITHUB_OUTPUT"
+            echo "Observation skipped. The reader is missing from main." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  observe:
+    needs: availability
+    if: needs.availability.outputs.reader == 'true' && needs.availability.outputs.revision != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Load the checked main revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.availability.outputs.revision }}
           persist-credentials: false
       - name: Show native requests, reviews and conversations
         env:
@@ -38,10 +64,6 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
         shell: bash
         run: |
-          if [[ ! -f scripts/github_reviews.py ]]; then
-            echo "The reader is absent on main. No activity collected." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
           result=0
           python3 -m scripts.github_reviews \
             "$GITHUB_REPOSITORY" "$PR_NUMBER" >> "$GITHUB_STEP_SUMMARY" || result=$?

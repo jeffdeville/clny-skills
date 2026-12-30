@@ -255,7 +255,7 @@ def summary(data):
     for review in reviews:
         commit = review["commit"]
         where = ("unknown commit" if commit == "unknown" else
-                 "current head" if commit == pr["head"] else "different head")
+                 f"current head `{commit}`" if commit == pr["head"] else f"different head `{commit}`")
         lines.append(f"- `{display_actor(review['actor'])}` · [{review['state']}]({review['url']})"
                      f" · {review['submittedAt'] or 'not submitted'} · {where}")
     lines += ["", f"**Open conversations** · {len(opened)} of {len(threads)}, "
