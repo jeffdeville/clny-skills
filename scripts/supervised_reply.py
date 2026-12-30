@@ -148,6 +148,10 @@ def wake_finished(*, admission, store, read_approval, decide) -> str:
                 )
                 for reply in batch.replies
             )
+            # Finish potentially blocking inventory work before renewing authority.
+            # Direct-child additions are serialized and settlements are immutable.
+            if _direct_children(admission, scope, batch.control_version) != initial:
+                raise ValueError
             renewed = read_approval()
             # Equality distinguishes records from dicts and tuples from lists.
             # The original serialized value also distinguishes True from 1.
@@ -157,10 +161,9 @@ def wake_finished(*, admission, store, read_approval, decide) -> str:
                 or _hash(asdict(renewed)) != determination
             ):
                 raise ValueError
-            # Last local cutoff after all approval and reply I/O, not atomicity.
-            # Bind only direct children; unrelated parent activity remains valid.
-            if _direct_children(admission, scope, batch.control_version) != initial:
-                raise ValueError
+            # Last local cutoff, not atomicity: never wait after renewal.
+            # No review callback runs under the Admission lock.
+            admission.check_active(expected=batch.control_version)
             return Clearance(
                 window=Window(
                     scope=scope, lineage=lineage, recipient=recipient,

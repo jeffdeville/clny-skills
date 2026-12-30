@@ -424,10 +424,57 @@ class Reopen(LaunchFixture, unittest.TestCase):
         fired = False
         original_check = current_reports._check
         original_prepare = supervised_reply.prepare
+        renewal_pending = False
+        releases = []
+        release_errors = []
+
+        def read_approval():
+            nonlocal permission, renewal_pending, fired
+            approved = permission
+            if renewal_pending:
+                renewal_pending = False
+                fired = True
+                if change == "renewal-control":
+                    # This must succeed without waiting on a review-held lock.
+                    self.admission.control(
+                        action="replace", issue=15, revision="renewed-replacement",
+                        expected=0, requested="now", evidence="changed during renewal",
+                    )
+                else:
+                    import sqlite3
+                    from threading import Timer
+
+                    # Enter a real competing transaction inside the final read.
+                    # The old post-renewal inventory would wait behind this lock.
+                    competitor = sqlite3.connect(
+                        self.admission.database, timeout=0, isolation_level=None,
+                        check_same_thread=False,
+                    )
+                    try:
+                        competitor.execute("BEGIN IMMEDIATE")
+                    except Exception:
+                        competitor.close()
+                        raise
+
+                    def withdraw_and_release():
+                        nonlocal permission
+                        try:
+                            permission = None
+                            competitor.rollback()
+                        except Exception as exc:
+                            release_errors.append(exc)
+                        finally:
+                            competitor.close()
+
+                    release = Timer(0.1, withdraw_and_release)
+                    releases.append(release)
+                    release.start()
+            return approved
 
         original_context = issue_handoff._context
         original_db = store._db
         in_lead = False
+        saving_answer = False
 
         def entering_lead(**kwargs):
             nonlocal in_lead
@@ -439,24 +486,35 @@ class Reopen(LaunchFixture, unittest.TestCase):
             nonlocal armed
             result = original_check(admission, clearance)
             # The last renewal prepares each sibling after the snapshot check.
-            if in_lead and bool(responses) is after_lead and not fired and change != "write":
+            # The save path has a second refresh inside the write transaction.
+            # Target that final refresh for contention, not the earlier callback.
+            boundary = in_lead and bool(responses) is after_lead
+            if after_lead and change in ("contention", "renewal-control"):
+                boundary = saving_answer
+            if boundary and not fired and change != "write":
                 armed = True
             return result
 
         @contextmanager
         def transaction(*, write=False):
-            nonlocal permission, fired
+            nonlocal permission, fired, saving_answer
             with original_db(write=write) as db:
+                saving_answer = write and bool(responses)
                 if change == "write" and responses and write and not fired:
                     # Simulate withdrawal while waiting for the decision write lock.
                     permission = None
                     fired = True
                 yield db
+                saving_answer = False
 
         def preparing(**kwargs):
-            nonlocal permission, armed, fired
+            nonlocal permission, armed, fired, renewal_pending
             if armed and kwargs["approval"].grant == grant:
                 armed = False
+                if change in ("contention", "renewal-control"):
+                    result = original_prepare(**kwargs)
+                    renewal_pending = True
+                    return result
                 fired = True
                 if change == "replace":
                     self.admission.control(
@@ -490,10 +548,20 @@ class Reopen(LaunchFixture, unittest.TestCase):
             patch.object(current_reports, "_check", new=checked),
             patch.object(supervised_reply, "prepare", new=preparing),
         ):
-            self.assertRaises(
-                Hold, wake_finished, admission=self.admission, store=store,
-                read_approval=lambda: permission, decide=lead,
-            )
+            try:
+                self.assertRaises(
+                    Hold, wake_finished, admission=self.admission, store=store,
+                    read_approval=read_approval, decide=lead,
+                )
+            finally:
+                for release in releases:
+                    release.join()
+        self.assertEqual(release_errors, [])
+        if change == "contention":
+            self.assertEqual(len(releases), 1)
+            self.assertIsNone(permission)
+        if change == "renewal-control":
+            self.assertEqual(self.admission.inspect()["version"], 1)
         self.assertTrue(fired, "must reach the requested change during handoff")
         self.assertEqual(len(responses), int(after_lead))
         (reserved,) = ParentReturns(path, scope).history()
@@ -504,6 +572,18 @@ class Reopen(LaunchFixture, unittest.TestCase):
                 (turn.workspace / "codex/calls").read_text().splitlines(),
                 [turn.prompt],
             )
+
+    def test_sqlite_contention_after_renewal_blocks_lead(self):
+        self._last_preparation_change(change="contention")
+
+    def test_sqlite_contention_after_renewal_keeps_private_response_unsaved(self):
+        self._last_preparation_change(after_lead=True, change="contention")
+
+    def test_control_change_during_renewal_blocks_lead(self):
+        self._last_preparation_change(change="renewal-control")
+
+    def test_control_change_during_renewal_blocks_persistence(self):
+        self._last_preparation_change(after_lead=True, change="renewal-control")
 
     def test_last_preparation_replacement_blocks_lead(self):
         self._last_preparation_change()
