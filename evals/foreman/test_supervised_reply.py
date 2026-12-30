@@ -253,6 +253,11 @@ class Reopen(LaunchFixture, unittest.TestCase):
             ),
         )
         self.assertEqual(wake(), "covered")
+        original = self.reply.read_bytes()
+        self.reply.write_bytes(original.replace(b"candidate", b"swapped"))
+        self.assertRaises(Hold, wake)
+        self.reply.write_bytes(original)
+        self.assertEqual(wake(), "covered")
         self.approval = replace(
             self.approval,
             summary=self.approval.summary.replace("one case", "both cases"),
@@ -260,12 +265,146 @@ class Reopen(LaunchFixture, unittest.TestCase):
         self.pin = self.approval.fingerprint()
         self.assertEqual(self.prepare().delivery.notice, item.notice)
         self.assertRaises(Hold, wake)
-        self.reply.write_bytes(
-            self.reply.read_bytes().replace(b"candidate", b"swapped")
-        )
-        self.assertRaises(Hold, wake)
         self.assertEqual(len(responses), 1)
         self.assertEqual(
             (self.turn.workspace / "codex/calls").read_text().splitlines(),
             [self.turn.prompt],
         )
+
+    def test_restart_can_exclude_a_replaced_child_and_deliver_its_sibling(self):
+        from scripts.brood_launch import launch
+        from scripts.current_reports import Exclusion
+        from scripts.issue_handoff import collect
+
+        self.settle()
+        original = self.prepare()
+        task = self.request("sibling")
+        grant = replace(
+            self.grant,
+            worker="bob",
+            attempt="two",
+            packet=task.digest(),
+            path=((10, "root"), (16, "second")),
+        )
+        job = launch(
+            admission=self.admission, grant=grant, current=lambda: grant, turn=task
+        )
+        self.assertEqual(job.process.wait(timeout=5), 0)
+        self.admission.settle(
+            grant,
+            native=job.native,
+            outcome="finished",
+            cost="two minutes",
+            stopped=True,
+            reconciled=True,
+            evidence="separate result",
+        )
+        sibling = replace(
+            self.approval,
+            grant=grant,
+            native=job.native,
+            pid=job.process.pid,
+            reply_digest=hashlib.sha256(
+                (job.record / "reply").read_bytes()
+            ).hexdigest(),
+            summary=json.dumps(
+                dict(
+                    json.loads(self.approval.summary), issue=16, evidence="sibling only"
+                )
+            ),
+        )
+        pins = (self.pin, sibling.fingerprint())
+        self.admission.control(
+            action="replace",
+            issue=15,
+            revision="revised",
+            expected=0,
+            requested="now",
+            evidence="change scope",
+        )
+        self.admission = Admission(self.store, **self.identity)
+        scope = Scope(
+            project=grant.project,
+            run=grant.run,
+            path=(10,),
+            mode="implementation",
+            revision="root",
+        )
+        store = ParentReturns.create(self.root / "lead", scope)
+        history = history_ref(store)
+        calls = []
+
+        def rebuild(index, exclude):
+            return prepare(
+                admission=self.admission,
+                approval=(self.approval, sibling)[index],
+                approved_fingerprint=pins[index],
+                no_outside_response=True,
+                for_exclusion_only=exclude,
+            )
+
+        self.assertRaises(Hold, rebuild, 0, False)
+        self.assertRaises(Hold, rebuild, 0, 1)
+        self.assertRaises(Hold, rebuild, 1, True)
+        self.assertEqual(rebuild(0, True), original)
+
+        def current():
+            old, active = rebuild(0, True), rebuild(1, False)
+            window = Window(
+                scope=scope,
+                lineage=grant.path[:-1],
+                recipient="lead",
+                assignments=(old.assignment, active.assignment),
+                reports=(old.report, active.report),
+                deliveries=(old.delivery, active.delivery),
+                obligations=("follow both",),
+            )
+            exclusion = Exclusion(
+                child=15,
+                attempt=7,
+                notices=old.assignment.notices,
+                reason="scope changed",
+                disposition="exclude",
+                replacement="awaiting new work",
+            )
+            return Clearance(
+                window=window,
+                launches=(old.launch, active.launch),
+                excluded=collect(window=window)[:1],
+                exclusions=(exclusion,),
+                history=history,
+                evidence="both checked",
+                control_version=1,
+            )
+
+        def lead(fresh, brief):
+            calls.append((fresh, brief))
+            return Decision(
+                action="continue",
+                reason="verify sibling",
+                notices=tuple(r.notice for r in fresh),
+                obligations="follow both",
+                follow_up="check replacement",
+            )
+
+        def wake(clearance):
+            return wake_with_exits(
+                admission=self.admission,
+                store=store,
+                clearance=clearance,
+                authorized=current,
+                decide=lead,
+            )
+
+        self.assertRaises(Hold, wake, replace(current(), excluded=(), exclusions=()))
+        self.assertEqual(wake(current()), "decided")
+        (((item,), brief),) = calls
+        self.assertEqual(item.child, 16)
+        self.assertEqual(brief.exclusions[0].child, 15)
+        self.assertNotIn("one case", repr(calls))
+        self.assertNotIn(self.approval.reply_digest, repr(calls))
+        self.admission.control(
+            action="pause", expected=1, requested="later", evidence="pause"
+        )
+        self.assertRaises(Hold, rebuild, 0, True)
+        self.assertRaises(Hold, rebuild, 1, False)

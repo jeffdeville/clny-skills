@@ -57,6 +57,7 @@ def prepare(
     approval: Approval,
     approved_fingerprint: str,
     no_outside_response: bool,
+    for_exclusion_only: bool = False,
 ) -> Handoff:
     """Hold if another route may have acted. Never call a lead or modify the reservation."""
     try:
@@ -79,7 +80,8 @@ def prepare(
         (row,) = (r for r in state["attempts"] if r["attempt"] == grant.attempt)
         if (
             state["paused"]
-            or row["stale"]
+            or type(for_exclusion_only) is not bool
+            or row["stale"] is not for_exclusion_only
             or row["outcome"] != "finished"
             or not row["settled"]
             or row["cost"] != approval.cost
