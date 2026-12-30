@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Observe private role checks; never dispatch reviewers or authorize merge."""
+"""Build a read-only review roster and observe public checks without dispatching reviewers or authorizing merge."""
 import hashlib
 import json
 import re
@@ -186,10 +186,21 @@ def report(scope, get):
         payload = row['queued']
         matches = [check for check in checks
                    if check[1] == app_id and check[4] == payload['external_id']]
-        require(len(matches) <= 1)
         if not matches:
             continue
-        require(matches[0][2:4] == (payload['name'], payload['head_sha']))
+        reason = None
+        if len(matches) > 1:
+            reason = 'Duplicate assignment checks.'
+        elif matches[0][2] != payload['name']:
+            reason = 'Assignment check has the wrong name.'
+        elif matches[0][3] != payload['head_sha']:
+            reason = 'Assignment check has the wrong head.'
+        if reason:
+            row.update(id=None, state='conflict', dispatch='unknown', conclusion=None,
+                       queued=None, reason=reason,
+                       check_ids=[check[0] for check in matches[:5]],
+                       check_count=len(matches))
+            continue
         check_id, _, _, _, _, status, conclusion = matches[0]
         state = ('favorable' if conclusion == 'success' else
                  'changes_requested' if conclusion == 'action_required' else
@@ -216,6 +227,10 @@ def summary(result):
     }
     for row in result['roles']:
         label = labels.get(row['state'], f"{row['state']}. Dispatch is unconfirmed.")
+        if row['state'] == 'conflict':
+            ids = ', '.join(str(value) for value in row['check_ids'])
+            label = (f"Conflict. {row['reason']} Check IDs {ids} "
+                     f"({row['check_count']} total). Hold and reconcile the assignment.")
         link = f" https://github.com/{scope['repository']}/runs/{row['id']}" if row['id'] else ''
         lines.append(f"- {row['role']} · {label}{link}")
     if result['attention']:
@@ -236,11 +251,14 @@ def main(argv):
     return status
 
 
-if __name__ == '__main__':
+def cli(argv):
     try:
-        status = main(sys.argv[1:])
+        return main(argv)
     except (ValueError, OSError, UnicodeError, RecursionError, KeyError,
             TypeError, RuntimeError, AttributeError, subprocess.SubprocessError):
         print(SAFE_ERROR, file=sys.stderr)
-        status = 2
-    sys.exit(status)
+        return 2
+
+
+if __name__ == '__main__':
+    sys.exit(cli(sys.argv[1:]))

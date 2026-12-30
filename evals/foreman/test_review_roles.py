@@ -1,6 +1,6 @@
 """Exercise the public report with real Git revisions and simulated GitHub replies."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 import os
@@ -122,6 +122,39 @@ class ReviewRoles(unittest.TestCase):
             self.assertEqual(reader.main([self.file, "--json"]), expected)
         return json.loads(output.getvalue())
 
+    def invoke_command(self, expected, get=None, as_json=True):
+        self.file.write_text(json.dumps(self.scope))
+        output, errors = StringIO(), StringIO()
+        argv = [self.file, '--json'] if as_json else [self.file]
+        with patch.object(reader, '__file__', str(Path.cwd() / 'scripts/review_roles.py')), \
+                patch.object(reader, 'github_get', get or self.get), \
+                redirect_stdout(output), redirect_stderr(errors):
+            self.assertEqual(reader.cli(argv), expected)
+        if expected == 2:
+            self.assertEqual(output.getvalue(), '')
+            self.assertEqual(errors.getvalue(), reader.SAFE_ERROR + '\n')
+            return None
+        self.assertEqual(errors.getvalue(), '')
+        return json.loads(output.getvalue()) if as_json else output.getvalue()
+
+    def assert_conflict(self, reason, ids, total):
+        report = self.invoke_command(1)
+        row, sibling = report['roles']
+        self.assertEqual(row, dict(role='Data', id=None, state='conflict',
+                                  dispatch='unknown', conclusion=None, queued=None,
+                                  reason=reason, check_ids=ids, check_count=total))
+        self.assertEqual((sibling['state'], sibling['id'], sibling['conclusion']),
+                         ('favorable', 2, 'success'))
+        shown = self.invoke_command(1, as_json=False)
+        self.assertIn('Data · Conflict. ' + reason, shown)
+        self.assertIn('Check IDs ' + ', '.join(map(str, ids)) + f' ({total} total)', shown)
+        self.assertIn('Hold and reconcile the assignment.', shown)
+        self.assertIn('Independent provider · Favorable review reported.', shown)
+        self.assertIn('https://github.com/demo/project/runs/2', shown)
+        for output in (json.dumps(report), shown):
+            self.assertNotIn('remote-private-note', output)
+            self.assertNotIn('unexpected_field', output)
+
     def approve(self):
         report = self.invoke(1)
         self.assertEqual([r["role"] for r in report["roles"]], ["Data", "Independent provider"])
@@ -229,32 +262,47 @@ class ReviewRoles(unittest.TestCase):
         self.assertIn("skills/clny-review-changes/SKILL.md", owners["Workflow handoffs"])
         self.assertIn("CONTRIBUTING.md", owners["Workflow handoffs"])
 
-    def test_wrong_publisher_and_duplicate_check_cannot_satisfy_a_role(self):
+    def test_wrong_publisher_is_missing_and_duplicate_assignment_is_conflict(self):
         self.approve()
-        self.checks[0]["app"]["id"] = 91
-        self.assertIsNone(self.invoke(1)["roles"][0]["id"])
-        self.checks[0]["app"]["id"] = 17
+        self.checks[0]['app']['id'] = 91
+        self.assertEqual(self.invoke_command(1)['roles'][0]['state'], 'missing')
+        self.checks[0]['app']['id'] = 17
         self.checks.append(dict(self.checks[0], id=9))
-        with self.assertRaises(reader.brief.Invalid):
-            self.invoke(0)
+        self.assert_conflict('Duplicate assignment checks.', [1, 9], 2)
 
-    def test_authoritative_id_with_wrong_name_or_head_stops_the_report(self):
+    def test_single_wrong_name_or_head_reports_a_distinct_conflict(self):
         self.approve()
         original = self.checks[0].copy()
-        for change in [dict(name="Colony / Wrong role"), dict(head_sha="f" * 40)]:
+        cases = [
+            (dict(name='remote-private-note'), 'Assignment check has the wrong name.'),
+            (dict(head_sha='f' * 40), 'Assignment check has the wrong head.'),
+        ]
+        for change, reason in cases:
             with self.subTest(change=change):
-                self.checks[0] = dict(original, **change)
-                with self.assertRaises(reader.brief.Invalid):
-                    self.invoke(0)
+                self.checks[0] = dict(original, unexpected_field='remote-private-note', **change)
+                self.assert_conflict(reason, [1], 1)
 
-    def test_duplicate_authoritative_id_stops_even_with_one_exact_match(self):
+    def test_conflicting_assignment_ids_across_pages_preserve_favorable_sibling(self):
         self.approve()
         original = self.checks[0].copy()
-        for change in [dict(name="Colony / Wrong role"), dict(head_sha="f" * 40)]:
+        # Keep the matching check on page one and its conflict on page two.
+        fillers = [dict(original, id=i, external_id='other', name='remote-private-note',
+                        unexpected_field='remote-private-note') for i in range(3, 101)]
+        self.checks.extend(fillers)
+        for change in [dict(name='remote-private-note'), dict(head_sha='f' * 40)]:
             with self.subTest(change=change):
-                self.checks[2:] = [dict(original, id=9, **change)]
-                with self.assertRaises(reader.brief.Invalid):
-                    self.invoke(0)
+                self.checks[100:] = [dict(original, id=101, **change)]
+                pages = []
+                def observed(path):
+                    if 'check-runs' in path:
+                        pages.append(int(path.split('=')[-1]))
+                    return self.get(path)
+                self.invoke_command(1, observed)
+                self.assertEqual(pages, [1, 2, 1, 2])
+                self.assert_conflict('Duplicate assignment checks.', [1, 101], 2)
+        self.checks[100:] = [dict(original, id=i, name='remote-private-note')
+                             for i in range(101, 108)]
+        self.assert_conflict('Duplicate assignment checks.', [1, 101, 102, 103, 104], 8)
 
     def test_unrelated_id_is_missing_and_exact_generated_id_is_favorable(self):
         self.approve()
@@ -292,7 +340,7 @@ class ReviewRoles(unittest.TestCase):
 
     def test_changed_target_or_inconsistent_pages_stop_the_report(self):
         self.approve()
-        for fault in ("tip", "truncated", "repeated", "changed", "round"):
+        for fault in ("tip", "truncated", "repeated", "malformed", "changed", "round"):
             counts = {}
             def unstable(path):
                 reply = self.get(path)
@@ -304,14 +352,40 @@ class ReviewRoles(unittest.TestCase):
                         reply["total_count"] += 1
                     if fault == "repeated":
                         reply["check_runs"][1] = reply["check_runs"][0]
+                    if fault == "malformed":
+                        reply["check_runs"][0] = dict(self.checks[0], id=True)
                     if fault == "changed" and counts[path] == 2:
                         reply["check_runs"][0] = dict(self.checks[0], conclusion="failure")
                     if fault == "round":
                         self.file.write_text(json.dumps(dict(self.scope, round=2)))
                 return reply
 
-            with self.subTest(fault=fault), self.assertRaises(reader.brief.Invalid):
-                self.invoke(0, unstable)
+            with self.subTest(fault=fault):
+                self.invoke_command(2, unstable)
+                counts.clear()
+                self.invoke_command(2, unstable, as_json=False)
+
+    def test_changed_conflict_observation_produces_no_report(self):
+        self.approve()
+        self.checks.append(dict(self.checks[0], id=9, name='remote-private-note'))
+        for as_json in (True, False):
+            reads = 0
+            def changed(path):
+                nonlocal reads
+                reply = self.get(path)
+                if 'check-runs' in path:
+                    reads += 1
+                    if reads == 2:
+                        reply['check_runs'][-1] = dict(self.checks[-1], id=10)
+                return reply
+            self.invoke_command(2, changed, as_json=as_json)
+
+    def test_invalid_scope_produces_no_report_in_either_format(self):
+        self.scope['round'] = True
+        for as_json in (True, False):
+            with patch.object(reader, 'report') as report:
+                self.invoke_command(2, as_json=as_json)
+                report.assert_not_called()
 
     def test_second_page_counts_and_output_never_copies_check_text(self):
         self.approve()
