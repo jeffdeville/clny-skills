@@ -3,7 +3,7 @@
 import json
 import tempfile
 import unittest
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from scripts.parent_returns import Decision, Hold, ParentReturns, Return, Scope
@@ -57,7 +57,7 @@ class ParentTest(unittest.TestCase):
         pair = (FIRST, SECOND)
         self.assertEqual(self.store.wake(pair, current=self.current, decide=combine), "decided")
         (row,) = self.restart().history()
-        self.restart().confirm(row["id"], combine(pair, []), current=self.current)
+        self.restart().confirm(row["id"], combine(pair, []), tracker="tracker/1", current=self.current)
 
     def test_replay_two_notices_after_one_decision_then_new_attempt(self):
         self.accept_pair()
@@ -105,11 +105,11 @@ class ParentTest(unittest.TestCase):
         self.assertEqual(row["decision"]["reason"], actual.reason)
         for readback, scope in ((actual, None), (replace(actual, reason="other"), SCOPE)):
             with self.assertRaises(Hold):
-                self.restart().confirm(row["id"], readback, current=lambda: scope)
+                self.restart().confirm(row["id"], readback, tracker="tracker/1", current=lambda: scope)
         with self.assertRaises(Hold):
             self.restart().wake((SECOND,), current=lambda: SCOPE, decide=self.unexpected)
         for _ in range(2):
-            self.restart().confirm(row["id"], actual, current=lambda: SCOPE)
+            self.restart().confirm(row["id"], actual, tracker="tracker/1", current=lambda: SCOPE)
         self.assertEqual(
             self.restart().wake((SECOND,), current=lambda: SCOPE, decide=combine), "decided"
         )
@@ -179,7 +179,7 @@ class ParentTest(unittest.TestCase):
             evidence="Verified stop before call",
             basis="supervisor",
         )
-        self.restart().confirm(row["id"], answer, current=self.current)
+        self.restart().confirm(row["id"], answer, tracker="tracker/1", current=self.current)
         self.assertEqual(self.restart().wake((NEXT,), current=self.current, decide=combine), "decided")
 
     def test_handover_keeps_answered_notices_and_fences_old_handle(self):
@@ -240,7 +240,7 @@ class ParentTest(unittest.TestCase):
             )
         reopened.resolve(row["id"], decision, current=current, evidence=evidence, basis="supervisor")
         self.assertEqual(reopened.history(), [recorded])
-        reopened.confirm(row["id"], decision, current=current)
+        reopened.confirm(row["id"], decision, tracker="tracker/1", current=current)
         self.assertEqual(reopened.wake((FIRST,), current=current, decide=self.unexpected), "covered")
 
     def test_zero_batch_handover_rejects_unseen_stale_without_losing_obligations(self):
@@ -277,7 +277,7 @@ class ParentTest(unittest.TestCase):
         current = lambda: scope
         self.store.handover(scope, current=current, evidence="Changed plan", obligations="Audit")
         replacement = ParentReturns(self.path, scope)
-        replacement.confirm(row["id"], combine((FIRST,), {}), current=current)
+        replacement.confirm(row["id"], combine((FIRST,), {}), tracker="tracker/1", current=current)
         (recorded,) = replacement.history()
         self.assertEqual((recorded["deciding_revision"], recorded["confirming_revision"]), ("a", "b"))
         with self.assertRaises(Hold):
@@ -287,20 +287,88 @@ class ParentTest(unittest.TestCase):
         scope = replace(SCOPE, revision="b")
         current = lambda: scope
 
+        receipt = self.path.with_name("private-response")
+
         def late(fresh, prior):
             self.store.handover(
                 scope, current=current, evidence="New owner decision", obligations="Audit"
             )
-            return combine(fresh, prior)
+            answer = combine(fresh, prior)
+            receipt.write_text(json.dumps(dict(scope=asdict(SCOPE), answer=asdict(answer))))
+            return answer
 
         with self.assertRaises(Hold):
             self.store.wake((FIRST,), current=self.current, decide=late)
         replacement = ParentReturns(self.path, scope)
         (row,) = replacement.history()
         self.assertEqual(row["status"], "reserved")
-        answer = combine((FIRST,), {})
+        saved = json.loads(receipt.read_text())
+        self.assertEqual(saved["scope"]["revision"], row["revision"])
+        answer = saved["answer"]
+        answer["notices"] = tuple(answer["notices"])
+        answer = Decision(**answer)
         replacement.resolve(
             row["id"], answer, current=current, evidence="Verified original reply", basis="recovered"
         )
-        replacement.confirm(row["id"], answer, current=current)
+        replacement.confirm(row["id"], answer, tracker="tracker/1", current=current)
         self.assertEqual(replacement.history()[0]["deciding_revision"], "a")
+
+    def test_late_evidence_is_retained_and_new_reports_get_through(self):
+        new = replace(SCOPE, revision="b")
+        current = lambda: new
+        self.store.handover(new, current=current, evidence="Stopped caller", obligations="Audit")
+        store = ParentReturns(self.path, new)
+        decision = combine((FIRST,), {})
+
+        def record(report):
+            return store.accept_late(report, decision, current=current, evidence="Checked source")
+
+        for invalid in (replace(FIRST, revision="unknown"), replace(FIRST, revision="b")):
+            with self.assertRaises(Hold):
+                record(invalid)
+        bid = record(FIRST)
+        self.assertEqual(record(FIRST), bid)
+        with self.assertRaises(Hold):
+            record(replace(FIRST, contrary="changed"))
+        store.confirm(bid, decision, current=current, tracker="issue/2")
+        self.assertEqual(record(FIRST), bid)
+        (row,) = store.history()
+        self.assertEqual((row["revision"], row["deciding_revision"]), ("a", "b"))
+        self.assertEqual(row["returns"][0]["contrary"], FIRST.contrary)
+        self.assertEqual(row["tracker"], "issue/2")
+        fresh = replace(NEXT, revision="b")
+
+        def lead(items, prior):
+            self.assertEqual(items, (fresh,))
+            return combine(items, prior)
+
+        self.assertEqual(store.wake((FIRST, fresh), current=current, decide=lead), "decided")
+
+    def test_correct_private_reason_before_publication_and_reject_stale_edits(self):
+        self.store.wake((FIRST,), current=self.current, decide=combine)
+        original = combine((FIRST,), {})
+        public = replace(original, reason="Check the missing case")
+        (row,) = self.restart().history()
+
+        def correct(before, after, version):
+            self.restart().supersede(
+                row["id"],
+                expected=before,
+                replacement=after,
+                version=version,
+                current=self.current,
+                evidence="Tracker checked, safe summary approved",
+            )
+
+        correct(original, public, 1)
+        correct(public, original, 2)
+        with self.assertRaises(Hold):
+            correct(original, public, 1)
+        correct(original, public, 3)
+        self.store.confirm(row["id"], public, current=self.current, tracker="issue/3")
+        with self.assertRaises(Hold):
+            correct(public, original, 4)
+        (final,) = self.store.history()
+        self.assertEqual(final["corrections"][0]["decision"]["reason"], original.reason)
+        self.assertEqual(final["decision"]["reason"], public.reason)
+        self.assertEqual(len(final["corrections"]), 3)

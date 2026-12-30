@@ -139,7 +139,8 @@ class ParentReturns:
                     revision TEXT NOT NULL REFERENCES mandates(revision),
                     non_start TEXT, decision TEXT, deciding_revision TEXT,
                     basis TEXT, evidence TEXT, decided TEXT,
-                    confirmed TEXT, confirming_revision TEXT)""")
+                    confirmed TEXT, confirming_revision TEXT, tracker TEXT,
+                    corrections TEXT NOT NULL DEFAULT '[]')""")
                 connection.execute("""CREATE TABLE receipts (
                     notice TEXT PRIMARY KEY, child INTEGER NOT NULL,
                     attempt INTEGER NOT NULL, ordinal INTEGER NOT NULL,
@@ -222,6 +223,7 @@ class ParentReturns:
         batches = []
         for row in db.execute("SELECT * FROM batches ORDER BY id"):
             batch = dict(row)
+            batch["corrections"] = json.loads(row["corrections"])
             batch["returns"] = [
                 json.loads(r[0])
                 for r in db.execute(
@@ -269,36 +271,63 @@ class ParentReturns:
             incoming[item.notice], sources[key] = item, item.notice
         return tuple(incoming.values())
 
+    @staticmethod
+    def _seen(connection, item):
+        rows = connection.execute(
+            "SELECT payload FROM receipts WHERE notice=? OR (child=? AND attempt=? AND ordinal=?)",
+            (item.notice, item.child, item.attempt, item.ordinal),
+        ).fetchall()
+        if rows and rows != [(_dump(asdict(item)),)]:
+            raise Hold("conflicting return")
+        return bool(rows)
+
+    @staticmethod
+    def _insert(connection, fresh, revision):
+        bid = connection.execute(
+            "INSERT INTO batches(received,revision) VALUES (?,?)", (_now(), revision)
+        ).lastrowid
+        for item in fresh:
+            connection.execute(
+                "INSERT INTO receipts VALUES (?,?,?,?,?,?)",
+                (item.notice, item.child, item.attempt, item.ordinal, _dump(asdict(item)), bid),
+            )
+        return bid
+
+    def accept_late(self, report: Return, decision: Decision, *, current: Current, evidence: str):
+        """Record an old mandate's late result without calling the lead."""
+        self._unique((report,))
+        if not _text(evidence) or report.revision == self._scope.revision:
+            raise Hold("expected evidence and prior revision")
+        with self._db(write=True) as db:
+            self._authority(current)
+            if not db.execute("SELECT 1 FROM mandates WHERE revision=?", (report.revision,)).fetchone():
+                raise Hold("unknown revision")
+            if self._seen(db, report):
+                bid = db.execute(
+                    "SELECT batch FROM receipts WHERE notice=?", (report.notice,)
+                ).fetchone()[0]
+                if not db.execute(
+                    "SELECT 1 FROM batches WHERE id=? AND basis='late'", (bid,)
+                ).fetchone():
+                    raise Hold("already reserved")
+            else:
+                bid = self._insert(db, (report,), report.revision)
+            self._record(db, bid, decision, "late", evidence)
+            return bid
+
     def _reserve(self, incoming: tuple[Return, ...], current: Current):
         self._authority(current)
         with self._db(write=True) as connection:
             self._authority(current)
-            fresh = []
-            for item in incoming:
-                rows = connection.execute(
-                    """SELECT payload FROM receipts
-                                          WHERE notice=? OR (child=? AND attempt=? AND ordinal=?)""",
-                    (item.notice, item.child, item.attempt, item.ordinal),
-                ).fetchall()
-                if rows and rows != [(_dump(asdict(item)),)]:
-                    raise Hold("conflicting return")
-                if not rows:
-                    if item.revision != self._scope.revision:
-                        raise Hold("unresolved stale report")
-                    fresh.append(item)
+            fresh = [item for item in incoming if not self._seen(connection, item)]
+            if any(item.revision != self._scope.revision for item in fresh):
+                raise Hold("unresolved stale report")
             prior = self._context(connection)
             if any(batch["status"] != "confirmed" for batch in prior["batches"]):
                 raise Hold("unresolved batch")
             if not fresh:
                 return None
-            bid = connection.execute(
-                "INSERT INTO batches(received,revision) VALUES (?,?)", (_now(), self._scope.revision)
-            ).lastrowid
-            for item in fresh:
-                connection.execute(
-                    "INSERT INTO receipts VALUES (?,?,?,?,?,?)",
-                    (item.notice, item.child, item.attempt, item.ordinal, _dump(asdict(item)), bid),
-                )
+            bid = self._insert(connection, fresh, self._scope.revision)
         return bid, tuple(fresh), prior
 
     def wake(self, returns: tuple[Return, ...], *, current: Current, decide: Decide) -> str:
@@ -341,7 +370,7 @@ class ParentReturns:
             if (saved, prior_basis, prior_evidence) != (payload, basis, evidence):
                 raise Hold("conflicting decision")
             return
-        deciding = self._scope.revision if basis == "supervisor" else revision
+        deciding = self._scope.revision if basis in ("supervisor", "late") else revision
         db.execute(
             """UPDATE batches SET decision=?, deciding_revision=?, basis=?,
                       evidence=?, decided=? WHERE id=?""",
@@ -358,21 +387,66 @@ class ParentReturns:
             self._authority(current)
             self._record(db, batch_id, decision, basis, evidence)
 
-    def confirm(self, batch_id: int, decision: Decision, *, current: Current) -> None:
+    def supersede(
+        self,
+        batch_id: int,
+        *,
+        version: int,
+        expected: Decision,
+        replacement: Decision,
+        evidence: str,
+        current: Current,
+    ) -> None:
+        """Retain the original when an authorized correction must precede publication."""
+        if (
+            not _positive(batch_id)
+            or not _positive(version)
+            or not _text(evidence)
+            or type(expected) is not Decision
+            or type(replacement) is not Decision
+            or set(expected.notices) != set(replacement.notices)
+            or expected == replacement
+        ):
+            raise Hold("invalid correction")
+        with self._db(write=True) as db:
+            self._authority(current)
+            db.row_factory = sqlite3.Row
+            row = db.execute("SELECT * FROM batches WHERE id=?", (batch_id,)).fetchone()
+            if not row or row["confirmed"] or row["decision"] != _dump(asdict(expected)):
+                raise Hold("decision changed or already confirmed")
+            archive = json.loads(row["corrections"])
+            if version != len(archive) + 1:
+                raise Hold("stale correction")
+            old = {k: row[k] for k in ("deciding_revision", "decided", "basis", "evidence")}
+            archive.append(dict(old, decision=asdict(expected)))
+            db.execute(
+                """UPDATE batches SET decision=?, deciding_revision=?, basis='supervisor',
+                          evidence=?, decided=?, corrections=? WHERE id=?""",
+                (
+                    _dump(asdict(replacement)),
+                    self._scope.revision,
+                    evidence,
+                    _now(),
+                    _dump(archive),
+                    batch_id,
+                ),
+            )
+
+    def confirm(self, batch_id: int, decision: Decision, *, current: Current, tracker: str) -> None:
         """Confirm an exact decision independently read back by the supervisor."""
-        if not _positive(batch_id) or type(decision) is not Decision:
+        if not _text(tracker) or not _positive(batch_id) or type(decision) is not Decision:
             raise Hold("invalid input")
         payload = _dump(asdict(decision))
         self._authority(current)
         with self._db(write=True) as connection:
             self._authority(current)
             row = connection.execute(
-                "SELECT decision, confirmed FROM batches WHERE id=?", (batch_id,)
+                "SELECT decision, confirmed, tracker FROM batches WHERE id=?", (batch_id,)
             ).fetchone()
-            if row is None or row[0] != payload:
+            if row is None or row[0] != payload or (row[1] and row[2] != tracker):
                 raise Hold("conflicting decision")
             if row[1] is None:
                 connection.execute(
-                    "UPDATE batches SET confirmed=?, confirming_revision=? WHERE id=?",
-                    (_now(), self._scope.revision, batch_id),
+                    "UPDATE batches SET confirmed=?, confirming_revision=?, tracker=? WHERE id=?",
+                    (_now(), self._scope.revision, tracker, batch_id),
                 )
