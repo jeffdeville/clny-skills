@@ -221,9 +221,16 @@ def match(*, batch: Batch, deliveries: tuple[Delivery, ...]) -> tuple[Return, ..
         raise Hold("child delivery batch could not be matched") from None
 
 
+@dataclass(frozen=True, kw_only=True)
+class Window:
+    """The currently authorized work and its independently refreshed inbox records."""
+    batch: Batch
+    deliveries: tuple[Delivery, ...]
+
+
 def wake(*, store: ParentReturns, batch: Batch,
          deliveries: tuple[Delivery, ...],
-         authorized: Callable[[], Batch | None], decide: Decide) -> str:
+         authorized: Callable[[], Window | None], decide: Decide) -> str:
     """Delegate only a complete match, with refreshed pins at every store check."""
     returns = match(batch=batch, deliveries=deliveries)
     _require(type(store) is ParentReturns)
@@ -235,8 +242,9 @@ def wake(*, store: ParentReturns, batch: Batch,
     def current() -> Scope:
         try:
             refreshed = authorized()
-            _require(type(refreshed) is Batch)
-            _require(_dump(asdict(refreshed)) == commissioned)
+            _require(type(refreshed) is Window)
+            live = match(batch=refreshed.batch, deliveries=refreshed.deliveries)
+            _require(live == returns and _dump(asdict(refreshed.batch)) == commissioned)
             return scope
         except Exception:
             raise Hold("child batch authority unavailable or changed") from None

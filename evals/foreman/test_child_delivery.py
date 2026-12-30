@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from scripts.assignment_admission import Grant
-from scripts.child_delivery import Batch, Delivery, Expected, match, wake
+from scripts.child_delivery import Batch, Delivery, Expected, Window, match, wake
 from scripts.parent_returns import Decision, Hold, ParentReturns, Scope
 
 
@@ -46,7 +46,8 @@ class ChildDelivery(unittest.TestCase):
     def send(self, *deliveries, batch=None, authorized=None, decide=None):
         request = self.batch if batch is None else batch
         return wake(store=self.store, batch=request, deliveries=deliveries,
-                    authorized=authorized or (lambda: request), decide=decide or self.decide)
+                    authorized=authorized or (lambda: Window(batch=request, deliveries=deliveries)),
+                    decide=decide or self.decide)
 
     def test_one_decision_after_reordered_replay_and_restart(self):
         self.assertEqual(self.send(self.two, self.one, self.two), "decided")
@@ -125,14 +126,16 @@ class ChildDelivery(unittest.TestCase):
             path[pin] = (path[pin][0], "replaced")
             with self.assertRaises(Hold):
                 changed = replace(self.first, grant=replace(grant, path=tuple(path)))
-                self.send(self.one, self.two, authorized=lambda: replace(
-                    self.batch, expected=(self.second, changed)))
+                self.send(self.one, self.two, authorized=lambda: Window(
+                    batch=replace(self.batch, expected=(self.second, changed)),
+                    deliveries=(self.one, self.two)))
         self.assertEqual(self.calls, [])
         self.assertEqual(self.store.history(), [])
 
     def test_pause_after_reservation_keeps_callback_unstarted(self):
         def authority():
-            return None if self.store.history() else self.batch
+            return None if self.store.history() else Window(
+                batch=self.batch, deliveries=(self.one, self.two))
 
         with self.assertRaises(Hold):
             self.send(self.one, self.two, authorized=authority)
@@ -183,3 +186,22 @@ class ChildDelivery(unittest.TestCase):
         with self.assertRaises(Hold):
             replace(self.first, attempt=True)
         self.assertEqual(self.store.history(), [])
+
+    def test_refresh_must_match_the_original_notice(self):
+        def refresh():
+            return Window(batch=self.batch, deliveries=(self.two, self.one))
+
+        with self.assertRaises(Hold):
+            self.send(replace(self.one, notice="unverified"), self.two, authorized=refresh)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.store.history(), [])
+
+    def test_notice_changes_between_reservation_and_admission(self):
+        def refresh():
+            message = replace(self.one, notice="other") if self.store.history() else self.one
+            return Window(batch=self.batch, deliveries=(self.two, message))
+
+        with self.assertRaises(Hold):
+            self.send(self.one, self.two, authorized=refresh)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.store.history()[0]["status"], "not_started")
