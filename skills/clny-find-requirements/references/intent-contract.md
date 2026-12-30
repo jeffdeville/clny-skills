@@ -38,7 +38,7 @@ Separate an idea offered for context from a request to test it or a requirement 
 
 At handoff, resumption and before choosing, the responsible lead checks each name against the source agreement and dated corrections. Show its status with evidence, a blocker or the decision authorizing a change. Carry the remaining obligations forward. An independent scout can explore without preferred solutions. Its brief never replaces the lead's full agreement.
 
-In authorized private records link each intake to its issue and revision. For each consequential choice, record why a question was needed or the answer was already clear. Count questions asked and missed, measured owner effort and ambiguities resolved. At handoff and later review compare requested and retained tests. Record omissions, scope changes before and after work began, later corrections, avoidable rework and when you checked. Distinguish waiting from owner effort. Mark unavailable observations unknown. Keep raw interviews private.
+Where private recording is permitted, link each intake to the project’s existing work record and revision when available. Mark missing references unknown. For each consequential choice, record why a question was needed or the answer was already clear. Count questions asked and missed. Record measured owner effort and ambiguities resolved. At handoff and later review compare requested and retained tests. Record omissions, scope changes before and after work began, later corrections, avoidable rework and when you checked. Distinguish waiting from owner effort. Mark unavailable observations unknown. Keep raw interviews private.
 
 ### Trace a material requirement change
 
