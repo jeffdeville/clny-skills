@@ -366,6 +366,7 @@ class ParentReturns:
             "status",
             "revision",
             "deciding_revision",
+            "basis",
             "returns",
             "decision",
             "received",
@@ -373,7 +374,13 @@ class ParentReturns:
             "confirmed",
         )
         return {
-            "batches": [{k: row[k] for k in fields} for row in prior["batches"]],
+            "batches": [
+                dict(
+                    {k: row[k] for k in fields},
+                    original_basis=(row["corrections"] or [row])[0]["basis"],
+                )
+                for row in prior["batches"]
+            ],
             "handovers": [
                 {"scope": row["scope"], "obligations": row["obligations"]} for row in prior["handovers"]
             ],

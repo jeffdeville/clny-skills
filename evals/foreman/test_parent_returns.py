@@ -182,7 +182,15 @@ class ParentTest(unittest.TestCase):
             basis="supervisor",
         )
         self.restart().confirm(row["id"], answer, tracker="tracker/1", current=self.current)
-        self.assertEqual(self.restart().wake((NEXT,), current=self.current, decide=combine), "decided")
+
+        def replacement(fresh, prior):
+            (batch,) = prior["batches"]
+            self.assertEqual((batch["original_basis"], batch["basis"]), ("supervisor", "supervisor"))
+            return combine(fresh, prior)
+
+        self.assertEqual(
+            self.restart().wake((NEXT,), current=self.current, decide=replacement), "decided"
+        )
 
     def test_handover_keeps_answered_notices_and_fences_old_handle(self):
         self.accept_pair()
@@ -342,6 +350,8 @@ class ParentTest(unittest.TestCase):
 
         def lead(items, prior):
             self.assertEqual(items, (fresh,))
+            (batch,) = prior["batches"]
+            self.assertEqual((batch["original_basis"], batch["basis"]), ("late", "late"))
             return combine(items, prior)
 
         self.assertEqual(store.wake((FIRST, fresh), current=current, decide=lead), "decided")
@@ -427,6 +437,8 @@ class ParentTest(unittest.TestCase):
 
         def adapter(fresh, prior):
             self.assertNotIn("private-", json.dumps(prior))
+            (batch,) = prior["batches"]
+            self.assertEqual((batch["original_basis"], batch["basis"]), ("lead", "supervisor"))
             self.assertEqual(prior["batches"][0]["decision"]["reason"], "safe summary")
             return combine(fresh, prior)
 
